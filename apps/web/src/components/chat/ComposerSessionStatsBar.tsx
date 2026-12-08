@@ -316,9 +316,10 @@ export function ComposerSessionStatsBar({
                 gt`Time from turn start to the first streamed reasoning or reply.`,
               ],
               [
-                centered ? gt`Output speed` : gt`Average rate`,
+                gt`Effective output rate`,
                 formatRate(session.tokensPerSecond),
                 formatRate(latestTurn?.tokensPerSecond),
+                gt`Output tokens per second across completed turns, including tool time and excluding time waiting for your approval or answer.`,
               ],
               [
                 gt`Model time`,

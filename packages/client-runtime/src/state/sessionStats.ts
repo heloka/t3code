@@ -44,7 +44,7 @@ type StatsTotals = Record<TokenField, number | null> & {
   firstTokenSamples: number;
   wallMs: number;
   toolMs: number;
-  rateModelMs: number;
+  rateElapsedMs: number;
   rateOutputTokens: number;
 };
 
@@ -65,7 +65,7 @@ function emptyTotals(): StatsTotals {
     firstTokenSamples: 0,
     wallMs: 0,
     toolMs: 0,
-    rateModelMs: 0,
+    rateElapsedMs: 0,
     rateOutputTokens: 0,
   };
 }
@@ -74,7 +74,7 @@ function summarize(totals: StatsTotals): SessionStats {
   const {
     wallMs,
     toolMs,
-    rateModelMs,
+    rateElapsedMs,
     rateOutputTokens,
     uncachedInputTokens,
     hasUnknownUncachedInput,
@@ -94,7 +94,7 @@ function summarize(totals: StatsTotals): SessionStats {
     uncachedInputTokens:
       stats.inputTokens === null || hasUnknownUncachedInput ? null : uncachedInputTokens,
     cacheHitRate: cacheRateInput > 0 ? (cacheRateReads / cacheRateInput) * 100 : null,
-    tokensPerSecond: rateModelMs > 0 ? rateOutputTokens / (rateModelMs / 1_000) : null,
+    tokensPerSecond: rateElapsedMs > 0 ? rateOutputTokens / (rateElapsedMs / 1_000) : null,
     firstTokenLatencyMs: firstTokenSamples > 0 ? firstTokenLatencyMs / firstTokenSamples : null,
     modelTimeMs: wallMs > 0 ? wallMs - toolMs : null,
     toolTimeMs: wallMs > 0 ? toolMs : null,
@@ -102,9 +102,6 @@ function summarize(totals: StatsTotals): SessionStats {
     toolExecutionPercent,
   };
 }
-
-const STALLED_MODEL_WINDOW_MS = 5 * 60_000;
-const MIN_ACTIVE_TOKENS_PER_SECOND = 2;
 
 function isExecution(type: StatsItem["type"]): boolean {
   return (
@@ -117,16 +114,14 @@ function isExecution(type: StatsItem["type"]): boolean {
   );
 }
 
-function isNonActiveOverhead(type: StatsItem["type"]): boolean {
+function isHumanWait(type: StatsItem["type"]): boolean {
   return (
     type === "approval_request" ||
     type === "user_input_request" ||
     type === "secret_request" ||
     type === "link_request" ||
     type === "feedback_request" ||
-    type === "handoff_request" ||
-    type === "compaction" ||
-    type === "handoff"
+    type === "handoff_request"
   );
 }
 
@@ -135,12 +130,6 @@ function isActivityStep(type: StatsItem["type"]): boolean {
     type === "reasoning" ||
     type === "proposed_plan" ||
     type === "todo_list" ||
-    type === "approval_request" ||
-    type === "user_input_request" ||
-    type === "secret_request" ||
-    type === "link_request" ||
-    type === "feedback_request" ||
-    type === "handoff_request" ||
     type === "compaction"
   );
 }
@@ -155,6 +144,7 @@ type TurnActivity = {
   stepCount: number;
   execution: Interval[];
   wait: Interval[];
+  overhead: Interval[];
 };
 
 function mergedDuration(intervals: readonly Interval[], start: number, end: number): number {
@@ -173,15 +163,6 @@ function mergedDuration(intervals: readonly Interval[], start: number, end: numb
   return duration;
 }
 
-function isStalledTurn(modelMs: number, outputTokens: number | null): boolean {
-  // Multi-minute gaps with < 2 tok/s indicate host sleep or reconnect stalls, not model speed.
-  return (
-    outputTokens !== null &&
-    modelMs >= STALLED_MODEL_WINDOW_MS &&
-    outputTokens * 1_000 < modelMs * MIN_ACTIVE_TOKENS_PER_SECOND
-  );
-}
-
 function addTurn(totals: StatsTotals, turn: StatsTotals) {
   totals.turnCount += turn.turnCount;
   totals.stepCount += turn.stepCount;
@@ -197,7 +178,7 @@ function addTurn(totals: StatsTotals, turn: StatsTotals) {
   totals.cacheRateInput += turn.cacheRateInput;
   totals.firstTokenLatencyMs += turn.firstTokenLatencyMs;
   totals.firstTokenSamples += turn.firstTokenSamples;
-  totals.rateModelMs += turn.rateModelMs;
+  totals.rateElapsedMs += turn.rateElapsedMs;
   totals.rateOutputTokens += turn.rateOutputTokens;
 }
 
@@ -213,21 +194,23 @@ export function deriveSessionStats(
   for (const item of turnItems) {
     if (item.providerTurnId === null) continue;
     const execution = isExecution(item.type);
-    const wait = isNonActiveOverhead(item.type);
-    const step = execution || isActivityStep(item.type);
-    if (!step && !wait && item.type !== "assistant_message") continue;
+    const wait = isHumanWait(item.type);
+    const overhead = item.type === "compaction" || item.type === "handoff";
+    const step = execution || wait || isActivityStep(item.type);
+    if (!step && !overhead && item.type !== "assistant_message") continue;
 
     let activity = activityByTurn.get(item.providerTurnId);
     if (activity === undefined) {
-      activity = { stepCount: 0, execution: [], wait: [] };
+      activity = { stepCount: 0, execution: [], wait: [], overhead: [] };
       activityByTurn.set(item.providerTurnId, activity);
     }
     if (step) activity.stepCount += 1;
-    if ((execution && item.toolNonExecutionKind === undefined) || wait) {
+    if ((execution && item.toolNonExecutionKind === undefined) || wait || overhead) {
       const start = epochMillis(item.startedAt);
       const end = epochMillis(item.completedAt);
       if (start !== null && end !== null && end > start) {
         if (wait) activity.wait.push([start, end]);
+        else if (overhead) activity.overhead.push([start, end]);
         else activity.execution.push([start, end]);
       }
     }
@@ -277,19 +260,21 @@ export function deriveSessionStats(
       if (start !== null && end !== null && end > start && usage?.localCommand !== true) {
         const wallMs = end - start;
         const waitMs = activity ? mergedDuration(activity.wait, start, end) : 0;
+        const overhead = activity?.overhead.length
+          ? [...activity.wait, ...activity.overhead]
+          : (activity?.wait ?? []);
+        const overheadMs =
+          overhead === activity?.wait ? waitMs : mergedDuration(overhead, start, end);
         const nonModelMs = activity
-          ? mergedDuration([...activity.execution, ...activity.wait], start, end)
+          ? mergedDuration([...activity.execution, ...overhead], start, end)
           : 0;
-        const activeMs = wallMs - waitMs;
-        const toolMs = nonModelMs - waitMs;
-        const modelMs = wallMs - nonModelMs;
-        if (!isStalledTurn(modelMs, stats.outputTokens)) {
-          stats.wallMs = activeMs;
-          stats.toolMs = toolMs;
-          if (modelMs > 0 && stats.outputTokens !== null && stats.outputTokens > 0) {
-            stats.rateModelMs = modelMs;
-            stats.rateOutputTokens = stats.outputTokens;
-          }
+        stats.wallMs = wallMs - overheadMs;
+        stats.toolMs = nonModelMs - overheadMs;
+        const elapsedMs = wallMs - waitMs;
+        // Only pair full turn output with full turn timing, even when totals include partial usage.
+        if (elapsedMs > 0 && usage?.usageStatus === "complete" && stats.outputTokens !== null) {
+          stats.rateElapsedMs = elapsedMs;
+          stats.rateOutputTokens = stats.outputTokens;
         }
       }
       const completedAt = end ?? start ?? -Infinity;

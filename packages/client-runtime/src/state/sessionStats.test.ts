@@ -63,7 +63,7 @@ describe("deriveSessionStats", () => {
       totalTokens: 1_100,
       uncachedInputTokens: 500,
       cacheHitRate: 40,
-      tokensPerSecond: 12.5,
+      tokensPerSecond: 10,
       firstTokenLatencyMs: 250,
       modelTimeMs: 8_000,
       toolTimeMs: 2_000,
@@ -101,7 +101,7 @@ describe("deriveSessionStats", () => {
       totalTokens: 1_680,
       cacheHitRate: 30,
       firstTokenLatencyMs: 500,
-      tokensPerSecond: 180 / 22,
+      tokensPerSecond: 180 / 30,
       toolExecutionPercent: (8 / 30) * 100,
     });
     expect(latestTurn).toMatchObject({
@@ -110,7 +110,7 @@ describe("deriveSessionStats", () => {
       totalTokens: 580,
       cacheHitRate: 10,
       firstTokenLatencyMs: 750,
-      tokensPerSecond: 5,
+      tokensPerSecond: 4,
       toolExecutionPercent: 20,
     });
   });
@@ -134,7 +134,7 @@ describe("deriveSessionStats", () => {
       toolExecutionPercent: 70,
       modelThinkingPercent: 30,
     });
-    expect(session.tokensPerSecond).toBeCloseTo(100 / 3);
+    expect(session.tokensPerSecond).toBe(10);
   });
 
   it("preserves missing usage and calculates cache rates from reported token totals", () => {
@@ -149,6 +149,7 @@ describe("deriveSessionStats", () => {
             usageStatus: "partial",
             hasSubagents: false,
             inputTokens: 50,
+            outputTokens: 900,
           },
         }),
         turn("no-usage", { startedAt: time(20), completedAt: time(30) }),
@@ -160,6 +161,7 @@ describe("deriveSessionStats", () => {
       turnCount: 3,
       inputTokens: 1_050,
       cachedInputTokens: 420,
+      outputTokens: 1_000,
       uncachedInputTokens: null,
       cacheHitRate: 42,
       tokensPerSecond: 10,
@@ -216,22 +218,26 @@ describe("deriveSessionStats", () => {
     });
   });
 
-  it("keeps a fully tool-covered turn out of the rate without losing its timing split", () => {
+  it("includes fully tool-covered turns and reported zero output in the effective rate", () => {
     const { session, latestTurn } = deriveSessionStats(
       [
         turn("one", { turnTokenUsage: usage }),
-        turn("two", { startedAt: time(10), completedAt: time(20), turnTokenUsage: usage }),
+        turn("two", {
+          startedAt: time(10),
+          completedAt: time(20),
+          turnTokenUsage: { ...usage, outputTokens: 0 },
+        }),
       ],
       [item("two", "command_execution", 8, 25)],
     );
     expect(latestTurn).toMatchObject({
-      tokensPerSecond: null,
+      tokensPerSecond: 0,
       modelThinkingPercent: 0,
       toolExecutionPercent: 100,
     });
     expect(session).toMatchObject({
-      outputTokens: 200,
-      tokensPerSecond: 10,
+      outputTokens: 100,
+      tokensPerSecond: 5,
       modelThinkingPercent: 50,
       toolExecutionPercent: 50,
     });
@@ -250,27 +256,28 @@ describe("deriveSessionStats", () => {
     expect(smallInput.session.cacheHitRate).toBe(100);
   });
 
-  it("deducts user wait and orchestration overhead without counting overlap as tool execution", () => {
+  it("deducts only explicit human waits from the effective rate, including overlapping waits once", () => {
     const { session } = deriveSessionStats(
       [turn("one", { startedAt: time(0), completedAt: time(100), turnTokenUsage: usage })],
       [
         item("one", "approval_request", 10, 40),
         item("one", "dynamic_tool", 50, 80),
         item("one", "user_input_request", 50, 80),
+        item("one", "secret_request", 60, 70),
         item("one", "command_execution", 80, 90),
         item("one", "compaction", 90, 95),
       ],
     );
 
     expect(session).toMatchObject({
-      stepCount: 5,
-      tokensPerSecond: 100 / 25,
+      stepCount: 6,
+      tokensPerSecond: 100 / 40,
       modelThinkingPercent: (25 / 35) * 100,
       toolExecutionPercent: (10 / 35) * 100,
     });
   });
 
-  it("drops stalled multi-minute sleep turns from rate and split while keeping token counts", () => {
+  it("includes multi-minute slow turns in the time-weighted effective rate", () => {
     const { session, latestTurn } = deriveSessionStats(
       [
         turn("normal", { startedAt: time(0), completedAt: time(10), turnTokenUsage: usage }),
@@ -286,16 +293,16 @@ describe("deriveSessionStats", () => {
     expect(latestTurn).toMatchObject({
       turnCount: 1,
       outputTokens: 500,
-      tokensPerSecond: null,
-      modelThinkingPercent: null,
-      toolExecutionPercent: null,
+      tokensPerSecond: 500 / 2_400,
+      modelThinkingPercent: 100,
+      toolExecutionPercent: 0,
     });
     expect(session).toMatchObject({
       turnCount: 2,
       outputTokens: 600,
-      tokensPerSecond: 100 / 8,
-      modelThinkingPercent: 80,
-      toolExecutionPercent: 20,
+      tokensPerSecond: 600 / 2_410,
+      modelThinkingPercent: 100 - (2 / 2_410) * 100,
+      toolExecutionPercent: (2 / 2_410) * 100,
     });
   });
 
