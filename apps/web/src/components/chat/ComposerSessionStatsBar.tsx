@@ -193,12 +193,7 @@ export function ComposerSessionStatsBar({
         <StatsPopover
           title={gt`Session overview`}
           align="start"
-          trigger={
-            <>
-              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" />
-              <span className="truncate">{overviewLabel}</span>
-            </>
-          }
+          trigger={<span className="truncate">{overviewLabel}</span>}
         >
           <StatsTable
             compare={compare}

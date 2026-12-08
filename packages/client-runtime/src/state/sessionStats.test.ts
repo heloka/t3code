@@ -241,6 +241,55 @@ describe("deriveSessionStats", () => {
     expect(smallInput.session.cacheHitRate).toBe(100);
   });
 
+  it("deducts user wait and orchestration overhead without counting overlap as tool execution", () => {
+    const { session } = deriveSessionStats(
+      [turn("one", { startedAt: time(0), completedAt: time(100), turnTokenUsage: usage })],
+      [
+        item("one", "approval_request", 10, 40),
+        item("one", "dynamic_tool", 50, 80),
+        item("one", "user_input_request", 50, 80),
+        item("one", "command_execution", 80, 90),
+        item("one", "compaction", 90, 95),
+      ],
+    );
+
+    expect(session).toMatchObject({
+      stepCount: 5,
+      tokensPerSecond: 100 / 25,
+      modelThinkingPercent: (25 / 35) * 100,
+      toolExecutionPercent: (10 / 35) * 100,
+    });
+  });
+
+  it("drops stalled multi-minute sleep turns from rate and split while keeping token counts", () => {
+    const { session, latestTurn } = deriveSessionStats(
+      [
+        turn("normal", { startedAt: time(0), completedAt: time(10), turnTokenUsage: usage }),
+        turn("stalled", {
+          startedAt: time(10),
+          completedAt: time(2_410),
+          turnTokenUsage: { ...usage, outputTokens: 500 },
+        }),
+      ],
+      [item("normal", "command_execution", 0, 2)],
+    );
+
+    expect(latestTurn).toMatchObject({
+      turnCount: 1,
+      outputTokens: 500,
+      tokensPerSecond: null,
+      modelThinkingPercent: null,
+      toolExecutionPercent: null,
+    });
+    expect(session).toMatchObject({
+      turnCount: 2,
+      outputTokens: 600,
+      tokensPerSecond: 100 / 8,
+      modelThinkingPercent: 80,
+      toolExecutionPercent: 20,
+    });
+  });
+
   it("counts reported active or interrupted work without using it as a completed comparison or rate", () => {
     const { session, latestTurn } = deriveSessionStats(
       [

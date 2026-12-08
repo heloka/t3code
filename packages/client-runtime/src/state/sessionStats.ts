@@ -73,6 +73,9 @@ function summarize(totals: StatsTotals): SessionStats {
   };
 }
 
+const STALLED_MODEL_WINDOW_MS = 5 * 60_000;
+const MIN_ACTIVE_TOKENS_PER_SECOND = 2;
+
 function isExecution(type: StatsItem["type"]): boolean {
   return (
     type === "command_execution" ||
@@ -84,6 +87,19 @@ function isExecution(type: StatsItem["type"]): boolean {
   );
 }
 
+function isNonActiveOverhead(type: StatsItem["type"]): boolean {
+  return (
+    type === "approval_request" ||
+    type === "user_input_request" ||
+    type === "secret_request" ||
+    type === "link_request" ||
+    type === "feedback_request" ||
+    type === "handoff_request" ||
+    type === "compaction" ||
+    type === "handoff"
+  );
+}
+
 function isActivityStep(type: StatsItem["type"]): boolean {
   return (
     type === "reasoning" ||
@@ -91,6 +107,10 @@ function isActivityStep(type: StatsItem["type"]): boolean {
     type === "todo_list" ||
     type === "approval_request" ||
     type === "user_input_request" ||
+    type === "secret_request" ||
+    type === "link_request" ||
+    type === "feedback_request" ||
+    type === "handoff_request" ||
     type === "compaction"
   );
 }
@@ -104,14 +124,15 @@ type Interval = readonly [start: number, end: number];
 type TurnActivity = {
   stepCount: number;
   execution: Interval[];
+  wait: Interval[];
 };
 
-function executionDuration(intervals: Interval[], start: number, end: number): number {
+function mergedDuration(intervals: readonly Interval[], start: number, end: number): number {
   if (intervals.length === 0) return 0;
-  intervals.sort(([a], [b]) => a - b);
+  const sorted = [...intervals].sort(([a], [b]) => a - b);
   let duration = 0;
   let coveredUntil = start;
-  for (const [from, to] of intervals) {
+  for (const [from, to] of sorted) {
     const clippedStart = Math.max(coveredUntil, from);
     const clippedEnd = Math.min(end, to);
     if (clippedEnd > clippedStart) {
@@ -120,6 +141,15 @@ function executionDuration(intervals: Interval[], start: number, end: number): n
     }
   }
   return duration;
+}
+
+function isStalledTurn(modelMs: number, outputTokens: number | null): boolean {
+  // Multi-minute gaps with < 2 tok/s indicate host sleep or reconnect stalls, not model speed.
+  return (
+    outputTokens !== null &&
+    modelMs >= STALLED_MODEL_WINDOW_MS &&
+    outputTokens * 1_000 < modelMs * MIN_ACTIVE_TOKENS_PER_SECOND
+  );
 }
 
 function addTurn(totals: StatsTotals, turn: StatsTotals) {
@@ -147,19 +177,23 @@ export function deriveSessionStats(
   for (const item of turnItems) {
     if (item.providerTurnId === null) continue;
     const execution = isExecution(item.type);
+    const wait = isNonActiveOverhead(item.type);
     const step = execution || isActivityStep(item.type);
-    if (!step && item.type !== "assistant_message") continue;
+    if (!step && !wait && item.type !== "assistant_message") continue;
 
     let activity = activityByTurn.get(item.providerTurnId);
     if (activity === undefined) {
-      activity = { stepCount: 0, execution: [] };
+      activity = { stepCount: 0, execution: [], wait: [] };
       activityByTurn.set(item.providerTurnId, activity);
     }
     if (step) activity.stepCount += 1;
-    if (execution && item.toolNonExecutionKind === undefined) {
+    if ((execution && item.toolNonExecutionKind === undefined) || wait) {
       const start = epochMillis(item.startedAt);
       const end = epochMillis(item.completedAt);
-      if (start !== null && end !== null && end > start) activity.execution.push([start, end]);
+      if (start !== null && end !== null && end > start) {
+        if (wait) activity.wait.push([start, end]);
+        else activity.execution.push([start, end]);
+      }
     }
   }
 
@@ -182,12 +216,21 @@ export function deriveSessionStats(
       const start = epochMillis(turn.startedAt);
       const end = epochMillis(turn.completedAt);
       if (start !== null && end !== null && end > start && usage?.localCommand !== true) {
-        stats.wallMs = end - start;
-        stats.toolMs = activity ? executionDuration(activity.execution, start, end) : 0;
-        const modelMs = stats.wallMs - stats.toolMs;
-        if (modelMs > 0 && stats.outputTokens !== null && stats.outputTokens > 0) {
-          stats.rateModelMs = modelMs;
-          stats.rateOutputTokens = stats.outputTokens;
+        const wallMs = end - start;
+        const waitMs = activity ? mergedDuration(activity.wait, start, end) : 0;
+        const nonModelMs = activity
+          ? mergedDuration([...activity.execution, ...activity.wait], start, end)
+          : 0;
+        const activeMs = wallMs - waitMs;
+        const toolMs = nonModelMs - waitMs;
+        const modelMs = wallMs - nonModelMs;
+        if (!isStalledTurn(modelMs, stats.outputTokens)) {
+          stats.wallMs = activeMs;
+          stats.toolMs = toolMs;
+          if (modelMs > 0 && stats.outputTokens !== null && stats.outputTokens > 0) {
+            stats.rateModelMs = modelMs;
+            stats.rateOutputTokens = stats.outputTokens;
+          }
         }
       }
       const completedAt = end ?? start ?? -Infinity;
