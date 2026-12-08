@@ -11,6 +11,7 @@ import * as DateTime from "effect/DateTime";
 import { expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import "~/index.css";
 import { AppRoot } from "~/AppRoot";
 // The route loads ChatView lazily, and its first transform (React Compiler over ~4k lines)
 // takes 6-11s; importing it here keeps that out of the test's timeout.
@@ -78,6 +79,7 @@ function coldClaudeThread(threadId = "thread-claude") {
 }
 
 it("sends a Codex follow-up on a cold Claude thread without compacting first", async () => {
+  await page.viewport(1400, 900);
   const thread = coldClaudeThread();
   using _environment = installFakeEnvironment([thread], {
     acceptCommands: true,
@@ -91,11 +93,37 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
     createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${thread.id}`] }),
   );
   await router.load();
+  const container = document.createElement("div");
+  container.style.height = "100dvh";
   await using _app = await render(<AppRoot router={router} />, {
+    container,
     // AppRoot brings its own router.
     router: false,
   });
   await expect.element(page.getByText(`Answer 2 for ${thread.id}.`)).toBeVisible();
+  await expect
+    .element(page.getByRole("button", { name: "Permissions: Full access" }))
+    .toBeVisible();
+  const contextLabel = "Context: 250k / 1m (25%)";
+  const contextMeter = page.getByRole("button", { name: contextLabel });
+  await expect.element(contextMeter).toBeVisible();
+  await userEvent.click(contextMeter);
+  const contextPopup = page.getByRole("dialog", { name: "Context window" });
+  await expect.element(contextPopup).toHaveTextContent(contextLabel);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(contextPopup).not.toBeInTheDocument();
+  const detailsToggle = page.getByRole("button", { name: "Toggle thread details panel" });
+  const detailsPressed = detailsToggle.element().getAttribute("aria-pressed");
+  const toggleDetails = () =>
+    userEvent.keyboard("{ControlOrMeta>}{Shift>}b{/Shift}{/ControlOrMeta}");
+  await toggleDetails();
+  await expect
+    .element(detailsToggle)
+    .toHaveAttribute("aria-pressed", detailsPressed === "true" ? "false" : "true");
+  await toggleDetails();
+  await expect
+    .element(detailsToggle)
+    .toHaveAttribute("aria-pressed", detailsPressed === "true" ? "true" : "false");
   const compactAndSend = page.getByRole("button", { name: "Compact and send" });
   await expect.element(compactAndSend).toBeVisible();
 
@@ -104,6 +132,7 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
   await userEvent.type(page.getByPlaceholder("Search models..."), "GPT-5.4");
   await page.getByRole("option", { name: "GPT-5.4", exact: false }).click();
   await expect.element(page.getByRole("button", { name: "GPT-5.4", exact: true })).toBeVisible();
+  await expect.element(contextMeter).not.toBeInTheDocument();
   await expect.element(compactAndSend).not.toBeInTheDocument();
   // Picking a model leaves the composer's settings menu open.
   await userEvent.keyboard("{Escape}");

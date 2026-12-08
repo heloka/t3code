@@ -11,6 +11,14 @@ describe("progressive composer controls", () => {
     overflowWidth: 24,
   };
 
+  it("keeps compact controls visible when the model label can shrink to fit them", () => {
+    expect(resolveRestingComposerControlsLayout({ ...measurement, hostWidth: 210 })).toEqual({
+      hiddenCount: 0,
+      iconOnlyCount: 2,
+      visible: true,
+    });
+  });
+
   it("settles through fractional label-width changes at each threshold", () => {
     for (const hostWidth of [368, 288, 248]) {
       let previous = resolveRestingComposerControlsLayout({ ...measurement, hostWidth });

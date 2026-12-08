@@ -102,7 +102,11 @@ export function resolveRestingComposerControlsLayout(
   // flapping.
   while (
     step < iconSteps + blockWidths.length &&
-    widthAtStep(step) > hostWidth - (step < previousStep ? RESTING_CONTROLS_SLACK_PX : 0)
+    widthAtStep(
+      step,
+      iconSteps > 0 && step === iconSteps ? input.minimumFixedWidth : input.naturalFixedWidth,
+    ) >
+      hostWidth - (step < previousStep ? RESTING_CONTROLS_SLACK_PX : 0)
   ) {
     step += 1;
   }

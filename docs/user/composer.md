@@ -163,6 +163,13 @@ Queued messages appear at the end of the thread (web/desktop) or above the compo
 
 If you stop the agent or the server restarts, queued messages pause in order. Click **Resume** in an empty composer (or send a new message) to continue. When the provider supports native continuation, **Resume** continues without sending a new prompt.
 
+## Context usage
+
+On web and desktop, click the ring beside the model and permissions
+controls to see context usage once the provider reports it. You can also show
+usage in the thread details card by enabling **Context window** under
+**Settings → Appearance → Thread details**.
+
 ## Commands and skills
 
 Type `/` for commands or `$` for skills from the selected environment and provider.

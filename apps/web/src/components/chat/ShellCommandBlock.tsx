@@ -2,11 +2,13 @@ import {
   commandHighlightLanguage,
   withVisibleControlCharacters,
 } from "@t3tools/client-runtime/work-log/command-label";
+import { useGT } from "gt-react";
 import { Suspense, use } from "react";
 
 import { useRenderedAppearance } from "../../hooks/useTheme";
 import { RenderErrorBoundary } from "../RenderErrorBoundary";
 import { HighlightedTokens } from "./HighlightedTokens";
+import { MessageCopyButton } from "./MessageCopyButton";
 
 const WORD_CLASS_NAME = "[overflow-wrap:anywhere]";
 
@@ -48,17 +50,23 @@ function HighlightedCommand({ code, theme }: { code: string; theme: "light" | "d
 }
 
 export function ShellCommandBlock({ command }: { command: string }) {
+  const gt = useGT();
   const resolvedTheme = useRenderedAppearance();
   const code = withVisibleControlCharacters(command.trim());
   if (!code) return null;
   const plain = <PlainWords code={code} />;
   return (
-    <div className="text-foreground/85">
-      <RenderErrorBoundary fallback={plain} resetKeys={[code]}>
-        <Suspense fallback={plain}>
-          <HighlightedCommand code={code} theme={resolvedTheme} />
-        </Suspense>
-      </RenderErrorBoundary>
+    <div className="group/shell-command relative text-foreground/85">
+      <div className="min-w-0 pe-9">
+        <RenderErrorBoundary fallback={plain} resetKeys={[code]}>
+          <Suspense fallback={plain}>
+            <HighlightedCommand code={code} theme={resolvedTheme} />
+          </Suspense>
+        </RenderErrorBoundary>
+      </div>
+      <div className="absolute end-2.5 top-1.5 opacity-0 group-focus-within/shell-command:opacity-100 group-hover/shell-command:opacity-100 pointer-coarse:opacity-100">
+        <MessageCopyButton text={command} label={gt`Copy command`} size="icon-xs" variant="ghost" />
+      </div>
     </div>
   );
 }

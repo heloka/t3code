@@ -29,6 +29,7 @@ export function CommandOutputPanel(props: {
   readonly threadId: ThreadId;
   readonly itemId: TurnItemId;
   readonly source?: TurnItemSource["commandOutput"] | undefined;
+  readonly followOnOpen?: boolean;
 }) {
   const input = { threadId: props.threadId, itemId: props.itemId };
   const { data, error } = useEnvironmentQuery<CommandOutputView, unknown>(
@@ -37,7 +38,7 @@ export function CommandOutputPanel(props: {
       : orchestrationEnvironment.v2.commandOutput({ environmentId: props.environmentId, input }),
   );
   const scrollRef = useRef<HTMLDivElement>(null);
-  const followRef = useRef(true);
+  const followRef = useRef(props.followOnOpen ?? true);
   const text = data?.output.text ?? "";
   const { resolvedTheme } = useTheme();
 

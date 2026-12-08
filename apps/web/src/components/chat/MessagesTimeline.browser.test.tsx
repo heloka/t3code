@@ -855,14 +855,14 @@ describe("MessagesTimeline messages", () => {
     expect((globalThis as { __t3Xss?: number }).__t3Xss).toBeUndefined();
   });
 
-  const disclosureModes = ["inline", "delayed"];
+  const disclosureModes = ["inline", "delayed", "grouped-end"];
   it.each(disclosureModes)("keeps the scroll position when toggling %s output", async (mode) => {
     const inline = mode === "inline" || mode === "at-end";
     setup();
     environmentQuery.data =
       mode === "grouped-end"
         ? {
-            output: { text: `${"output line\n".repeat(10)}TOOL_INPUT_END`, truncated: false },
+            output: { text: `${"output line\n".repeat(40)}TOOL_INPUT_END`, truncated: false },
             running: false,
           }
         : null;
@@ -1059,6 +1059,24 @@ describe("MessagesTimeline messages", () => {
     });
     expect(Math.abs(viewport.scrollTop - scrollTop)).toBeLessThanOrEqual(1);
     expect(Math.abs(header().getBoundingClientRect().top - headerTop)).toBeLessThanOrEqual(1);
+    const inputEnd = () =>
+      Array.from(screen.container.querySelectorAll<HTMLElement>("*")).findLast((element) =>
+        element.textContent?.includes("TOOL_INPUT_END"),
+      )!;
+    if (mode === "grouped-end") {
+      const output = inputEnd();
+      expect(output.scrollHeight).toBeGreaterThan(output.clientHeight);
+      expect(output.scrollTop).toBe(0);
+      await act(() => {
+        output.scrollTop = output.scrollHeight;
+        output.dispatchEvent(new Event("scroll"));
+      });
+      expect(output.scrollTop).toBeGreaterThan(0);
+      await click(header());
+      await vi.waitFor(() => expect(screen.text()).not.toContain("TOOL_INPUT_END"));
+      await click(header());
+      await vi.waitFor(() => expect(inputEnd()?.scrollTop).toBe(0));
+    }
 
     await click(header());
     await vi.waitFor(() => {
