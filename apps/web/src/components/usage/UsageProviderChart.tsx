@@ -24,6 +24,7 @@ const NONE_LOADING: ReadonlySet<UsageProviderKind> = new Set();
 export type UsageChartMetric = "tokens" | "cost";
 
 interface UsageProviderChartProps {
+  readonly combined?: boolean;
   readonly providers: readonly UsageProviderKind[];
   readonly loadingProviders?: ReadonlySet<UsageProviderKind>;
   readonly days: readonly string[];
@@ -233,6 +234,7 @@ function buildChart(
 
 function UsageChartTooltip({
   tooltipRef,
+  combined,
   label,
   column,
   providers,
@@ -240,6 +242,7 @@ function UsageChartTooltip({
   format,
 }: {
   readonly tooltipRef: React.Ref<HTMLDivElement>;
+  readonly combined: boolean;
   readonly label: string;
   readonly column: DayColumn | undefined;
   readonly providers: readonly UsageProviderKind[];
@@ -257,30 +260,37 @@ function UsageChartTooltip({
       }}
     >
       <div className="mb-1 text-muted-foreground">{label}</div>
-      {providers.map((provider) => {
-        const { label: providerLabel, driverKind } = PROVIDER_PRESENTATION[provider];
-        return (
-          <div key={provider} className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              <ProviderInstanceIcon
-                driverKind={driverKind}
-                displayName={providerLabel}
-                iconClassName="size-3"
-              />
-              {providerLabel}
-            </span>
-            <span
-              className={cn(
-                "tabular-nums",
-                loadingProviders.has(provider) ? "text-muted-foreground" : "text-foreground",
-              )}
-            >
-              {format(column?.bands.find((band) => band.provider === provider)?.value ?? 0)}
-            </span>
-          </div>
-        );
-      })}
-      <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-1">
+      {combined
+        ? null
+        : providers.map((provider) => {
+            const { label: providerLabel, driverKind } = PROVIDER_PRESENTATION[provider];
+            return (
+              <div key={provider} className="flex items-center justify-between gap-3">
+                <span className="flex items-center gap-1.5 text-muted-foreground">
+                  <ProviderInstanceIcon
+                    driverKind={driverKind}
+                    displayName={providerLabel}
+                    iconClassName="size-3"
+                  />
+                  {providerLabel}
+                </span>
+                <span
+                  className={cn(
+                    "tabular-nums",
+                    loadingProviders.has(provider) ? "text-muted-foreground" : "text-foreground",
+                  )}
+                >
+                  {format(column?.bands.find((band) => band.provider === provider)?.value ?? 0)}
+                </span>
+              </div>
+            );
+          })}
+      <div
+        className={cn(
+          "flex items-center justify-between gap-3",
+          !combined && "mt-1 border-t border-border pt-1",
+        )}
+      >
         <span className="text-muted-foreground">
           <T>Total</T>
         </span>
@@ -293,6 +303,7 @@ function UsageChartTooltip({
 }
 
 function UsageChartPlot({
+  combined,
   periods,
   columns,
   stepX,
@@ -302,6 +313,7 @@ function UsageChartPlot({
   formatTooltipPeriod,
   children,
 }: {
+  readonly combined: boolean;
   readonly periods: readonly string[];
   readonly columns: readonly DayColumn[];
   readonly stepX: number;
@@ -406,6 +418,7 @@ function UsageChartPlot({
       {hoverIndex === null || hoveredPeriod === undefined ? null : (
         <UsageChartTooltip
           tooltipRef={tooltipRef}
+          combined={combined}
           label={formatTooltipPeriod(hoveredPeriod)}
           column={columns[hoverIndex]}
           providers={providers}
@@ -419,6 +432,7 @@ function UsageChartPlot({
 
 export function UsageProviderChart({
   providers,
+  combined = false,
   loadingProviders = NONE_LOADING,
   days,
   daily,
@@ -478,6 +492,7 @@ export function UsageProviderChart({
         </div>
 
         <UsageChartPlot
+          combined={combined}
           periods={periods}
           columns={columns}
           stepX={stepX}

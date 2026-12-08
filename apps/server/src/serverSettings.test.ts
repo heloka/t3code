@@ -657,6 +657,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
               managementKey: "quota-secret",
               enabled: true,
             },
+            [UsageLimitSourceId.make("cpr")]: {
+              kind: "cpr",
+              url: "https://cpr.example.test",
+              managementKey: "cpr-admin-fixture",
+              enabled: true,
+            },
           },
           easDeviceHosts: [
             {
@@ -677,11 +683,21 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           "bitbucket-secret",
           "gitcafe-secret",
           "quota-secret",
+          "cpr-admin-fixture",
           "expo-secret",
         ];
         const client = ServerSettingsModule.redactServerSettingsForClient(saved, {
           secretReferences: true,
+          cprUsageHubs: true,
         });
+        const cprId = UsageLimitSourceId.make("cpr");
+        assert.equal(client.usageLimitSources[cprId]?.managementKey, SECRET_REDACTED);
+        assert.isUndefined(
+          ServerSettingsModule.redactServerSettingsForClient(saved, {
+            secretReferences: true,
+            httpUsageLimitSources: true,
+          }).usageLimitSources[cprId],
+        );
         const disk = yield* fs.readFileString(config.settingsPath);
         for (const value of values) {
           assert.include(JSON.stringify(saved), value);

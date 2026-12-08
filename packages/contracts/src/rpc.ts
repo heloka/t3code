@@ -438,7 +438,18 @@ import {
   ProviderConsumeResetCreditInput,
   ProviderConsumeResetCreditResult,
 } from "./providerUsageLimits.ts";
-import { UsagePricing, UsageReadError, UsageSummary, UsageSummaryInput } from "./usage.ts";
+import {
+  CprHubInput,
+  CprClientKeys,
+  CprTestInput,
+  CprUsageError,
+  CprUsageInput,
+  CprUsageResult,
+  UsagePricing,
+  UsageReadError,
+  UsageSummary,
+  UsageSummaryInput,
+} from "./usage.ts";
 import {
   StorageCleanupReport,
   DatabaseReclaimError,
@@ -678,6 +689,9 @@ export const WS_METHODS = {
   serverPrepareTriage: "server.prepareTriage",
   serverSignalProcess: "server.signalProcess",
   serverReportClientActivity: "server.reportClientActivity",
+  serverGetCprKeys: "server.getCprKeys",
+  serverGetCprUsage: "server.getCprUsage",
+  serverTestCprHub: "server.testCprHub",
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
 
@@ -1301,6 +1315,21 @@ const WsServerPrepareTriageRpc = Rpc.make(WS_METHODS.serverPrepareTriage, {
   payload: ServerPrepareTriageInput,
   success: ServerPrepareTriageResult,
   error: Schema.Union([ServerPrepareTriageError, EnvironmentAuthorizationError]),
+});
+
+const WsServerGetCprKeysRpc = Rpc.make(WS_METHODS.serverGetCprKeys, {
+  payload: CprHubInput,
+  success: CprClientKeys,
+  error: CprUsageError,
+});
+const WsServerGetCprUsageRpc = Rpc.make(WS_METHODS.serverGetCprUsage, {
+  payload: CprUsageInput,
+  success: CprUsageResult,
+  error: CprUsageError,
+});
+const WsServerTestCprHubRpc = Rpc.make(WS_METHODS.serverTestCprHub, {
+  payload: CprTestInput,
+  error: CprUsageError,
 });
 
 const WsServerGetUsageSummaryRpc = Rpc.make(WS_METHODS.serverGetUsageSummary, {
@@ -2773,6 +2802,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerCheckOtlpEndpointRpc,
   WsServerListTextGeneratorModelsRpc,
   WsServerPrepareTriageRpc,
+  WsServerGetCprKeysRpc,
+  WsServerGetCprUsageRpc,
+  WsServerTestCprHubRpc,
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,
   WsServerSignalProcessRpc,

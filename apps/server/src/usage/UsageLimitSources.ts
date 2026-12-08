@@ -153,10 +153,12 @@ function watchedUsageLimitSettings(
   settings: Pick<ServerSettings, "usageLimitSources" | "secretProviders">,
 ) {
   const hasEnabledSecretSource = Object.values(settings.usageLimitSources).some(
-    (config) => config.enabled && typeof config.managementKey !== "string",
+    (config) => config.kind !== "cpr" && config.enabled && typeof config.managementKey !== "string",
   );
   return {
-    usageLimitSources: settings.usageLimitSources,
+    usageLimitSources: Object.fromEntries(
+      Object.entries(settings.usageLimitSources).filter(([, config]) => config.kind !== "cpr"),
+    ),
     ...(hasEnabledSecretSource ? { secretProviders: settings.secretProviders } : {}),
   };
 }
@@ -194,7 +196,7 @@ export const make = Effect.gen(function* () {
     const url = URL.parse(config.url);
     const base = {
       id,
-      kind: config.kind,
+      kind: config.kind === "http" ? "http" : "cliproxy",
       label: sourceLabel(id, config),
       ...(config.kind === "cliproxy" && url && /^https?:$/.test(url.protocol)
         ? {
@@ -275,7 +277,7 @@ export const make = Effect.gen(function* () {
       Effect.orElseSucceed((): ServerSettings | null => null),
     );
     const entries = Object.entries(settings?.usageLimitSources ?? {}).filter(
-      ([, config]) => config.enabled,
+      ([, config]) => config.enabled && config.kind !== "cpr",
     );
     const snapshots = yield* Effect.forEach(
       entries,
