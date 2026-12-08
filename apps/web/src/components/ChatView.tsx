@@ -4135,6 +4135,13 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
+                    {composerMounted && serverProjection !== null ? (
+                      <ComposerSessionStatsBar
+                        enabled={settings.showComposerSessionStats}
+                        providerTurns={serverProjection.providerTurns}
+                        turnItems={serverProjection.turnItems}
+                      />
+                    ) : null}
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
@@ -4415,13 +4422,6 @@ export default function ChatView(props: ChatViewProps) {
                           </div>
                         </div>
                       </ComposerSurface.Shell>
-                      {composerMounted && serverProjection !== null ? (
-                        <ComposerSessionStatsBar
-                          enabled={settings.showComposerSessionStats}
-                          providerTurns={serverProjection.providerTurns}
-                          turnItems={serverProjection.turnItems}
-                        />
-                      ) : null}
                       {isDraftHeroState && composerBannerItems.length > 0 ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
                         // Short windows keep the notice in flow so it can use the space above.

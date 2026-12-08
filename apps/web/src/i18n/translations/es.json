@@ -15925,7 +15925,7 @@
   "1c8dbd99150e8f2e": "Restablecer el ancho de la vista previa HTML al valor predeterminado",
   "42f01328ce4aba60": "Ancho de la vista previa HTML",
   "c940675f5257fa3a": "Igual que el chat (predeterminado)",
-  "492cbb051e84fa90": "Show turn activity, generation speed, and token usage below the composer when available.",
+  "8972a234d0def32a": "Show turn activity, generation speed, and token usage above the composer when available.",
   "e95161defa48b74f": "Reset composer session stats to default",
   "0c2a22a918151d9a": "Show composer session stats",
   "00364d9cedf7c909": "Muestra el esfuerzo de razonamiento en el cuadro de mensaje por su nombre, como Alto, o con barras.",

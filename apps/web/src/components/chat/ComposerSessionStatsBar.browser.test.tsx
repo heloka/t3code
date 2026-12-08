@@ -62,17 +62,17 @@ it("hides the stats for an empty draft and when disabled", async () => {
     .not.toBeInTheDocument();
 });
 
-it("opens both floating cards independently and keeps the strip outside the composer shell", async () => {
+it("opens both floating cards independently and keeps the strip above and outside the composer shell", async () => {
   await using screen = await render(
     <div>
+      <ComposerSessionStatsBar providerTurns={providerTurns} turnItems={turnItems} />
       <ComposerSurface.Shell contextRow>
         <ComposerSurface.ContextStrip />
       </ComposerSurface.Shell>
-      <ComposerSessionStatsBar providerTurns={providerTurns} turnItems={turnItems} />
     </div>,
   );
   const strip = screen.container.querySelector('[data-slot="composer-stats-strip"]');
-  expect(strip?.previousElementSibling).toHaveAttribute("data-slot", "composer-shell");
+  expect(strip?.nextElementSibling).toHaveAttribute("data-slot", "composer-shell");
 
   await screen.getByRole("button", { name: "2 turns 1 step · 12.5 tok/s" }).hover();
   const overview = page.getByRole("dialog", { name: "Session overview" });

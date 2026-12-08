@@ -108,12 +108,24 @@ export function ComposerSessionStatsBar({
   const { session, latestTurn } = stats;
   const compare = session.turnCount > 1 && latestTurn !== null;
   const integer = new Intl.NumberFormat(locale);
+  const compactTokens = new Intl.NumberFormat("en", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  });
   const decimal = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const wholePercent = new Intl.NumberFormat(locale, {
+    style: "percent",
+    maximumFractionDigits: 0,
+  });
   const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 });
   const formatTokens = (count: number | null | undefined) =>
     count == null ? null : integer.format(count);
+  const formatCompactTokens = (count: number | null | undefined) =>
+    count == null ? null : compactTokens.format(count);
   const formatPercent = (value: number | null | undefined) =>
     value == null ? null : percent.format(value / 100);
+  const formatWholePercent = (value: number | null | undefined) =>
+    value == null ? null : wholePercent.format(value / 100);
   const formatRate = (value: number | null | undefined) =>
     value == null ? null : gt`${{ rate: decimal.format(value) }} /s`;
   const formatTurnsAndSteps = (turns: number, steps: number) => {
@@ -127,7 +139,9 @@ export function ComposerSessionStatsBar({
   const overviewLabel =
     speed === null ? turnsAndSteps : gt`${{ turnsAndSteps }} · ${{ speed }} tok/s`;
   const cacheHit = formatPercent(session.cacheHitRate);
+  const compactCacheHit = formatWholePercent(session.cacheHitRate);
   const totalTokens = formatTokens(session.totalTokens);
+  const compactTotalTokens = formatCompactTokens(session.totalTokens);
   const tokenRows: StatsRow[] = [
     [gt`Total tokens`, totalTokens, formatTokens(latestTurn?.totalTokens)],
     [
@@ -151,66 +165,65 @@ export function ComposerSessionStatsBar({
   ];
   const hasTokenStats = tokenRows.some(([, value]) => value !== null);
   const tokensLabel =
-    totalTokens === null
+    compactTotalTokens === null
       ? gt`Tokens & cache`
-      : cacheHit === null
-        ? gt`${{ totalTokens }} tokens`
-        : gt`${{ totalTokens }} tokens · Cache ${{ cacheHit }}`;
+      : compactCacheHit === null
+        ? gt`${{ totalTokens: compactTotalTokens }} tokens`
+        : gt`${{ totalTokens: compactTotalTokens }} tokens · Cache ${{ cacheHit: compactCacheHit }}`;
 
   return (
-    <div
-      data-slot="composer-stats-strip"
-      className="flex flex-wrap items-center gap-x-1 px-2 pt-1 pb-0.5"
-    >
-      <StatsPopover
-        title={gt`Session overview`}
-        align="start"
-        trigger={
-          <>
-            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" />
-            <span className="truncate">{overviewLabel}</span>
-          </>
-        }
-      >
-        <StatsTable
-          compare={compare}
-          rows={[
-            [
-              gt`Turns and steps`,
-              turnsAndSteps,
-              latestTurn && formatTurnsAndSteps(latestTurn.turnCount, latestTurn.stepCount),
-            ],
-            [
-              gt`Average rate`,
-              formatRate(session.tokensPerSecond),
-              formatRate(latestTurn?.tokensPerSecond),
-            ],
-            [
-              gt`Model thinking`,
-              formatPercent(session.modelThinkingPercent),
-              formatPercent(latestTurn?.modelThinkingPercent),
-            ],
-            [
-              gt`Tool execution`,
-              formatPercent(session.toolExecutionPercent),
-              formatPercent(latestTurn?.toolExecutionPercent),
-            ],
-          ]}
-        />
-      </StatsPopover>
-      {hasTokenStats ? (
-        <div className="flex min-w-0 items-center gap-1">
-          <span aria-hidden="true" className="h-3 border-s border-border" />
-          <StatsPopover
-            title={gt`Tokens & cache`}
-            align="end"
-            badge={cacheHit === null ? null : gt`Hit ${{ cacheHit }}`}
-            trigger={<span className="truncate">{tokensLabel}</span>}
-          >
-            <StatsTable rows={tokenRows} sessionLabel={gt`Session total`} compare={compare} />
-          </StatsPopover>
-        </div>
-      ) : null}
+    <div data-slot="composer-stats-strip" className="flex w-full justify-center pb-1.5">
+      <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-1 rounded-full border border-border/60 bg-card/90 px-1.5 py-0.5 shadow-2xs backdrop-blur-sm">
+        <StatsPopover
+          title={gt`Session overview`}
+          align="start"
+          trigger={
+            <>
+              <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-success" />
+              <span className="truncate">{overviewLabel}</span>
+            </>
+          }
+        >
+          <StatsTable
+            compare={compare}
+            rows={[
+              [
+                gt`Turns and steps`,
+                turnsAndSteps,
+                latestTurn && formatTurnsAndSteps(latestTurn.turnCount, latestTurn.stepCount),
+              ],
+              [
+                gt`Average rate`,
+                formatRate(session.tokensPerSecond),
+                formatRate(latestTurn?.tokensPerSecond),
+              ],
+              [
+                gt`Model thinking`,
+                formatPercent(session.modelThinkingPercent),
+                formatPercent(latestTurn?.modelThinkingPercent),
+              ],
+              [
+                gt`Tool execution`,
+                formatPercent(session.toolExecutionPercent),
+                formatPercent(latestTurn?.toolExecutionPercent),
+              ],
+            ]}
+          />
+        </StatsPopover>
+        {hasTokenStats ? (
+          <div className="flex min-w-0 items-center gap-1">
+            <span aria-hidden="true" className="h-3 border-s border-border" />
+            <StatsPopover
+              title={gt`Tokens & cache`}
+              align="end"
+              badge={cacheHit === null ? null : gt`Hit ${{ cacheHit }}`}
+              trigger={<span className="truncate">{tokensLabel}</span>}
+            >
+              <StatsTable rows={tokenRows} sessionLabel={gt`Session total`} compare={compare} />
+            </StatsPopover>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
