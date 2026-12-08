@@ -128,6 +128,7 @@ interface BranchToolbarProps {
   onComposerFocusRequest?: () => void;
   /** Shown at the end of the composer strip, such as the new thread's permissions. */
   trailing?: ReactNode;
+  centeredFooter?: boolean;
   availableEnvironments?: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
 }
@@ -711,6 +712,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   availableEnvironments,
   onEnvironmentChange,
   trailing,
+  centeredFooter = false,
 }: BranchToolbarProps) {
   const m = useMessages();
   const branchSelectorRef = useRef<BranchToolbarBranchSelectorHandle>(null);
@@ -841,12 +843,8 @@ export const BranchToolbar = memo(function BranchToolbar({
     );
   }
 
-  return (
-    <ComposerSurface.ContextStrip
-      ref={attachStrip}
-      data-compact={labelsOverflow ? "" : undefined}
-      className={cn("gap-1 text-xs font-normal text-foreground/70 dark:text-muted-foreground")}
-    >
+  const workspaceControls = (
+    <>
       {showGitControls ? (
         <div className="contents @xl/composer-surface:hidden">
           <RunContextSelector
@@ -956,7 +954,34 @@ export const BranchToolbar = memo(function BranchToolbar({
           {...(onComposerFocusRequest ? { onComposerFocusRequest } : {})}
         />
       )}
-      {trailing}
+    </>
+  );
+
+  return (
+    <ComposerSurface.ContextStrip
+      ref={centeredFooter ? undefined : attachStrip}
+      data-compact={labelsOverflow ? "" : undefined}
+      data-composer-centered-footer={centeredFooter || undefined}
+      className="gap-1 text-xs font-normal text-foreground/70 dark:text-muted-foreground"
+    >
+      {centeredFooter ? (
+        <>
+          <div
+            ref={attachStrip}
+            data-compact={labelsOverflow ? "" : undefined}
+            data-composer-footer-workspace
+          >
+            {workspaceControls}
+          </div>
+          <div data-composer-footer-metrics>{trailing}</div>
+          <div data-composer-footer-controls-anchor aria-hidden="true" />
+        </>
+      ) : (
+        <>
+          {workspaceControls}
+          {trailing}
+        </>
+      )}
     </ComposerSurface.ContextStrip>
   );
 });

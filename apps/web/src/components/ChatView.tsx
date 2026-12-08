@@ -156,6 +156,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { WorkspaceMutationIdContext } from "./chat/ChatMarkdownMedia";
@@ -326,7 +327,9 @@ import {
   useThreadCheckpointSummaries,
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
+import { getThemeDefinition, resolveThemeHalf, subscribeToCustomThemes } from "../themePalette";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
+import { ComposerContextMeter } from "./chat/ComposerContextMeter";
 import { ComposerSessionStatsBar } from "./chat/ComposerSessionStatsBar";
 import {
   buildComposerPromptHistoryEntries,
@@ -761,7 +764,12 @@ export default function ChatView(props: ChatViewProps) {
   ) as AssistantCitationRequest | null;
   useSideChatCitationReveal(embedded ? null : routeThreadRef, locationCitation, citationActivation);
   const citationHistory = useCitedHistory(citationRequest);
-  const { resolvedTheme } = useTheme();
+  const { resolvedTheme, theme, themeHalves } = useTheme();
+  const footerTheme = useSyncExternalStore(
+    subscribeToCustomThemes,
+    () => getThemeDefinition(resolveThemeHalf(theme, themeHalves, resolvedTheme)),
+    () => null,
+  );
   const composerRuntimeMode = useComposerDraftStore(
     (store) => store.getComposerDraft(composerDraftTarget)?.runtimeMode ?? null,
   );
@@ -2096,6 +2104,10 @@ export default function ChatView(props: ChatViewProps) {
       isGitRepo,
       showEnvironmentIndicator: showComposerEnvironmentIndicator,
     });
+  const centeredComposerFooter =
+    isServerThread &&
+    showComposerContextStrip &&
+    footerTheme?.css?.includes("[data-composer-centered-footer]") === true;
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -4191,6 +4203,7 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
                                 readPromptHistory={readPromptHistory}
                                 contextWindow={pendingHandoff === null ? activeContextWindow : null}
+                                contextMeterInStrip={centeredComposerFooter}
                                 forceExpandedOnMobile={
                                   forceExpandedMobileComposer && isDraftHeroState
                                 }
@@ -4350,6 +4363,7 @@ export default function ChatView(props: ChatViewProps) {
                               <div className="pointer-events-auto">
                                 <BranchToolbar
                                   forceNewWorktree={multipleModelSelections !== null}
+                                  centeredFooter={centeredComposerFooter}
                                   ref={branchToolbarRef}
                                   environmentId={activeThread.environmentId}
                                   threadId={activeThread.id}
@@ -4389,17 +4403,29 @@ export default function ChatView(props: ChatViewProps) {
                                   }
                                   availableEnvironments={logicalProjectEnvironments}
                                   {...(isServerThread
-                                    ? serverProjection !== null
-                                      ? {
-                                          trailing: (
-                                            <ComposerSessionStatsBar
-                                              enabled={settings.showComposerSessionStats}
-                                              providerTurns={serverProjection.providerTurns}
-                                              turnItems={serverProjection.turnItems}
-                                            />
-                                          ),
-                                        }
-                                      : {}
+                                    ? {
+                                        trailing: (
+                                          <>
+                                            {serverProjection !== null ? (
+                                              <ComposerSessionStatsBar
+                                                enabled={settings.showComposerSessionStats}
+                                                centered={centeredComposerFooter}
+                                                providerTurns={serverProjection.providerTurns}
+                                                turnItems={serverProjection.turnItems}
+                                              />
+                                            ) : null}
+                                            {centeredComposerFooter &&
+                                            pendingHandoff === null &&
+                                            !freshSessionArmed &&
+                                            activeContextWindow ? (
+                                              <ComposerContextMeter
+                                                usage={activeContextWindow}
+                                                showPercentage
+                                              />
+                                            ) : null}
+                                          </>
+                                        ),
+                                      }
                                     : {
                                         trailing: (
                                           <ComposerContextPermissions

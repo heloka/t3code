@@ -1,8 +1,10 @@
 import { deriveSessionStats } from "@t3tools/client-runtime/state/session-stats";
 import { part, plural, useGT } from "gt-react";
+import { DatabaseIcon, GaugeIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { cn } from "~/lib/utils";
 
 import { Badge } from "../ui/badge";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
@@ -60,16 +62,20 @@ function StatsTable({
 function StatsPopover({
   title,
   trigger,
+  narrowTrigger,
   align,
   label,
   badge,
+  icon,
   children,
 }: {
   title: string;
   trigger: string;
+  narrowTrigger?: string | null;
   align: "start" | "end";
-  label?: string;
+  label?: string | undefined;
   badge?: string | null;
+  icon?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -86,8 +92,16 @@ function StatsPopover({
           />
         }
       >
+        {icon}
         <span className="truncate" data-composer-control-label>
-          {trigger}
+          {narrowTrigger == null ? (
+            trigger
+          ) : (
+            <>
+              <span className="@max-[40rem]/composer-surface:hidden">{trigger}</span>
+              <span className="hidden @max-[40rem]/composer-surface:inline">{narrowTrigger}</span>
+            </>
+          )}
         </span>
       </PopoverTrigger>
       <PopoverPopup {...composerFloatingLayerProps} side="top" align={align} width="md">
@@ -103,10 +117,12 @@ function StatsPopover({
 
 export function ComposerSessionStatsBar({
   enabled,
+  centered = false,
   providerTurns,
   turnItems,
 }: {
   enabled?: boolean;
+  centered?: boolean;
   providerTurns: Parameters<typeof deriveSessionStats>[0];
   turnItems: Parameters<typeof deriveSessionStats>[1];
 }) {
@@ -155,7 +171,7 @@ export function ComposerSessionStatsBar({
   const cacheHit = formatPercent(session.cacheHitRate);
   const compactCacheHit = formatWholePercent(session.cacheHitRate);
   const totalTokens = formatTokens(session.totalTokens);
-  const compactTotalTokens = formatCompactTokens(session.totalTokens);
+  const compactTotalTokens = centered ? null : formatCompactTokens(session.totalTokens);
   const tokenRows: StatsRow[] = [
     [gt`Total tokens`, totalTokens, formatTokens(latestTurn?.totalTokens)],
     [
@@ -179,26 +195,39 @@ export function ComposerSessionStatsBar({
   ];
   const hasTokenStats = tokenRows.some(([, value]) => value !== null);
   const tokensLabel =
-    compactTotalTokens === null
-      ? gt`Tokens & cache`
-      : compactCacheHit === null
-        ? compactTotalTokens
-        : gt`${{ totalTokens: compactTotalTokens }} · Cache ${{ cacheHit: compactCacheHit }}`;
+    centered && compactCacheHit !== null
+      ? gt`Cache hit ${{ cacheHit: compactCacheHit }}`
+      : compactTotalTokens === null
+        ? gt`Tokens & cache`
+        : compactCacheHit === null
+          ? compactTotalTokens
+          : gt`${{ totalTokens: compactTotalTokens }} · Cache ${{ cacheHit: compactCacheHit }}`;
 
   if (overviewLabel === null && !hasTokenStats) return null;
 
   return (
     <div
       data-slot="composer-stats-strip"
-      className="flex min-w-0 shrink-0 items-center @max-sm/composer-surface:shrink"
+      className={cn(
+        "flex min-w-0 shrink-0 items-center",
+        centered ? "gap-1" : "@max-sm/composer-surface:shrink",
+      )}
     >
-      <span
-        aria-hidden="true"
-        className="mx-0.5 h-3 shrink-0 border-s border-border"
-        data-composer-context-control
-      />
+      {centered ? null : (
+        <span
+          aria-hidden="true"
+          className="mx-0.5 h-3 shrink-0 border-s border-border"
+          data-composer-context-control
+        />
+      )}
       {overviewLabel !== null ? (
-        <StatsPopover title={gt`Session overview`} align="start" trigger={overviewLabel}>
+        <StatsPopover
+          title={gt`Session overview`}
+          align="start"
+          label={centered ? overviewLabel : undefined}
+          icon={centered ? <GaugeIcon aria-hidden="true" /> : undefined}
+          trigger={overviewLabel}
+        >
           <StatsTable
             compare={compare}
             rows={[
@@ -232,6 +261,8 @@ export function ComposerSessionStatsBar({
           align="end"
           badge={cacheHit === null ? null : gt`Hit ${{ cacheHit }}`}
           label={tokensLabel}
+          icon={centered ? <DatabaseIcon aria-hidden="true" /> : undefined}
+          narrowTrigger={centered ? compactCacheHit : null}
           trigger={
             compactTotalTokens === null || compactCacheHit === null
               ? tokensLabel

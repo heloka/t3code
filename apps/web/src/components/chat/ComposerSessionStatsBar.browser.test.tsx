@@ -5,6 +5,7 @@ import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
+import { ComposerContextMeter } from "./ComposerContextMeter";
 import { ComposerSessionStatsBar } from "./ComposerSessionStatsBar";
 import { ComposerSurface } from "./ComposerSurface";
 
@@ -110,4 +111,32 @@ it("shows only measured token and rate fields for partial provider usage", async
   await expect.element(tokens.getByRole("row", { name: /Input tokens 42,812/ })).toBeVisible();
   await expect.element(tokens.getByText("Output tokens")).not.toBeInTheDocument();
   await expect.element(tokens.getByText("Cache read")).not.toBeInTheDocument();
+});
+
+it("keeps total tokens in the popover for the centered footer", async () => {
+  await using screen = await render(
+    <ComposerSessionStatsBar centered providerTurns={providerTurns} turnItems={turnItems} />,
+  );
+
+  await expect.element(screen.getByRole("button", { name: "13 tok/s" })).toBeVisible();
+  const cache = screen.getByRole("button", { name: "Cache hit 50%" });
+  await expect.element(cache).toBeVisible();
+  expect(cache.element()).not.toHaveTextContent("240");
+  await cache.click();
+  const tokens = page.getByRole("dialog", { name: "Tokens & cache" });
+  await expect.element(tokens.getByRole("row", { name: /Total tokens 240 120/ })).toBeVisible();
+});
+
+it("keeps context counts accessible when only the percentage is shown", async () => {
+  await using screen = await render(
+    <ComposerContextMeter
+      usage={{ usedTokens: 67_000, maxTokens: 100_000, usedPercentage: 67 }}
+      showPercentage
+    />,
+  );
+  const context = screen.getByRole("button", { name: "Context: 67k / 100k (67%)" });
+  await expect.element(context).toHaveTextContent("67%");
+  await context.click();
+  const popover = page.getByRole("dialog", { name: "Context window" });
+  await expect.element(popover).toHaveTextContent("Context: 67k / 100k (67%)");
 });
