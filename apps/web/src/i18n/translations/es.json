@@ -23081,6 +23081,8 @@
     ]
   ],
   "a4d53f024fc1fa78": ["Parada ", ["number"], ", leída"],
+  "9d0221b93ce87375": ["En espera desde hace ", ["duration"]],
+  "c1997dc83fe69096": "Atender siguiente",
   "3c1b7cb5b0ae0669": "Míralo con atención",
   "b4c1ea2f33787ddd": "Una disyuntiva que valorar",
   "77e43456845c79a6": "Un contrato que comprobar",

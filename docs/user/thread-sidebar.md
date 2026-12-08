@@ -41,7 +41,7 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 
 ### Find threads that need a reply
 
-On web and desktop, **Needs you** appears above the thread list when a connected environment has a thread waiting for your approval or answer. Expand it to see which thread and machine need you, even when the sidebar is filtered to another project or environment. Select a request to open its thread. When you handle the last request, the section disappears. The next batch starts collapsed.
+On web and desktop, **Needs you** appears above the thread list when a connected environment has a thread waiting for your approval or answer. Select **Handle next** to open the thread that has been waiting longest, even when the list is collapsed or the sidebar is filtered to another project or environment. To choose a different thread, expand the list to see the request, its machine, and how long it has been waiting. Opening a thread keeps its request pending until you answer it. When you handle the last request, the section disappears. The next batch starts collapsed.
 
 ### Working section (beta)
 

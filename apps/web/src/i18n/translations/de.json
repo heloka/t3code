@@ -23156,6 +23156,8 @@
     ]
   ],
   "a4d53f024fc1fa78": ["Halt ", ["number"], ", gelesen"],
+  "9d0221b93ce87375": ["Wartet seit ", ["duration"]],
+  "c1997dc83fe69096": "Nächste öffnen",
   "3c1b7cb5b0ae0669": "Genau hinsehen",
   "b4c1ea2f33787ddd": "Ein Zielkonflikt zum Abwägen",
   "77e43456845c79a6": "Ein Vertrag zum Prüfen",

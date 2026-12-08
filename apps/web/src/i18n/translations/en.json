@@ -22795,6 +22795,8 @@
     ]
   ],
   "a4d53f024fc1fa78": ["Stop ", ["number"], ", read"],
+  "9d0221b93ce87375": ["Waiting ", ["duration"]],
+  "c1997dc83fe69096": "Handle next",
   "3c1b7cb5b0ae0669": "Look closely",
   "b4c1ea2f33787ddd": "A tradeoff to weigh",
   "77e43456845c79a6": "A contract to check",

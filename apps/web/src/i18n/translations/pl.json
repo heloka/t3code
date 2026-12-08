@@ -24722,6 +24722,8 @@
     ]
   ],
   "a4d53f024fc1fa78": ["Przystanek ", ["number"], ", przeczytane"],
+  "9d0221b93ce87375": ["Czeka od ", ["duration"]],
+  "c1997dc83fe69096": "Otwórz następne",
   "3c1b7cb5b0ae0669": "Przyjrzyj się uważnie",
   "b4c1ea2f33787ddd": "Kompromis do rozważenia",
   "77e43456845c79a6": "Kontrakt do sprawdzenia",
