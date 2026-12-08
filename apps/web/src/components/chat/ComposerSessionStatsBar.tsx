@@ -62,20 +62,20 @@ function StatsTable({
 function StatsPopover({
   title,
   trigger,
-  narrowTrigger,
   align,
   label,
   badge,
   icon,
+  className,
   children,
 }: {
   title: string;
   trigger: string;
-  narrowTrigger?: string | null;
   align: "start" | "end";
   label?: string | undefined;
   badge?: string | null;
   icon?: ReactNode;
+  className?: string | undefined;
   children: ReactNode;
 }) {
   return (
@@ -88,20 +88,16 @@ function StatsPopover({
             data-composer-context-control
             data-composer-stats-control
             {...(label === undefined ? {} : { "aria-label": label })}
-            className="min-w-0 shrink-0 tabular-nums @max-sm/composer-surface:shrink"
+            className={cn(
+              "min-w-0 shrink-0 tabular-nums @max-sm/composer-surface:shrink",
+              className,
+            )}
           />
         }
       >
         {icon}
         <span className="truncate" data-composer-control-label>
-          {narrowTrigger == null ? (
-            trigger
-          ) : (
-            <>
-              <span className="@max-[40rem]/composer-surface:hidden">{trigger}</span>
-              <span className="hidden @max-[40rem]/composer-surface:inline">{narrowTrigger}</span>
-            </>
-          )}
+          {trigger}
         </span>
       </PopoverTrigger>
       <PopoverPopup {...composerFloatingLayerProps} side="top" align={align} width="md">
@@ -193,7 +189,9 @@ export function ComposerSessionStatsBar({
       formatTokens(latestTurn?.reasoningTokens),
     ],
   ];
-  const hasTokenStats = tokenRows.some(([, value]) => value !== null);
+  const hasTokenStats = tokenRows.some(
+    ([, sessionValue, latestValue]) => sessionValue !== null || (compare && latestValue !== null),
+  );
   const tokensLabel =
     centered && compactCacheHit !== null
       ? gt`Cache hit ${{ cacheHit: compactCacheHit }}`
@@ -204,6 +202,13 @@ export function ComposerSessionStatsBar({
           : gt`${{ totalTokens: compactTotalTokens }} · Cache ${{ cacheHit: compactCacheHit }}`;
 
   if (overviewLabel === null && !hasTokenStats) return null;
+
+  const combinedOverview = centered && overviewLabel !== null && hasTokenStats;
+  const tokenTitle = gt`Tokens & cache`;
+  const cacheBadge = cacheHit === null ? null : gt`Hit ${{ cacheHit }}`;
+  const tokenTable = (
+    <StatsTable rows={tokenRows} sessionLabel={gt`Session total`} compare={compare} />
+  );
 
   return (
     <div
@@ -253,23 +258,34 @@ export function ComposerSessionStatsBar({
               ],
             ]}
           />
+          {combinedOverview ? (
+            <section className="mt-2 border-t border-border pt-3">
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <h3 className="text-sm leading-none font-semibold">{tokenTitle}</h3>
+                {cacheBadge ? <Badge variant="success">{cacheBadge}</Badge> : null}
+              </div>
+              {tokenTable}
+            </section>
+          ) : null}
         </StatsPopover>
       ) : null}
       {hasTokenStats ? (
         <StatsPopover
-          title={gt`Tokens & cache`}
+          title={tokenTitle}
           align="end"
-          badge={cacheHit === null ? null : gt`Hit ${{ cacheHit }}`}
+          badge={cacheBadge}
           label={tokensLabel}
           icon={centered ? <DatabaseIcon aria-hidden="true" /> : undefined}
-          narrowTrigger={centered ? compactCacheHit : null}
+          className={combinedOverview ? "@max-[34rem]/composer-surface:hidden" : undefined}
           trigger={
-            compactTotalTokens === null || compactCacheHit === null
-              ? tokensLabel
-              : [compactTotalTokens, compactCacheHit].join(" · ")
+            centered && compactCacheHit !== null
+              ? compactCacheHit
+              : compactTotalTokens === null || compactCacheHit === null
+                ? tokensLabel
+                : [compactTotalTokens, compactCacheHit].join(" · ")
           }
         >
-          <StatsTable rows={tokenRows} sessionLabel={gt`Session total`} compare={compare} />
+          {tokenTable}
         </StatsPopover>
       ) : null}
     </div>

@@ -4,6 +4,8 @@ import type { ComponentProps } from "react";
 import { expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import "~/index.css";
+
 import { render } from "../../../test/render";
 import { ComposerContextMeter } from "./ComposerContextMeter";
 import { ComposerSessionStatsBar } from "./ComposerSessionStatsBar";
@@ -113,18 +115,48 @@ it("shows only measured token and rate fields for partial provider usage", async
   await expect.element(tokens.getByText("Cache read")).not.toBeInTheDocument();
 });
 
-it("keeps total tokens in the popover for the centered footer", async () => {
+it("keeps token and cache stats accessible as the centered footer narrows", async () => {
+  const container = document.createElement("div");
+  container.style.width = "42rem";
   await using screen = await render(
-    <ComposerSessionStatsBar centered providerTurns={providerTurns} turnItems={turnItems} />,
+    <ComposerSurface.Shell>
+      <ComposerSessionStatsBar centered providerTurns={providerTurns} turnItems={turnItems} />
+    </ComposerSurface.Shell>,
+    { container },
   );
 
-  await expect.element(screen.getByRole("button", { name: "13 tok/s" })).toBeVisible();
+  const speed = screen.getByRole("button", { name: "13 tok/s" });
+  await expect.element(speed).toBeVisible();
   const cache = screen.getByRole("button", { name: "Cache hit 50%" });
   await expect.element(cache).toBeVisible();
-  expect(cache.element()).not.toHaveTextContent("240");
+  expect(cache.element().textContent?.trim()).toBe("50%");
   await cache.click();
   const tokens = page.getByRole("dialog", { name: "Tokens & cache" });
   await expect.element(tokens.getByRole("row", { name: /Total tokens 240 120/ })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(tokens).not.toBeInTheDocument();
+
+  container.style.width = "30rem";
+  await expect.element(cache).not.toBeInTheDocument();
+  await speed.click();
+  const overview = page.getByRole("dialog", { name: "Session overview" });
+  await expect.element(overview.getByRole("row", { name: /Total tokens 240 120/ })).toBeVisible();
+  await expect.element(overview.getByRole("row", { name: /Cache hit rate 50% 50%/ })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(overview).not.toBeInTheDocument();
+
+  await screen.rerender(
+    <ComposerSurface.Shell>
+      <ComposerSessionStatsBar
+        centered
+        providerTurns={[{ ...providerTurns[0]!, completedAt: DateTime.makeUnsafe(0) }]}
+        turnItems={[]}
+      />
+    </ComposerSurface.Shell>,
+  );
+  await expect.element(speed).not.toBeInTheDocument();
+  await cache.click();
+  await expect.element(tokens.getByRole("row", { name: /Total tokens 120/ })).toBeVisible();
 });
 
 it("keeps context counts accessible when only the percentage is shown", async () => {
