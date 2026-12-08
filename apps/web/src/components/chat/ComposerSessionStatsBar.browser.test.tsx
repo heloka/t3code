@@ -52,29 +52,26 @@ it("hides the stats for an empty draft and when disabled", async () => {
   await screen.rerender(
     <ComposerSessionStatsBar providerTurns={providerTurns} turnItems={turnItems} />,
   );
-  await expect.element(screen.getByRole("button", { name: /2 turns 1 step/ })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "13 tok/s" })).toBeVisible();
 
   await screen.rerender(
     <ComposerSessionStatsBar enabled={false} providerTurns={providerTurns} turnItems={turnItems} />,
   );
-  await expect
-    .element(screen.getByRole("button", { name: /2 turns 1 step/ }))
-    .not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "13 tok/s" })).not.toBeInTheDocument();
 });
 
-it("opens both floating cards independently and keeps the strip above and outside the composer shell", async () => {
+it("opens both floating cards independently inside the composer context strip", async () => {
   await using screen = await render(
-    <div>
-      <ComposerSessionStatsBar providerTurns={providerTurns} turnItems={turnItems} />
-      <ComposerSurface.Shell contextRow>
-        <ComposerSurface.ContextStrip />
-      </ComposerSurface.Shell>
-    </div>,
+    <ComposerSurface.Shell contextRow>
+      <ComposerSurface.ContextStrip>
+        <ComposerSessionStatsBar providerTurns={providerTurns} turnItems={turnItems} />
+      </ComposerSurface.ContextStrip>
+    </ComposerSurface.Shell>,
   );
   const strip = screen.container.querySelector('[data-slot="composer-stats-strip"]');
-  expect(strip?.nextElementSibling).toHaveAttribute("data-slot", "composer-shell");
+  expect(strip?.parentElement).toHaveAttribute("data-slot", "composer-context-strip");
 
-  await screen.getByRole("button", { name: "2 turns 1 step · 12.5 tok/s" }).hover();
+  await screen.getByRole("button", { name: "13 tok/s" }).hover();
   const overview = page.getByRole("dialog", { name: "Session overview" });
   await expect.element(overview).toHaveAttribute("data-chat-composer-floating-layer", "true");
   await expect.element(overview.getByRole("columnheader", { name: "Latest turn" })).toBeVisible();
@@ -82,7 +79,7 @@ it("opens both floating cards independently and keeps the strip above and outsid
   await userEvent.keyboard("{Escape}");
   await expect.element(overview).not.toBeInTheDocument();
 
-  await screen.getByRole("button", { name: "240 tokens · Cache 50%" }).click();
+  await screen.getByRole("button", { name: "240 · Cache 50%" }).click();
   const tokens = page.getByRole("dialog", { name: "Tokens & cache" });
   await expect.element(tokens.getByText("Hit 50%")).toBeVisible();
   await expect.element(tokens.getByRole("row", { name: /Total tokens 240 120/ })).toBeVisible();
@@ -99,7 +96,7 @@ it("shows only measured token and rate fields for partial provider usage", async
             usageScope: "main_agent",
             usageStatus: "partial",
             hasSubagents: false,
-            inputTokens: 100,
+            inputTokens: 42_812,
           },
         },
       ]}
@@ -107,10 +104,10 @@ it("shows only measured token and rate fields for partial provider usage", async
     />,
   );
 
-  await expect.element(screen.getByRole("button", { name: "1 turn 0 steps" })).toBeVisible();
-  await screen.getByRole("button", { name: "100 tokens" }).click();
+  await expect.element(screen.getByRole("button", { name: /tok\/s/ })).not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "42.8K" }).click();
   const tokens = page.getByRole("dialog", { name: "Tokens & cache" });
-  await expect.element(tokens.getByRole("row", { name: /Input tokens 100/ })).toBeVisible();
+  await expect.element(tokens.getByRole("row", { name: /Input tokens 42,812/ })).toBeVisible();
   await expect.element(tokens.getByText("Output tokens")).not.toBeInTheDocument();
   await expect.element(tokens.getByText("Cache read")).not.toBeInTheDocument();
 });

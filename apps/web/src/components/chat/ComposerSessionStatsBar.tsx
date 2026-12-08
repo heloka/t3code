@@ -75,7 +75,12 @@ function StatsPopover({
       <PopoverTrigger
         openOnHover
         render={
-          <ComposerControl size="xs" className="shrink rounded-full font-medium tabular-nums" />
+          <ComposerControl
+            size="xs"
+            data-composer-context-control
+            data-composer-stats-control
+            className="min-w-0 shrink tabular-nums"
+          />
         }
       >
         {trigger}
@@ -135,9 +140,13 @@ export function ComposerSessionStatsBar({
   };
 
   const turnsAndSteps = formatTurnsAndSteps(session.turnCount, session.stepCount);
-  const speed = session.tokensPerSecond === null ? null : decimal.format(session.tokensPerSecond);
-  const overviewLabel =
-    speed === null ? turnsAndSteps : gt`${{ turnsAndSteps }} · ${{ speed }} tok/s`;
+  const compactSpeed =
+    session.tokensPerSecond === null
+      ? null
+      : session.tokensPerSecond >= 10
+        ? integer.format(Math.round(session.tokensPerSecond))
+        : decimal.format(session.tokensPerSecond);
+  const overviewLabel = compactSpeed === null ? null : gt`${{ speed: compactSpeed }} tok/s`;
   const cacheHit = formatPercent(session.cacheHitRate);
   const compactCacheHit = formatWholePercent(session.cacheHitRate);
   const totalTokens = formatTokens(session.totalTokens);
@@ -168,12 +177,19 @@ export function ComposerSessionStatsBar({
     compactTotalTokens === null
       ? gt`Tokens & cache`
       : compactCacheHit === null
-        ? gt`${{ totalTokens: compactTotalTokens }} tokens`
-        : gt`${{ totalTokens: compactTotalTokens }} tokens · Cache ${{ cacheHit: compactCacheHit }}`;
+        ? compactTotalTokens
+        : gt`${{ totalTokens: compactTotalTokens }} · Cache ${{ cacheHit: compactCacheHit }}`;
+
+  if (overviewLabel === null && !hasTokenStats) return null;
 
   return (
-    <div data-slot="composer-stats-strip" className="flex w-full justify-center pb-1.5">
-      <div className="inline-flex max-w-full flex-wrap items-center justify-center gap-x-1 rounded-full border border-border/60 bg-card/90 px-1.5 py-0.5 shadow-2xs backdrop-blur-sm">
+    <div data-slot="composer-stats-strip" className="flex min-w-0 shrink items-center gap-1">
+      <span
+        aria-hidden="true"
+        className="mx-0.5 h-3.5 shrink-0 border-s border-border"
+        data-composer-context-control
+      />
+      {overviewLabel !== null ? (
         <StatsPopover
           title={gt`Session overview`}
           align="start"
@@ -210,20 +226,17 @@ export function ComposerSessionStatsBar({
             ]}
           />
         </StatsPopover>
-        {hasTokenStats ? (
-          <div className="flex min-w-0 items-center gap-1">
-            <span aria-hidden="true" className="h-3 border-s border-border" />
-            <StatsPopover
-              title={gt`Tokens & cache`}
-              align="end"
-              badge={cacheHit === null ? null : gt`Hit ${{ cacheHit }}`}
-              trigger={<span className="truncate">{tokensLabel}</span>}
-            >
-              <StatsTable rows={tokenRows} sessionLabel={gt`Session total`} compare={compare} />
-            </StatsPopover>
-          </div>
-        ) : null}
-      </div>
+      ) : null}
+      {hasTokenStats ? (
+        <StatsPopover
+          title={gt`Tokens & cache`}
+          align="end"
+          badge={cacheHit === null ? null : gt`Hit ${{ cacheHit }}`}
+          trigger={<span className="truncate">{tokensLabel}</span>}
+        >
+          <StatsTable rows={tokenRows} sessionLabel={gt`Session total`} compare={compare} />
+        </StatsPopover>
+      ) : null}
     </div>
   );
 }

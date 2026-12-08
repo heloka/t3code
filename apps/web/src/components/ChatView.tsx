@@ -4135,13 +4135,6 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
-                    {composerMounted && serverProjection !== null ? (
-                      <ComposerSessionStatsBar
-                        enabled={settings.showComposerSessionStats}
-                        providerTurns={serverProjection.providerTurns}
-                        turnItems={serverProjection.turnItems}
-                      />
-                    ) : null}
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host
@@ -4396,7 +4389,17 @@ export default function ChatView(props: ChatViewProps) {
                                   }
                                   availableEnvironments={logicalProjectEnvironments}
                                   {...(isServerThread
-                                    ? {}
+                                    ? serverProjection !== null
+                                      ? {
+                                          trailing: (
+                                            <ComposerSessionStatsBar
+                                              enabled={settings.showComposerSessionStats}
+                                              providerTurns={serverProjection.providerTurns}
+                                              turnItems={serverProjection.turnItems}
+                                            />
+                                          ),
+                                        }
+                                      : {}
                                     : {
                                         trailing: (
                                           <ComposerContextPermissions

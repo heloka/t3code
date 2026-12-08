@@ -346,7 +346,7 @@ export function AppearanceSettingsPanel() {
         <SidebarRowLayoutRow />
         <SettingsRow
           {...searchableSetting("composer-session-stats")}
-          description={gt`Show turn activity, generation speed, and token usage above the composer when available.`}
+          description={gt`Show generation speed and token cache stats in the composer bar when available.`}
           resetAction={
             settings.showComposerSessionStats !==
             DEFAULT_UNIFIED_SETTINGS.showComposerSessionStats ? (

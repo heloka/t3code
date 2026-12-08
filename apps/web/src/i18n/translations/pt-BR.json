@@ -9744,7 +9744,7 @@
       }
     ]
   ],
-  "5e0f4f376fde244d": [["turnsAndSteps"], " · ", ["speed"], " tok/s"],
+  "517bdc3c3b458828": [["speed"], " tok/s"],
   "0899e92869f142b6": "Total tokens",
   "28b61d66af6934a2": "Leitura de cache",
   "1adfdd96198cbffa": "Cache hit rate",
@@ -9753,8 +9753,7 @@
   "e1cac7d66b715d7d": "Output tokens",
   "3d7e01fcec917d57": "Reasoning tokens",
   "10657224c2c5959e": "Tokens & cache",
-  "df3fa168c11042d9": [["totalTokens"], " tokens"],
-  "88da767502b3bff7": [["totalTokens"], " tokens · Cache ", ["cacheHit"]],
+  "6cf6d85ca3712dbe": [["totalTokens"], " · Cache ", ["cacheHit"]],
   "2c164238f1d8ba4c": "Session overview",
   "c8b8a95acd6ac990": "Turns and steps",
   "0caf81c1eadeb816": "Average rate",
@@ -15964,7 +15963,7 @@
   "1c8dbd99150e8f2e": "Redefinir a largura da pré-visualização HTML para o padrão",
   "42f01328ce4aba60": "Largura da pré-visualização HTML",
   "c940675f5257fa3a": "Igual ao chat (padrão)",
-  "8972a234d0def32a": "Show turn activity, generation speed, and token usage above the composer when available.",
+  "e3496a342cac2641": "Show generation speed and token cache stats in the composer bar when available.",
   "e95161defa48b74f": "Reset composer session stats to default",
   "0c2a22a918151d9a": "Show composer session stats",
   "00364d9cedf7c909": "Mostra o esforço de raciocínio no editor de mensagens pelo nome, como Alto, ou como barras.",
