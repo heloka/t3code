@@ -503,6 +503,12 @@ const SETTINGS_SEARCH_ITEMS = [
     to: "/settings/appearance",
   },
   {
+    id: "composer-session-stats",
+    title: msg("Composer session stats"),
+    to: "/settings/appearance",
+    searchTerms: [msg("turns steps tokens cache generation speed")],
+  },
+  {
     id: "project-grouping",
     title: msg("Project grouping"),
     to: "/settings/general",

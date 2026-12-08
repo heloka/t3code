@@ -1,0 +1,255 @@
+import { ProviderTurnId } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
+import { describe, expect, it } from "vite-plus/test";
+
+import { deriveSessionStats } from "./sessionStats.ts";
+
+type Turn = Parameters<typeof deriveSessionStats>[0][number];
+type Item = Parameters<typeof deriveSessionStats>[1][number];
+
+function time(seconds: number) {
+  return DateTime.makeUnsafe(seconds * 1_000);
+}
+
+function turn(id: string, overrides: Partial<Turn> = {}): Turn {
+  return {
+    id: ProviderTurnId.make(id),
+    status: "completed",
+    startedAt: time(0),
+    completedAt: time(10),
+    ...overrides,
+  };
+}
+
+function item(id: string, type: Item["type"], start?: number, end?: number): Item {
+  return {
+    providerTurnId: ProviderTurnId.make(id),
+    type,
+    startedAt: start === undefined ? null : time(start),
+    completedAt: end === undefined ? null : time(end),
+  };
+}
+
+const usage = {
+  usageScope: "main_agent",
+  usageStatus: "complete",
+  hasSubagents: false,
+  inputTokens: 1_000,
+  cachedInputTokens: 400,
+  cacheCreationTokens: 100,
+  outputTokens: 100,
+  reasoningTokens: 40,
+} satisfies Turn["turnTokenUsage"];
+
+describe("deriveSessionStats", () => {
+  it("summarizes one completed turn without counting cached or reasoning tokens twice", () => {
+    const { session, latestTurn } = deriveSessionStats(
+      [turn("one", { turnTokenUsage: usage })],
+      [
+        item("one", "command_execution", 2, 4),
+        item("one", "reasoning", 0, 3),
+        item("one", "assistant_message", 1, 8),
+      ],
+    );
+
+    expect(session).toEqual({
+      turnCount: 1,
+      stepCount: 2,
+      inputTokens: 1_000,
+      cachedInputTokens: 400,
+      cacheCreationTokens: 100,
+      outputTokens: 100,
+      reasoningTokens: 40,
+      totalTokens: 1_100,
+      cacheHitRate: 40,
+      tokensPerSecond: 12.5,
+      modelThinkingPercent: 80,
+      toolExecutionPercent: 20,
+    });
+    expect(latestTurn).toEqual(session);
+  });
+
+  it("weights cumulative speed and cache hit rate and uses completion order for comparisons", () => {
+    const { session, latestTurn } = deriveSessionStats(
+      [
+        turn("two", {
+          startedAt: time(10),
+          completedAt: time(30),
+          turnTokenUsage: { ...usage, inputTokens: 500, cachedInputTokens: 50, outputTokens: 80 },
+        }),
+        turn("one", { turnTokenUsage: usage }),
+        turn("active", { status: "running", startedAt: time(30), completedAt: null }),
+        turn("empty"),
+      ],
+      [
+        item("active", "command_execution", 30),
+        item("two", "subagent", 10, 14),
+        item("one", "web_search", 1, 3),
+        item("one", "dynamic_tool", 3, 5),
+        item("unknown", "file_search", 2, 9),
+      ],
+    );
+
+    expect(session).toMatchObject({
+      turnCount: 2,
+      stepCount: 3,
+      totalTokens: 1_680,
+      cacheHitRate: 30,
+      tokensPerSecond: 180 / 22,
+      toolExecutionPercent: (8 / 30) * 100,
+    });
+    expect(latestTurn).toMatchObject({
+      turnCount: 1,
+      stepCount: 1,
+      totalTokens: 580,
+      cacheHitRate: 10,
+      tokensPerSecond: 5,
+      toolExecutionPercent: 20,
+    });
+  });
+
+  it("unions parallel execution intervals and clips them to the turn", () => {
+    const { session } = deriveSessionStats(
+      [turn("one", { turnTokenUsage: usage })],
+      [
+        item("one", "command_execution", 7, 14),
+        item("one", "dynamic_tool", 1, 4),
+        item("one", "file_change", -5, 3),
+        item("one", "file_search", 2, 3),
+        item("one", "web_search", 12, 13),
+        item("one", "subagent", 8),
+        { ...item("one", "dynamic_tool", 0, 10), toolNonExecutionKind: "declined" },
+      ],
+    );
+
+    expect(session).toMatchObject({
+      stepCount: 7,
+      toolExecutionPercent: 70,
+      modelThinkingPercent: 30,
+    });
+    expect(session.tokensPerSecond).toBeCloseTo(100 / 3);
+  });
+
+  it("preserves missing usage and calculates cache rates from reported token totals", () => {
+    const { session, latestTurn } = deriveSessionStats(
+      [
+        turn("measured", { turnTokenUsage: { ...usage, cachedInputTokens: 420 } }),
+        turn("no-cache", {
+          startedAt: time(10),
+          completedAt: time(20),
+          turnTokenUsage: {
+            usageScope: "main_agent",
+            usageStatus: "partial",
+            hasSubagents: false,
+            inputTokens: 50,
+          },
+        }),
+        turn("no-usage", { startedAt: time(20), completedAt: time(30) }),
+      ],
+      [item("no-usage", "assistant_message")],
+    );
+
+    expect(session).toMatchObject({
+      turnCount: 3,
+      inputTokens: 1_050,
+      cachedInputTokens: 420,
+      cacheHitRate: 40,
+      tokensPerSecond: 10,
+    });
+    expect(latestTurn).toMatchObject({
+      turnCount: 1,
+      outputTokens: null,
+      totalTokens: null,
+      cachedInputTokens: null,
+      cacheHitRate: null,
+      tokensPerSecond: null,
+    });
+
+    const partial = deriveSessionStats(
+      [
+        turn("partial", {
+          turnTokenUsage: {
+            usageScope: "main_agent",
+            usageStatus: "partial",
+            hasSubagents: false,
+            inputTokens: 125,
+          },
+        }),
+      ],
+      [],
+    );
+    expect(partial.session).toMatchObject({
+      totalTokens: 125,
+      outputTokens: null,
+      cachedInputTokens: null,
+      cacheCreationTokens: null,
+      reasoningTokens: null,
+      cacheHitRate: null,
+      tokensPerSecond: null,
+    });
+  });
+
+  it.each([0, -1, null])("omits timing for a null or nonpositive wall duration (%s)", (seconds) => {
+    const { session } = deriveSessionStats(
+      [
+        turn("one", {
+          completedAt: seconds === null ? null : time(seconds),
+          turnTokenUsage: usage,
+        }),
+      ],
+      [item("one", "command_execution", 0, 1)],
+    );
+    expect(session).toMatchObject({
+      totalTokens: 1_100,
+      tokensPerSecond: null,
+      modelThinkingPercent: null,
+      toolExecutionPercent: null,
+    });
+  });
+
+  it("keeps a fully tool-covered turn out of the rate without losing its timing split", () => {
+    const { session, latestTurn } = deriveSessionStats(
+      [
+        turn("one", { turnTokenUsage: usage }),
+        turn("two", { startedAt: time(10), completedAt: time(20), turnTokenUsage: usage }),
+      ],
+      [item("two", "command_execution", 8, 25)],
+    );
+    expect(latestTurn).toMatchObject({
+      tokensPerSecond: null,
+      modelThinkingPercent: 0,
+      toolExecutionPercent: 100,
+    });
+    expect(session).toMatchObject({
+      outputTokens: 200,
+      tokensPerSecond: 10,
+      modelThinkingPercent: 50,
+      toolExecutionPercent: 50,
+    });
+  });
+
+  it("requires positive input and clamps anomalous cache readings", () => {
+    const zeroInput = deriveSessionStats(
+      [turn("one", { turnTokenUsage: { ...usage, inputTokens: 0 } })],
+      [],
+    );
+    const smallInput = deriveSessionStats(
+      [turn("one", { turnTokenUsage: { ...usage, inputTokens: 10 } })],
+      [],
+    );
+    expect(zeroInput.session.cacheHitRate).toBeNull();
+    expect(smallInput.session.cacheHitRate).toBe(100);
+  });
+
+  it("counts reported active or interrupted work without using it as a completed comparison or rate", () => {
+    const { session, latestTurn } = deriveSessionStats(
+      [
+        turn("active", { status: "running", completedAt: null, turnTokenUsage: usage }),
+        turn("interrupted", { status: "interrupted" }),
+      ],
+      [item("interrupted", "command_execution", 0, 5)],
+    );
+    expect(session).toMatchObject({ turnCount: 2, stepCount: 1, tokensPerSecond: null });
+    expect(latestTurn).toBeNull();
+  });
+});

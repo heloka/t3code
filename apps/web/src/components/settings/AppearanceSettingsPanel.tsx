@@ -345,6 +345,30 @@ export function AppearanceSettingsPanel() {
         <ThreadDetailsItemsRow />
         <SidebarRowLayoutRow />
         <SettingsRow
+          {...searchableSetting("composer-session-stats")}
+          description={gt`Show turn activity, generation speed, and token usage below the composer when available.`}
+          resetAction={
+            settings.showComposerSessionStats !==
+            DEFAULT_UNIFIED_SETTINGS.showComposerSessionStats ? (
+              <SettingResetButton
+                ariaLabel={gt`Reset composer session stats to default`}
+                onClick={() =>
+                  updateSettings({
+                    showComposerSessionStats: DEFAULT_UNIFIED_SETTINGS.showComposerSessionStats,
+                  })
+                }
+              />
+            ) : null
+          }
+          control={
+            <Switch
+              checked={settings.showComposerSessionStats}
+              onCheckedChange={(checked) => updateSettings({ showComposerSessionStats: checked })}
+              aria-label={gt`Show composer session stats`}
+            />
+          }
+        />
+        <SettingsRow
           {...searchableSetting("effort-display")}
           description={gt`Show reasoning effort in the composer as its name, such as High, or as bars.`}
           resetAction={

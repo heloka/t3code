@@ -938,7 +938,7 @@ export function BranchToolbarBranchSelector({
       >
         {displayMode !== "panel" ? (
           <ThreadPullRequestBadgeControl
-            render={<ComposerControl size="xs" />}
+            render={<ComposerControl size="xs" data-composer-pull-request-badge />}
             badge={prBadge}
             environmentId={environmentId}
             projectId={serverThread?.projectId ?? null}

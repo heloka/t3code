@@ -327,6 +327,7 @@ import {
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
+import { ComposerSessionStatsBar } from "./chat/ComposerSessionStatsBar";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -4414,6 +4415,13 @@ export default function ChatView(props: ChatViewProps) {
                           </div>
                         </div>
                       </ComposerSurface.Shell>
+                      {composerMounted && serverProjection !== null ? (
+                        <ComposerSessionStatsBar
+                          enabled={settings.showComposerSessionStats}
+                          providerTurns={serverProjection.providerTurns}
+                          turnItems={serverProjection.turnItems}
+                        />
+                      ) : null}
                       {isDraftHeroState && composerBannerItems.length > 0 ? (
                         // Out of flow, like the headline, so a notice never moves the centered composer.
                         // Short windows keep the notice in flow so it can use the space above.
