@@ -16,6 +16,7 @@ import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretReso
 import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Context from "effect/Context";
+import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -129,7 +130,11 @@ const ModelDiagnostics = Schema.Struct({
 const Envelope = Schema.Struct({ code: Schema.Number, data: Schema.Unknown });
 const decodeEnvelope = Schema.decodeEffect(Schema.fromJsonString(Envelope));
 
-type Connection = { readonly endpoint: string; readonly key: string };
+type Connection = {
+  readonly endpoint: string;
+  readonly key: string;
+  readonly requestTimeout: Duration.Input;
+};
 type Period = CprUsageResult["periods"][number];
 type Model = CprUsageResult["models"][number];
 
@@ -278,7 +283,7 @@ const make = Effect.gen(function* () {
     if (!/^[!-~]+$/.test(key) || key.length > 8192) {
       return yield* new CprUsageError({ reason: "missingKey" });
     }
-    return { endpoint, key };
+    return { endpoint, key, requestTimeout: "8 seconds" } satisfies Connection;
   });
 
   const saved = Effect.fn("CprUsageService.saved")(function* (
@@ -346,14 +351,14 @@ const make = Effect.gen(function* () {
         Effect.mapError(() => new CprUsageError({ reason: "invalidResponse" })),
       );
     },
-    (effect) =>
+    (effect, connection) =>
       effect.pipe(
         Effect.provideService(FetchHttpClient.RequestInit, {
           redirect: "error",
           credentials: "omit",
         }),
         Effect.timeoutOrElse({
-          duration: "8 seconds",
+          duration: connection.requestTimeout,
           orElse: () => Effect.fail(new CprUsageError({ reason: "timeout" })),
         }),
       ),
@@ -588,7 +593,10 @@ const make = Effect.gen(function* () {
 
   const usage = Effect.fn("CprUsageService.usage")(
     function* (input: CprUsageInput) {
-      const connection = yield* saved(input.sourceId);
+      const connection: Connection = {
+        ...(yield* saved(input.sourceId)),
+        requestTimeout: "60 seconds",
+      };
       const now = yield* Clock.currentTimeMillis;
       if (input.keyId === undefined) return yield* readGateway(connection, input.range, now);
       return yield* input.range === "24h"
@@ -598,7 +606,7 @@ const make = Effect.gen(function* () {
     (effect) =>
       effect.pipe(
         Effect.timeoutOrElse({
-          duration: "30 seconds",
+          duration: "75 seconds",
           orElse: () => Effect.fail(new CprUsageError({ reason: "timeout" })),
         }),
       ),
