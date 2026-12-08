@@ -6,8 +6,7 @@ import {
   type RuntimeMode,
 } from "@t3tools/contracts";
 
-import { desktopLocalBackendId, isDesktopLocalConnectionTarget } from "~/connection/desktopLocal";
-import { isLoopbackHostname } from "~/environments/primary/target";
+import { desktopLocalBackendId, isSavedLoopbackConnection } from "~/connection/desktopLocal";
 
 export type FolderDropTarget = "local" | "remote" | { readonly wslBackendId: string };
 
@@ -37,21 +36,6 @@ export function folderDropTarget(input: {
   }
   if (input.connection === null) return "remote";
   return isSavedLoopbackConnection(input.connection) ? "local" : "remote";
-}
-
-// A direct saved connection to loopback shares the desktop's filesystem; SSH forwards do not.
-function isSavedLoopbackConnection({
-  target,
-  httpBaseUrl,
-}: Pick<PreparedConnection, "target" | "httpBaseUrl">): boolean {
-  if (target._tag !== "BearerConnectionTarget" || isDesktopLocalConnectionTarget(target)) {
-    return false;
-  }
-  try {
-    return isLoopbackHostname(new URL(httpBaseUrl).hostname);
-  } catch {
-    return false;
-  }
 }
 
 export function resolveLocalFilePath(

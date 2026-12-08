@@ -2097,6 +2097,11 @@ export default function ChatView(props: ChatViewProps) {
         );
   const themeUsesCenteredFooter =
     isServerThread && footerTheme?.css?.includes("[data-composer-centered-footer]") === true;
+  const hasComposerSessionStats =
+    isServerThread &&
+    settings.showComposerSessionStats &&
+    serverProjection !== null &&
+    serverProjection.providerTurns.length > 0;
   const showComposerContextStrip =
     !embedded &&
     shouldShowComposerContextStrip({
@@ -2105,6 +2110,7 @@ export default function ChatView(props: ChatViewProps) {
       hasActiveProject: activeProject !== null && !showProviderSubagentBar,
       isGitRepo,
       showEnvironmentIndicator: showComposerEnvironmentIndicator || themeUsesCenteredFooter,
+      showSessionStats: themeUsesCenteredFooter || hasComposerSessionStats,
     });
   const centeredComposerFooter = showComposerContextStrip && themeUsesCenteredFooter;
   const terminalShortcutLabelOptions = {

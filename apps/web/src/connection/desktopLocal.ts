@@ -1,9 +1,11 @@
-import type { ConnectionTarget } from "@t3tools/client-runtime/connection";
+import type { ConnectionTarget, PreparedConnection } from "@t3tools/client-runtime/connection";
 import {
   PRIMARY_LOCAL_ENVIRONMENT_ID,
   type DesktopBridge,
   type DesktopEnvironmentBootstrap,
 } from "@t3tools/contracts";
+
+import { isLoopbackHostname } from "../environments/primary/target";
 
 const DESKTOP_LOCAL_CONNECTION_ID_PREFIX = "local:";
 
@@ -18,6 +20,21 @@ export function isDesktopLocalConnectionTarget(
     target._tag === "BearerConnectionTarget" &&
     target.connectionId.startsWith(DESKTOP_LOCAL_CONNECTION_ID_PREFIX)
   );
+}
+
+// A direct saved connection to loopback shares the desktop's filesystem; SSH forwards do not.
+export function isSavedLoopbackConnection({
+  target,
+  httpBaseUrl,
+}: Pick<PreparedConnection, "target" | "httpBaseUrl">): boolean {
+  if (target._tag !== "BearerConnectionTarget" || isDesktopLocalConnectionTarget(target)) {
+    return false;
+  }
+  try {
+    return isLoopbackHostname(new URL(httpBaseUrl).hostname);
+  } catch {
+    return false;
+  }
 }
 
 export function desktopLocalBackendId(target: ConnectionTarget): string | null {

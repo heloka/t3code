@@ -293,7 +293,7 @@ export function ComposerSessionStatsBar({
       {centered ? null : (
         <span
           aria-hidden="true"
-          className="mx-0.5 h-3 shrink-0 border-s border-border"
+          className="mx-0.5 h-3 shrink-0 border-s border-border [[data-slot=composer-stats-strip]:first-child>&]:hidden"
           data-composer-context-control
         />
       )}
