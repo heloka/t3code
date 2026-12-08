@@ -53,6 +53,7 @@ import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useThreadRunningTerminalIds } from "../state/terminalSessions";
 import { useTerminalUiStateStore } from "../terminalUiStateStore";
 import { useThreadSelectionStore } from "../threadSelectionStore";
+import { useUiStateStore } from "../uiStateStore";
 import type { Project } from "../types";
 import Sidebar from "./Sidebar";
 import { THREAD_JUMP_HINT_SHOW_DELAY_MS } from "./Sidebar.logic";
@@ -106,6 +107,111 @@ function project(id: string): Project {
     scripts: [],
   };
 }
+
+describe("sidebar environment filter", () => {
+  it.each([1, 2])(
+    "shows the selector only when multiple environments exist (%i)",
+    async (count) => {
+      using stack = new DisposableStack();
+      const settings = getClientSettings();
+      const uiState = useUiStateStore.getState();
+      const drafts = useComposerDraftStore.getState();
+      stack.defer(() => __setClientSettingsForTests(settings));
+      stack.defer(() => useUiStateStore.setState(uiState, true));
+      stack.defer(() => useComposerDraftStore.setState(drafts, true));
+      stack.defer(() => {
+        vi.mocked(useEnvironmentIdentities).mockReset();
+        vi.mocked(useProjects).mockReset();
+        vi.mocked(useQuietThreadShells).mockReset();
+      });
+      __setClientSettingsForTests({ ...DEFAULT_CLIENT_SETTINGS, boringSidebarEnabled: true });
+      uiState.setSidebarEnvironmentScopeId(null);
+      uiState.setSidebarProjectScopeKeys([]);
+      const local = project("Local project");
+      const remote = { ...project("Remote project"), environmentId: EnvironmentId.make("remote") };
+      const projects = [local, remote].slice(0, count);
+      vi.mocked(useEnvironmentIdentities).mockReturnValue(
+        [
+          { environmentId: local.environmentId, label: "This Mac" },
+          { environmentId: remote.environmentId, label: "Build machine" },
+        ].slice(0, count),
+      );
+      vi.mocked(useProjects).mockReturnValue(projects);
+      vi.mocked(useQuietThreadShells).mockReturnValue(
+        projects.map(({ environmentId, id }, index) => ({
+          ...threadShell(id, index),
+          environmentId,
+        })),
+      );
+      const remoteDraft = DraftId.make("remote-draft");
+      if (count > 1) {
+        drafts.setProjectDraftThreadId(
+          scopeProjectRef(remote.environmentId, remote.id),
+          remoteDraft,
+          {
+            threadId: ThreadId.make("remote-draft-thread"),
+          },
+        );
+        drafts.setPrompt(remoteDraft, "A draft on the build machine");
+      }
+      await using screen = await render(
+        <SidebarProvider>
+          <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+        </SidebarProvider>,
+      );
+
+      const selector = screen.getByRole("button", { name: "Environment", exact: true });
+      await expect.element(screen.getByText("Thread 0")).toBeVisible();
+      if (count === 1) {
+        await expect.element(selector).not.toBeInTheDocument();
+        return;
+      }
+      await expect.element(screen.getByText("Thread 1")).toBeVisible();
+
+      await userEvent.click(screen.getByRole("combobox", { name: "Projects", exact: true }));
+      await userEvent.click(page.getByRole("option", { name: /^Local project/ }));
+      await expect.element(screen.getByText("Thread 1")).not.toBeInTheDocument();
+
+      await userEvent.click(selector);
+      await expect
+        .element(page.getByRole("menuitemradio", { name: "All environments" }))
+        .toBeChecked();
+      await userEvent.click(page.getByRole("menuitemradio", { name: "Build machine" }));
+      const activeSelector = screen.getByRole("button", { name: "Environment: Build machine" });
+      await expect.element(activeSelector).toHaveAttribute("data-active", "true");
+      await expect
+        .element(screen.getByTestId("sidebar-project-folder").getByText("Remote project"))
+        .toBeVisible();
+      await expect.element(screen.getByText("Thread 1")).toBeVisible();
+      await expect.element(screen.getByText("A draft on the build machine")).toBeVisible();
+      await expect.element(screen.getByText("Thread 0")).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("combobox", { name: "Projects", exact: true }));
+      await expect.element(page.getByRole("option", { name: /^Remote project/ })).toBeVisible();
+      await expect
+        .element(page.getByRole("option", { name: /^Local project/ }))
+        .not.toBeInTheDocument();
+      await userEvent.keyboard("{Escape}");
+
+      await userEvent.fill(screen.getByRole("combobox", { name: "Search threads" }), "Thread");
+      const results = screen.getByRole("listbox", { name: "Thread search results" });
+      await expect.element(results.getByText("Thread 1")).toBeVisible();
+      await expect.element(results.getByText("Thread 0")).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Clear thread search" }));
+
+      await userEvent.click(activeSelector);
+      await userEvent.click(page.getByRole("menuitemradio", { name: "All environments" }));
+      await expect.element(selector).toHaveAttribute("data-active", "false");
+      await expect
+        .element(screen.getByRole("combobox", { name: "Projects: Local project" }))
+        .toBeVisible();
+      await expect.element(screen.getByText("Thread 0")).toBeVisible();
+      await expect.element(screen.getByText("Thread 1")).not.toBeInTheDocument();
+      await expect
+        .element(screen.getByText("A draft on the build machine"))
+        .not.toBeInTheDocument();
+    },
+  );
+});
 
 describe("sidebar header new thread", () => {
   it.each([

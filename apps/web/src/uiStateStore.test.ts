@@ -1,4 +1,4 @@
-import { ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
@@ -17,6 +17,7 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
     projectExpandedById: {},
     projectOrder: [],
     sidebarProjectScopeKeys: [],
+    sidebarEnvironmentScopeId: null,
     threadLastVisitedAtById: {},
     defaultAdvertisedEndpointKey: null,
     pullRequestMergeMethod: "merge",
@@ -87,6 +88,7 @@ describe("parsePersistedState", () => {
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
+      sidebarEnvironmentScopeId: null,
       pullRequestMergeMethod: "merge",
     });
   });
@@ -126,6 +128,7 @@ describe("uiStateStore persistence", () => {
   });
 
   it("persists raw UI preferences including thread visit markers", () => {
+    const environmentId = EnvironmentId.make("relay");
     const state = makeUiState({
       projectExpandedById: {
         logical: false,
@@ -135,6 +138,7 @@ describe("uiStateStore persistence", () => {
         "environment:thread-1": "2026-02-25T12:35:00.000Z",
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
+      sidebarEnvironmentScopeId: environmentId,
     });
 
     persistState(state);
@@ -152,6 +156,7 @@ describe("uiStateStore persistence", () => {
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
+      sidebarEnvironmentScopeId: environmentId,
       sidebarProjectScopeKey: null,
       pullRequestMergeMethod: "merge",
     });

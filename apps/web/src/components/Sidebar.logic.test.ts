@@ -30,6 +30,9 @@ import {
   type SidebarSection,
   resolveSidebarDropVerb,
   groupSidebarThreadsByProject,
+  filterSidebarEnvironmentIds,
+  filterSidebarEnvironmentItems,
+  resolveSidebarEnvironmentScope,
   withoutRemovedCheckout,
 } from "./Sidebar.logic";
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
@@ -38,11 +41,31 @@ import {
   sortActiveThreadsByOrderKey,
   sortPinnedThreadsByOrderKey,
 } from "@t3tools/client-runtime/state/thread-sort";
-import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  SourceControlProviderKind,
+  ThreadId,
+} from "@t3tools/contracts";
+import { partitionThreadList } from "@t3tools/client-runtime/state/thread-list";
 
-import { DEFAULT_INTERACTION_MODE, DEFAULT_RUNTIME_MODE, type Thread } from "../types";
+import {
+  DEFAULT_INTERACTION_MODE,
+  DEFAULT_RUNTIME_MODE,
+  type Project,
+  type Thread,
+} from "../types";
 import { makeThreadFixture, type ThreadFixtureOverrides } from "../test-fixtures";
-import { resolveSidebarRouteReveal } from "./sidebar/routeReveal";
+import {
+  buildSidebarProjectSnapshots,
+  resolveSidebarProjectScopeKeys,
+} from "../sidebarProjectGrouping";
+import {
+  resolveSidebarRouteReveal,
+  sidebarRouteWidensEnvironmentScope,
+} from "./sidebar/routeReveal";
 
 const localEnvironmentId = EnvironmentId.make("environment-local");
 
@@ -732,6 +755,158 @@ describe("resolveSidebarRouteReveal", () => {
         findThread,
       }),
     ).toEqual({ pendingKey: hiddenKey, widensScope: true });
+  });
+
+  it("widens the environment for a new route, including a delegated thread's listed parent", () => {
+    const remoteEnvironmentId = EnvironmentId.make("environment-remote");
+    const input = {
+      routeKey: hiddenKey,
+      threadRouteKey: hiddenKey,
+      routeKeyInPlace: false,
+      environmentScopeId: localEnvironmentId,
+      routeEnvironmentId: localEnvironmentId,
+      rowEnvironmentId: remoteEnvironmentId,
+    };
+    expect(
+      sidebarRouteWidensEnvironmentScope({
+        ...input,
+        reveal: { observedKey: "previous-thread", pendingKey: null },
+      }),
+    ).toBe(true);
+    expect(
+      sidebarRouteWidensEnvironmentScope({
+        ...input,
+        rowEnvironmentId: localEnvironmentId,
+        reveal: { observedKey: "previous-thread", pendingKey: null },
+      }),
+    ).toBe(false);
+    expect(
+      sidebarRouteWidensEnvironmentScope({
+        ...input,
+        routeEnvironmentId: remoteEnvironmentId,
+        rowEnvironmentId: null,
+        reveal: { observedKey: "previous-thread", pendingKey: null },
+      }),
+    ).toBe(true);
+    expect(
+      sidebarRouteWidensEnvironmentScope({
+        ...input,
+        reveal: { observedKey: hiddenKey, pendingKey: null, observedThreadRouteKey: hiddenKey },
+      }),
+    ).toBe(false);
+    expect(
+      sidebarRouteWidensEnvironmentScope({
+        ...input,
+        threadRouteKey: "environment-remote:delegated-thread",
+        routeEnvironmentId: remoteEnvironmentId,
+        rowEnvironmentId: localEnvironmentId,
+        reveal: { observedKey: hiddenKey, pendingKey: null, observedThreadRouteKey: hiddenKey },
+      }),
+    ).toBe(true);
+  });
+});
+
+describe("sidebar environment scope", () => {
+  const remoteEnvironmentId = EnvironmentId.make("environment-remote");
+  const environments = [
+    { environmentId: localEnvironmentId },
+    { environmentId: remoteEnvironmentId },
+  ];
+
+  it("keeps a stored scope during loading and falls back if the catalog is missing it", () => {
+    expect(resolveSidebarEnvironmentScope(remoteEnvironmentId, [], false)).toBe(
+      remoteEnvironmentId,
+    );
+    expect(resolveSidebarEnvironmentScope(remoteEnvironmentId, environments, true)).toBe(
+      remoteEnvironmentId,
+    );
+    expect(
+      resolveSidebarEnvironmentScope(remoteEnvironmentId, environments.slice(0, 1), true),
+    ).toBeNull();
+  });
+
+  it("limits search to the selected environment when it is connected", () => {
+    const connected = [localEnvironmentId, remoteEnvironmentId];
+    expect(filterSidebarEnvironmentIds(connected, null)).toBe(connected);
+    expect(filterSidebarEnvironmentIds(connected, remoteEnvironmentId)).toEqual([
+      remoteEnvironmentId,
+    ]);
+    expect(filterSidebarEnvironmentIds([localEnvironmentId], remoteEnvironmentId)).toEqual([]);
+  });
+
+  it("narrows grouped project members and restores saved project choices when widened", () => {
+    const repositoryIdentity = {
+      provider: SourceControlProviderKind.make("github"),
+      canonicalKey: "github.com/t3tools/api",
+      locator: {
+        source: "git-remote" as const,
+        remoteName: "origin",
+        remoteUrl: "https://github.com/t3tools/api.git",
+      },
+      owner: "t3tools",
+      name: "api",
+      displayName: "API",
+    };
+    const project = (id: string, environmentId: EnvironmentId): Project => ({
+      id: ProjectId.make(id),
+      environmentId,
+      title: id,
+      workspaceRoot: `/projects/${id}`,
+      repositoryIdentity: id === "local-only" ? null : repositoryIdentity,
+      defaultModelSelection: null,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      scripts: [],
+    });
+    const projects = [
+      project("api-local", localEnvironmentId),
+      project("api-remote", remoteEnvironmentId),
+      project("local-only", localEnvironmentId),
+    ];
+    const groupsFor = (scope: EnvironmentId | null) =>
+      buildSidebarProjectSnapshots({
+        projects: filterSidebarEnvironmentItems(projects, scope),
+        settings: { sidebarProjectGroupingMode: "repository", sidebarProjectGroupingOverrides: {} },
+        primaryEnvironmentId: localEnvironmentId,
+        resolveEnvironmentLabel: () => null,
+      });
+    const allGroups = groupsFor(null);
+    const scopedGroups = groupsFor(remoteEnvironmentId);
+    expect(scopedGroups).toHaveLength(1);
+    expect(scopedGroups[0]?.memberProjectRefs).toEqual([
+      { environmentId: remoteEnvironmentId, projectId: ProjectId.make("api-remote") },
+    ]);
+    expect(scopedGroups[0]?.projectKey).toBe(
+      allGroups.find((group) => group.memberProjectRefs.length === 2)?.projectKey,
+    );
+    const localOnlyGroup = allGroups.find((group) => group.id === "local-only")!;
+    const keys = [localOnlyGroup.projectKey];
+    expect(
+      resolveSidebarProjectScopeKeys({ groups: scopedGroups, keys, canClearMissingScope: true }),
+    ).toEqual([]);
+    expect(
+      resolveSidebarProjectScopeKeys({ groups: allGroups, keys, canClearMissingScope: true }),
+    ).toEqual(keys);
+  });
+
+  it("filters threads before partitioning into active, pinned, and settled shelves", () => {
+    const rows = [localEnvironmentId, remoteEnvironmentId].flatMap((environmentId) =>
+      (
+        [
+          { id: ThreadId.make("active") },
+          { id: ThreadId.make("pinned"), pinnedAt: "2026-01-01T00:00:00.000Z" },
+          { id: ThreadId.make("settled"), settledOverride: "settled" },
+        ] as const
+      ).map((overrides) => makeThreadFixture({ ...overrides, environmentId })),
+    );
+    const { activeThreads, pinnedThreads, settledThreads } = partitionThreadList({
+      threads: rows,
+      environmentId: remoteEnvironmentId,
+      now: "2026-01-02T00:00:00.000Z",
+    });
+    for (const section of [activeThreads, pinnedThreads, settledThreads]) {
+      expect(section.map(({ environmentId }) => environmentId)).toEqual([remoteEnvironmentId]);
+    }
   });
 });
 
