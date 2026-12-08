@@ -62,6 +62,7 @@ const workspaceFiles = [
   "packages/source-control-definitions/package.json",
   "packages/source-control-forgejo/package.json",
   "packages/source-control-gitcafe/package.json",
+  "packages/source-control-gitcode/package.json",
   "packages/source-control-github/package.json",
   "packages/source-control-gitlab/package.json",
   "packages/source-control-tanstack-source/package.json",
