@@ -1,10 +1,11 @@
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
-import { useGT } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { composerFloatingLayerProps } from "./composerEventScope";
 
 export function ComposerContextMeter({
@@ -12,14 +13,17 @@ export function ComposerContextMeter({
   showPercentage = false,
 }: {
   readonly showPercentage?: boolean;
-  readonly usage: Pick<ContextWindowSnapshot, "maxTokens" | "usedPercentage" | "usedTokens">;
+  readonly usage: Pick<ContextWindowSnapshot, "maxTokens" | "usedPercentage" | "usedTokens"> &
+    Partial<Pick<ContextWindowSnapshot, "autoCompactThreshold">>;
 }) {
-  const used =
-    usage.usedPercentage === null ? null : Math.max(0, Math.min(100, usage.usedPercentage));
   const gt = useGT();
   const formattingLocale = useFormattingLocale();
   const usedTokens = formatContextWindowTokens(usage.usedTokens, formattingLocale);
-  const maxTokens = usage.maxTokens ?? null;
+  const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
+  const used =
+    maxTokens === null || usage.usedPercentage === null
+      ? null
+      : Math.max(0, Math.min(100, usage.usedPercentage));
   const percentage =
     used === null
       ? null
@@ -59,7 +63,7 @@ export function ComposerContextMeter({
               strokeLinecap="round"
               strokeDasharray="100"
               strokeDashoffset={100 - used}
-              className="stroke-info"
+              className={showPercentage ? "stroke-muted-foreground" : "stroke-info"}
             />
           ) : null}
         </svg>
@@ -70,12 +74,99 @@ export function ComposerContextMeter({
       <PopoverPopup
         {...composerFloatingLayerProps}
         side="top"
-        align="end"
-        tooltipStyle
+        align={showPercentage ? "center" : "end"}
+        tooltipStyle={!showPercentage}
+        width={showPercentage ? "sm" : "auto"}
+        padding={showPercentage ? "compact" : "default"}
         aria-label={gt`Context window`}
       >
-        {label}
+        {showPercentage ? (
+          <ContextWindowDetails
+            usage={usage}
+            maxTokens={maxTokens}
+            used={used}
+            percentage={percentage}
+          />
+        ) : (
+          label
+        )}
       </PopoverPopup>
     </Popover>
+  );
+}
+
+function ContextWindowDetails({
+  usage,
+  maxTokens,
+  used,
+  percentage,
+}: {
+  readonly usage: Pick<ContextWindowSnapshot, "usedTokens"> &
+    Partial<Pick<ContextWindowSnapshot, "autoCompactThreshold">>;
+  readonly maxTokens: number | null;
+  readonly used: number | null;
+  readonly percentage: string | null;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const formattingLocale = useFormattingLocale();
+  const usedTokens = usage.usedTokens.toLocaleString(formattingLocale);
+  const threshold = usage.autoCompactThreshold;
+
+  return (
+    <div className="grid gap-2 py-1 text-xs">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-medium">
+          {percentage === null ? gt`Context window` : gt`Context used ${{ percentage }}`}
+        </span>
+        {maxTokens !== null ? (
+          <span className="shrink-0 text-muted-foreground tabular-nums">
+            {formatContextWindowTokens(usage.usedTokens, formattingLocale)} /{" "}
+            {formatContextWindowTokens(maxTokens, formattingLocale)}
+          </span>
+        ) : null}
+      </div>
+      {used !== null ? (
+        <div
+          aria-hidden="true"
+          className="h-1.5 overflow-hidden rounded-full bg-muted-foreground/20"
+        >
+          <div className="h-full rounded-full bg-muted-foreground" style={{ width: `${used}%` }} />
+        </div>
+      ) : null}
+      {maxTokens !== null ? (
+        <dl className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-muted-foreground">
+          <dt className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="size-1.5 shrink-0 rounded-full bg-muted-foreground"
+            />
+            {gt({ context: "context window token count" })`Used`}
+          </dt>
+          <dd className="text-end text-foreground tabular-nums">{usedTokens}</dd>
+          <dt className="flex items-center gap-1.5">
+            <span
+              aria-hidden="true"
+              className="size-1.5 shrink-0 rounded-full bg-muted-foreground/20"
+            />
+            {gt({ context: "context window token count" })`Remaining`}
+          </dt>
+          <dd className="text-end text-foreground tabular-nums">
+            {Math.max(0, maxTokens - usage.usedTokens).toLocaleString(formattingLocale)}
+          </dd>
+          <dt className="ps-3">{gt({ context: "context window token count" })`Limit`}</dt>
+          <dd className="text-end text-foreground tabular-nums">
+            {maxTokens.toLocaleString(formattingLocale)}
+          </dd>
+        </dl>
+      ) : (
+        <span className="text-muted-foreground">{gt`${{ usedTokens }} tokens used`}</span>
+      )}
+      {threshold != null && threshold > 0 ? (
+        <span className="text-muted-foreground">
+          {formatContextWindowCompactionMessage(threshold, m, formattingLocale)}
+        </span>
+      ) : null}
+    </div>
   );
 }

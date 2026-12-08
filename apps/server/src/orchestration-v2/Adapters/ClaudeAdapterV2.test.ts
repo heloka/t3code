@@ -7336,6 +7336,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           content_block: { type: "text", text: "" },
         }),
       );
+      yield* TestClock.adjust("200 millis");
       yield* harness.offerAndWait(
         stream({
           type: "content_block_delta",
@@ -7343,6 +7344,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           delta: { type: "text_delta", text: "First paragraph.\n\n" },
         }),
       );
+      yield* TestClock.adjust("100 millis");
       yield* harness.offerAndWait(
         stream({
           type: "content_block_delta",
@@ -7379,6 +7381,16 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       );
       assert.equal(replies.at(-1)?.text, "First paragraph.\n\nSecond paragraph.");
       assert.equal(replies.at(-1)?.status, "completed");
+      const completed = harness.events.find(
+        (event) =>
+          event.type === "provider_turn.updated" && event.providerTurn.status === "completed",
+      );
+      assert.equal(
+        completed?.type === "provider_turn.updated"
+          ? completed.providerTurn.firstTokenLatencyMs
+          : undefined,
+        200,
+      );
     }).pipe(
       Effect.scoped,
       Effect.provide(
@@ -9865,6 +9877,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         );
         assert.equal(completed?.type, "provider_turn.updated");
         if (completed?.type === "provider_turn.updated") {
+          assert.isUndefined(completed.providerTurn.firstTokenLatencyMs);
           assert.deepEqual(completed.providerTurn.turnTokenUsage, {
             usageScope: "main_agent",
             usageStatus: "complete",

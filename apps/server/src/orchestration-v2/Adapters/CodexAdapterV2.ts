@@ -1478,6 +1478,8 @@ type CodexSteerUpdate = Extract<
 >;
 
 interface ActiveCodexTurnContext {
+  hostTurnStartedAt?: DateTime.Utc;
+  firstTokenLatencyMs?: number;
   promptPending?: boolean;
   /**
    * Steers Codex acknowledged but has not recorded, by the client id sent with each.
@@ -1524,6 +1526,15 @@ interface ActiveCodexTurnContext {
     string,
     { readonly ordinal: number; readonly startedAt: DateTime.Utc }
   >;
+}
+
+function recordFirstToken(context: ActiveCodexTurnContext, receivedAt: DateTime.Utc): void {
+  if (context.hostTurnStartedAt === undefined) return;
+  const elapsed =
+    DateTime.toEpochMillis(receivedAt) - DateTime.toEpochMillis(context.hostTurnStartedAt);
+  if (elapsed >= 0) {
+    context.firstTokenLatencyMs = Math.min(context.firstTokenLatencyMs ?? elapsed, elapsed);
+  }
 }
 
 interface ActiveCodexProviderRetry {
@@ -3001,9 +3012,13 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           readonly nativeTurnId: string;
           readonly startedAt: DateTime.Utc;
           readonly waitForNativeStart?: boolean;
+          readonly hostTurnStartedAt?: DateTime.Utc;
         }) {
           const existing = (yield* Ref.get(activeTurns)).get(input.nativeTurnId);
           if (existing !== undefined) {
+            if (input.hostTurnStartedAt !== undefined) {
+              existing.hostTurnStartedAt ??= input.hostTurnStartedAt;
+            }
             return existing;
           }
           const openingNativeThreadId = input.turnInput.providerThread.nativeThreadRef?.nativeId;
@@ -3015,6 +3030,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
             nativeTurnId: input.nativeTurnId,
           });
           const context: ActiveCodexTurnContext = {
+            ...(input.hostTurnStartedAt === undefined
+              ? {}
+              : { hostTurnStartedAt: input.hostTurnStartedAt }),
             ...(input.waitForNativeStart ? { nativeStartReady: yield* Deferred.make<void>() } : {}),
             ...(input.hasPrompt ? { promptPending: true } : {}),
             input: input.turnInput,
@@ -4519,9 +4537,12 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
           stream: "summary" | "content",
           index: number,
         ) {
+          if (payload.delta.length === 0) return;
+          const now = yield* DateTime.now;
           const context = yield* awaitActiveTurn(payload.turnId);
-          if (context === undefined || payload.delta.length === 0) return;
-          yield* completeProviderRetry(context, yield* DateTime.now);
+          if (context === undefined) return;
+          recordFirstToken(context, now);
+          yield* completeProviderRetry(context, now);
           const itemId = reasoningPartKey(payload.turnId, payload.itemId, stream, index);
           // Reserve positions before delayed flushes so later tools stay after them.
           yield* resolveItemOrdinal(context, itemId);
@@ -5530,9 +5551,11 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
 
         yield* client.handleServerNotification("item/agentMessage/delta", (payload) =>
           Effect.gen(function* () {
-            const context = (yield* Ref.get(activeTurns)).get(payload.turnId);
+            const now = yield* DateTime.now;
+            const context = yield* awaitActiveTurn(payload.turnId);
             if (context !== undefined) {
-              yield* completeProviderRetry(context, yield* DateTime.now);
+              if (payload.delta.length > 0) recordFirstToken(context, now);
+              yield* completeProviderRetry(context, now);
             }
             yield* agentMessageDeltas.append({
               turnId: payload.turnId,
@@ -5792,8 +5815,10 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
 
         yield* client.handleServerNotification("turn/started", (payload) =>
           Effect.gen(function* () {
+            const hostTurnStartedAt = yield* DateTime.now;
             const context = (yield* Ref.get(activeTurns)).get(payload.turn.id);
             if (context !== undefined) {
+              context.hostTurnStartedAt ??= hostTurnStartedAt;
               if (context.nativeStartReady !== undefined) {
                 yield* Deferred.succeed(context.nativeStartReady, undefined);
               }
@@ -5805,6 +5830,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 ...pendingRootTurn,
                 nativeTurnId: payload.turn.id,
                 startedAt: codexTimestamp(payload.turn.startedAt),
+                hostTurnStartedAt,
               });
               return;
             }
@@ -5824,6 +5850,7 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 },
                 nativeTurnId: payload.turn.id,
                 startedAt: codexTimestamp(payload.turn.startedAt),
+                hostTurnStartedAt,
               });
               const goalRun = continuedRuns.get(goalHold.context.providerTurnId) ?? [
                 goalHold.context,
@@ -7695,6 +7722,9 @@ export const makeCodexAdapterV2 = Effect.fn("makeCodexAdapterV2")(function* (
                 status: input.status,
                 startedAt: input.context.startedAt,
                 completedAt: input.completedAt,
+                ...(input.context.firstTokenLatencyMs === undefined
+                  ? {}
+                  : { firstTokenLatencyMs: input.context.firstTokenLatencyMs }),
                 ...(input.promptDropped === true ? { promptDropped: true } : {}),
                 turnTokenUsage: completeCodexTurnTokenUsage(
                   usageStateForThread(

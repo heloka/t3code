@@ -1453,12 +1453,31 @@ export const OrchestrationV2ProviderTurn = Schema.Struct({
   completedAt: Schema.NullOr(Schema.DateTimeUtc),
   tokenUsage: Schema.optional(OrchestrationV2ProviderTurnTokenUsage),
   turnTokenUsage: Schema.optional(TurnTokenUsage),
+  /** From turn start to the first nonempty streamed assistant or reasoning content seen by the host. */
+  firstTokenLatencyMs: Schema.optional(NonNegativeInt),
   /** The model the provider reported running this turn's root agent, which can differ from the requested one. */
   model: Schema.optional(TrimmedNonEmptyString),
   /** True when the provider dropped this turn's request before persisting it to native history. */
   promptDropped: Schema.optional(Schema.Literal(true)),
 });
 export type OrchestrationV2ProviderTurn = typeof OrchestrationV2ProviderTurn.Type;
+
+/** Lifecycle updates can omit measurements already reported for this turn. */
+export function preserveProviderTurnMeasurements(
+  next: OrchestrationV2ProviderTurn,
+  previous: OrchestrationV2ProviderTurn | undefined,
+): OrchestrationV2ProviderTurn {
+  if (!previous) return next;
+  return {
+    ...next,
+    ...(next.tokenUsage === undefined && previous.tokenUsage !== undefined
+      ? { tokenUsage: previous.tokenUsage }
+      : {}),
+    ...(next.firstTokenLatencyMs === undefined && previous.firstTokenLatencyMs !== undefined
+      ? { firstTokenLatencyMs: previous.firstTokenLatencyMs }
+      : {}),
+  };
+}
 
 export function isDeliveredProviderTurn(
   turn: Pick<OrchestrationV2ProviderTurn, "promptDropped">,

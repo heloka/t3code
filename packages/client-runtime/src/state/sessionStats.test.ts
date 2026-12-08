@@ -44,7 +44,7 @@ const usage = {
 describe("deriveSessionStats", () => {
   it("summarizes one completed turn without counting cached or reasoning tokens twice", () => {
     const { session, latestTurn } = deriveSessionStats(
-      [turn("one", { turnTokenUsage: usage })],
+      [turn("one", { turnTokenUsage: usage, firstTokenLatencyMs: 250 })],
       [
         item("one", "command_execution", 2, 4),
         item("one", "reasoning", 0, 3),
@@ -61,8 +61,12 @@ describe("deriveSessionStats", () => {
       outputTokens: 100,
       reasoningTokens: 40,
       totalTokens: 1_100,
+      uncachedInputTokens: 500,
       cacheHitRate: 40,
       tokensPerSecond: 12.5,
+      firstTokenLatencyMs: 250,
+      modelTimeMs: 8_000,
+      toolTimeMs: 2_000,
       modelThinkingPercent: 80,
       toolExecutionPercent: 20,
     });
@@ -75,9 +79,10 @@ describe("deriveSessionStats", () => {
         turn("two", {
           startedAt: time(10),
           completedAt: time(30),
+          firstTokenLatencyMs: 750,
           turnTokenUsage: { ...usage, inputTokens: 500, cachedInputTokens: 50, outputTokens: 80 },
         }),
-        turn("one", { turnTokenUsage: usage }),
+        turn("one", { turnTokenUsage: usage, firstTokenLatencyMs: 250 }),
         turn("active", { status: "running", startedAt: time(30), completedAt: null }),
         turn("empty"),
       ],
@@ -95,6 +100,7 @@ describe("deriveSessionStats", () => {
       stepCount: 3,
       totalTokens: 1_680,
       cacheHitRate: 30,
+      firstTokenLatencyMs: 500,
       tokensPerSecond: 180 / 22,
       toolExecutionPercent: (8 / 30) * 100,
     });
@@ -103,6 +109,7 @@ describe("deriveSessionStats", () => {
       stepCount: 1,
       totalTokens: 580,
       cacheHitRate: 10,
+      firstTokenLatencyMs: 750,
       tokensPerSecond: 5,
       toolExecutionPercent: 20,
     });
@@ -153,7 +160,8 @@ describe("deriveSessionStats", () => {
       turnCount: 3,
       inputTokens: 1_050,
       cachedInputTokens: 420,
-      cacheHitRate: 40,
+      uncachedInputTokens: null,
+      cacheHitRate: 42,
       tokensPerSecond: 10,
     });
     expect(latestTurn).toMatchObject({
@@ -163,6 +171,7 @@ describe("deriveSessionStats", () => {
       cachedInputTokens: null,
       cacheHitRate: null,
       tokensPerSecond: null,
+      firstTokenLatencyMs: null,
     });
 
     const partial = deriveSessionStats(

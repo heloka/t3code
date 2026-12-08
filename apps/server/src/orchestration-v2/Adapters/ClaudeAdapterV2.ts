@@ -5835,6 +5835,7 @@ function formatClaudeUsageLimitWait(waitMs: number): string {
 }
 
 interface ActiveClaudeTurnContext {
+  firstTokenLatencyMs?: number;
   retryBudgetFailure?: OrchestrationV2ProviderFailure;
   // Set when the prompt starts or a request goes out; cleared by the turn's next frame.
   unansweredRequestSince?: DateTime.Utc | undefined;
@@ -8338,6 +8339,9 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           status: input.status,
           startedAt: input.context.startedAt,
           completedAt: input.completedAt,
+          ...(input.context.firstTokenLatencyMs === undefined
+            ? {}
+            : { firstTokenLatencyMs: input.context.firstTokenLatencyMs }),
           ...(input.context.executedModel === undefined
             ? {}
             : { model: input.context.executedModel }),
@@ -12118,6 +12122,8 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           return subagent?.task.status === "running" ? settled : null;
         });
 
+        const firstContentFrameArrival = new WeakMap<SDKMessage, DateTime.Utc>();
+
         const handleSdkMessageFrame = Effect.fnUntraced(function* (input: {
           readonly query: ClaudeAgentSdkQuerySession;
           readonly message: SDKMessage;
@@ -12448,6 +12454,12 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           if (message.type === "stream_event" && !message.parent_tool_use_id) {
             const event = message.event;
             const reasoning = context.reasoning;
+            const receivedAt = firstContentFrameArrival.get(message);
+            if (context.firstTokenLatencyMs === undefined && receivedAt !== undefined) {
+              const ms =
+                DateTime.toEpochMillis(receivedAt) - DateTime.toEpochMillis(context.startedAt);
+              if (ms >= 0) context.firstTokenLatencyMs = ms;
+            }
             if (event.type === "message_start") {
               reasoning.messageId = event.message.id;
               reasoning.streamBlocks.clear();
@@ -13911,6 +13923,25 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
           const message = input.message;
           const context = yield* Ref.get(activeTurn);
           const liveQuery = yield* Ref.get(queryContext);
+          if (
+            message.type === "stream_event" &&
+            !message.parent_tool_use_id &&
+            context?.firstTokenLatencyMs === undefined
+          ) {
+            const event = message.event;
+            if (
+              (event.type === "content_block_start" &&
+                ((event.content_block.type === "thinking" &&
+                  event.content_block.thinking.length > 0) ||
+                  (event.content_block.type === "text" && event.content_block.text.length > 0))) ||
+              (event.type === "content_block_delta" &&
+                ((event.delta.type === "thinking_delta" && event.delta.thinking.length > 0) ||
+                  (event.delta.type === "text_delta" && event.delta.text.length > 0)))
+            ) {
+              // Prompt-echo gating may hold these frames until much later.
+              firstContentFrameArrival.set(message, yield* DateTime.now);
+            }
+          }
           // The API answering again is recovery; a long text or tool input block emits nothing
           // else. Judged here, in arrival order: held and buffered frames are handled later.
           if (

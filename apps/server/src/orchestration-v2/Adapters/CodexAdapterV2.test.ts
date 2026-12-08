@@ -3453,6 +3453,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
       );
       assert.equal(completed?.type, "provider_turn.updated");
       if (completed?.type === "provider_turn.updated") {
+        assert.isUndefined(completed.providerTurn.firstTokenLatencyMs);
         assert.deepEqual(completed.providerTurn.turnTokenUsage, {
           usageStatus: "complete",
           usageScope: "main_agent",
@@ -6394,9 +6395,11 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           undefined,
           undefined,
           (entry) =>
-            entry.label === "error/retry/draft-1"
-              ? Deferred.succeed(ready, undefined).pipe(Effect.andThen(Deferred.await(release)))
-              : Effect.void,
+            entry.label === "item/agentMessage/delta/draft-1"
+              ? TestClock.adjust("200 millis")
+              : entry.label === "error/retry/draft-1"
+                ? Deferred.succeed(ready, undefined).pipe(Effect.andThen(Deferred.await(release)))
+                : Effect.void,
         );
         yield* harness.runtime.startTurn(
           makeCodexTestTurnInput({
@@ -6420,6 +6423,16 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         );
         yield* Deferred.succeed(release, undefined);
         yield* harness.awaitTerminal(1);
+        const completed = harness.events.find(
+          (event) =>
+            event.type === "provider_turn.updated" && event.providerTurn.status === "completed",
+        );
+        assert.equal(
+          completed?.type === "provider_turn.updated"
+            ? completed.providerTurn.firstTokenLatencyMs
+            : undefined,
+          200,
+        );
         assert.deepEqual(
           assistantMessages(harness.events).map((event) => event.message.text),
           ["Checking the sources", "The completed reply"],

@@ -1,5 +1,6 @@
 import { deriveSessionStats } from "@t3tools/client-runtime/state/session-stats";
-import { part, plural, useGT } from "gt-react";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
+import { part, plural, useGT, useMessages } from "gt-react";
 import { DatabaseIcon, GaugeIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -7,11 +8,17 @@ import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 
 import { Badge } from "../ui/badge";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { ComposerControl } from "./ComposerControl";
 import { composerFloatingLayerProps } from "./composerEventScope";
 
-type StatsRow = readonly [label: string, session: string | null, latest: string | null];
+type StatsRow = readonly [
+  label: string,
+  session: string | null,
+  latest: string | null,
+  hint?: string,
+];
 
 function StatsTable({
   rows,
@@ -41,11 +48,17 @@ function StatsTable({
         </thead>
       ) : null}
       <tbody>
-        {rows.map(([label, session, latest]) =>
+        {rows.map(([label, session, latest, hint]) =>
           session !== null || (compare && latest !== null) ? (
             <tr key={label}>
               <th scope="row" className="text-start font-normal text-muted-foreground">
-                {label}
+                {hint ? (
+                  <SharedTooltipTrigger render={<span tabIndex={0} />} label={hint}>
+                    {label}
+                  </SharedTooltipTrigger>
+                ) : (
+                  label
+                )}
               </th>
               <td className="ps-2 text-end font-medium tabular-nums">{session ?? gt`N/A`}</td>
               {compare ? (
@@ -65,8 +78,9 @@ function StatsPopover({
   align,
   label,
   badge,
+  total,
   icon,
-  className,
+  collapseLabel = false,
   children,
 }: {
   title: string;
@@ -74,8 +88,9 @@ function StatsPopover({
   align: "start" | "end";
   label?: string | undefined;
   badge?: string | null;
+  total?: string | null;
   icon?: ReactNode;
-  className?: string | undefined;
+  collapseLabel?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -88,26 +103,66 @@ function StatsPopover({
             data-composer-context-control
             data-composer-stats-control
             {...(label === undefined ? {} : { "aria-label": label })}
-            className={cn(
-              "min-w-0 shrink-0 tabular-nums @max-sm/composer-surface:shrink",
-              className,
-            )}
+            className="min-w-0 shrink-0 tabular-nums @max-sm/composer-surface:shrink"
           />
         }
       >
         {icon}
-        <span className="truncate" data-composer-control-label>
+        <span
+          className={cn("truncate", collapseLabel && "@max-[34rem]/composer-surface:hidden")}
+          data-composer-control-label
+        >
           {trigger}
         </span>
       </PopoverTrigger>
       <PopoverPopup {...composerFloatingLayerProps} side="top" align={align} width="md">
-        <div className="mb-1 flex items-center justify-between gap-2">
-          <PopoverTitle>{title}</PopoverTitle>
+        <div
+          className={cn(
+            "mb-1 flex items-center justify-between gap-2",
+            icon && "border-b border-border pb-2",
+          )}
+        >
+          <div className="flex items-center gap-1.5">
+            {icon ? (
+              <span aria-hidden="true" className="[&_svg]:size-3.5">
+                {icon}
+              </span>
+            ) : null}
+            <PopoverTitle>{title}</PopoverTitle>
+          </div>
+          {total ? <span className="text-xs font-medium tabular-nums">{total}</span> : null}
           {badge ? <Badge variant="success">{badge}</Badge> : null}
         </div>
         {children}
       </PopoverPopup>
     </Popover>
+  );
+}
+
+function StatsBreakdown({
+  centered,
+  ...props
+}: Parameters<typeof StatsTable>[0] & { centered: boolean }) {
+  const gt = useGT();
+  if (!centered) return <StatsTable {...props} />;
+  return (
+    <>
+      <StatsTable rows={props.rows} compare={false} />
+      {props.compare ? (
+        <details className="mt-1 border-t border-border pt-2 text-xs">
+          <summary className="cursor-pointer text-muted-foreground">{gt`Latest turn`}</summary>
+          <StatsTable
+            compare={false}
+            rows={props.rows.map<StatsRow>(([label, , latest, ...hint]) => [
+              label,
+              latest,
+              null,
+              ...hint,
+            ])}
+          />
+        </details>
+      ) : null}
+    </>
   );
 }
 
@@ -123,6 +178,7 @@ export function ComposerSessionStatsBar({
   turnItems: Parameters<typeof deriveSessionStats>[1];
 }) {
   const gt = useGT();
+  const m = useMessages();
   const locale = useFormattingLocale();
   const stats = enabled === false ? null : deriveSessionStats(providerTurns, turnItems);
   if (stats === null || stats.session.turnCount === 0) return null;
@@ -149,7 +205,13 @@ export function ComposerSessionStatsBar({
   const formatWholePercent = (value: number | null | undefined) =>
     value == null ? null : wholePercent.format(value / 100);
   const formatRate = (value: number | null | undefined) =>
-    value == null ? null : gt`${{ rate: decimal.format(value) }} /s`;
+    value == null ? null : gt`${{ speed: decimal.format(value) }} tok/s`;
+  const formatSeconds = (ms: number | null | undefined) =>
+    ms == null ? null : gt`${{ seconds: decimal.format(ms / 1_000) }} s`;
+  const formatElapsed = (ms: number | null | undefined) =>
+    ms != null && ms >= 60_000 ? formatDuration(ms, m) : formatSeconds(ms);
+  const formatFirstTokenLatency = (ms: number | null | undefined) =>
+    ms != null && ms < 1_000 ? gt`${{ milliseconds: integer.format(ms) }} ms` : formatElapsed(ms);
   const formatTurnsAndSteps = (turns: number, steps: number) => {
     const turnCount = integer.format(turns);
     const stepCount = integer.format(steps);
@@ -163,31 +225,45 @@ export function ComposerSessionStatsBar({
       : session.tokensPerSecond >= 10
         ? integer.format(Math.round(session.tokensPerSecond))
         : decimal.format(session.tokensPerSecond);
-  const overviewLabel = compactSpeed === null ? null : gt`${{ speed: compactSpeed }} tok/s`;
+  const overviewLabel =
+    compactSpeed !== null
+      ? gt`${{ speed: compactSpeed }} tok/s`
+      : session.firstTokenLatencyMs !== null
+        ? gt`Speed`
+        : null;
   const cacheHit = formatPercent(session.cacheHitRate);
   const compactCacheHit = formatWholePercent(session.cacheHitRate);
   const totalTokens = formatTokens(session.totalTokens);
   const compactTotalTokens = centered ? null : formatCompactTokens(session.totalTokens);
   const tokenRows: StatsRow[] = [
-    [gt`Total tokens`, totalTokens, formatTokens(latestTurn?.totalTokens)],
+    [
+      gt`Uncached input`,
+      formatTokens(session.uncachedInputTokens),
+      formatTokens(latestTurn?.uncachedInputTokens),
+    ],
+    [
+      gt`Input tokens`,
+      session.uncachedInputTokens === null ? formatTokens(session.inputTokens) : null,
+      latestTurn?.uncachedInputTokens === null ? formatTokens(latestTurn.inputTokens) : null,
+    ],
     [
       gt`Cache read`,
       formatTokens(session.cachedInputTokens),
       formatTokens(latestTurn?.cachedInputTokens),
     ],
-    [gt`Cache hit rate`, cacheHit, formatPercent(latestTurn?.cacheHitRate)],
     [
       gt`Cache write`,
       formatTokens(session.cacheCreationTokens),
       formatTokens(latestTurn?.cacheCreationTokens),
     ],
-    [gt`Input tokens`, formatTokens(session.inputTokens), formatTokens(latestTurn?.inputTokens)],
+    [gt`Cache hit rate`, cacheHit, formatPercent(latestTurn?.cacheHitRate)],
     [gt`Output tokens`, formatTokens(session.outputTokens), formatTokens(latestTurn?.outputTokens)],
     [
       gt`Reasoning tokens`,
       formatTokens(session.reasoningTokens),
       formatTokens(latestTurn?.reasoningTokens),
     ],
+    [gt`Total tokens`, centered ? null : totalTokens, formatTokens(latestTurn?.totalTokens)],
   ];
   const hasTokenStats = tokenRows.some(
     ([, sessionValue, latestValue]) => sessionValue !== null || (compare && latestValue !== null),
@@ -203,12 +279,8 @@ export function ComposerSessionStatsBar({
 
   if (overviewLabel === null && !hasTokenStats) return null;
 
-  const combinedOverview = centered && overviewLabel !== null && hasTokenStats;
   const tokenTitle = gt`Tokens & cache`;
   const cacheBadge = cacheHit === null ? null : gt`Hit ${{ cacheHit }}`;
-  const tokenTable = (
-    <StatsTable rows={tokenRows} sessionLabel={gt`Session total`} compare={compare} />
-  );
 
   return (
     <div
@@ -233,50 +305,50 @@ export function ComposerSessionStatsBar({
           icon={centered ? <GaugeIcon aria-hidden="true" /> : undefined}
           trigger={overviewLabel}
         >
-          <StatsTable
+          <StatsBreakdown
+            centered={centered}
             compare={compare}
             rows={[
+              [
+                centered ? gt`Average TTFT` : gt`Time to first token`,
+                formatFirstTokenLatency(session.firstTokenLatencyMs) ?? gt`N/A`,
+                formatFirstTokenLatency(latestTurn?.firstTokenLatencyMs),
+                gt`Time from turn start to the first streamed reasoning or reply.`,
+              ],
+              [
+                centered ? gt`Output speed` : gt`Average rate`,
+                formatRate(session.tokensPerSecond),
+                formatRate(latestTurn?.tokensPerSecond),
+              ],
+              [
+                gt`Model time`,
+                formatElapsed(session.modelTimeMs),
+                formatElapsed(latestTurn?.modelTimeMs),
+                gt`Estimated active time outside tool execution.`,
+              ],
+              [
+                gt`Tool execution`,
+                formatElapsed(session.toolTimeMs),
+                formatElapsed(latestTurn?.toolTimeMs),
+              ],
               [
                 gt`Turns and steps`,
                 turnsAndSteps,
                 latestTurn && formatTurnsAndSteps(latestTurn.turnCount, latestTurn.stepCount),
               ],
-              [
-                gt`Average rate`,
-                formatRate(session.tokensPerSecond),
-                formatRate(latestTurn?.tokensPerSecond),
-              ],
-              [
-                gt`Model thinking`,
-                formatPercent(session.modelThinkingPercent),
-                formatPercent(latestTurn?.modelThinkingPercent),
-              ],
-              [
-                gt`Tool execution`,
-                formatPercent(session.toolExecutionPercent),
-                formatPercent(latestTurn?.toolExecutionPercent),
-              ],
             ]}
           />
-          {combinedOverview ? (
-            <section className="mt-2 border-t border-border pt-3">
-              <div className="mb-1 flex items-center justify-between gap-2">
-                <h3 className="text-sm leading-none font-semibold">{tokenTitle}</h3>
-                {cacheBadge ? <Badge variant="success">{cacheBadge}</Badge> : null}
-              </div>
-              {tokenTable}
-            </section>
-          ) : null}
         </StatsPopover>
       ) : null}
       {hasTokenStats ? (
         <StatsPopover
           title={tokenTitle}
           align="end"
-          badge={cacheBadge}
+          badge={centered ? null : cacheBadge}
+          total={centered && totalTokens !== null ? gt`${{ count: totalTokens }} tok` : null}
           label={tokensLabel}
           icon={centered ? <DatabaseIcon aria-hidden="true" /> : undefined}
-          className={combinedOverview ? "@max-[34rem]/composer-surface:hidden" : undefined}
+          collapseLabel={centered}
           trigger={
             centered && compactCacheHit !== null
               ? compactCacheHit
@@ -285,7 +357,12 @@ export function ComposerSessionStatsBar({
                 : [compactTotalTokens, compactCacheHit].join(" · ")
           }
         >
-          {tokenTable}
+          <StatsBreakdown
+            centered={centered}
+            rows={tokenRows}
+            sessionLabel={gt`Session total`}
+            compare={compare}
+          />
         </StatsPopover>
       ) : null}
     </div>

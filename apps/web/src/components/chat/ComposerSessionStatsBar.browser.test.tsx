@@ -29,6 +29,7 @@ const providerTurns: Props["providerTurns"] = [
     status: "completed",
     startedAt: DateTime.makeUnsafe(0),
     completedAt: DateTime.makeUnsafe(2_000),
+    firstTokenLatencyMs: 200,
     turnTokenUsage: usage,
   },
   {
@@ -36,6 +37,7 @@ const providerTurns: Props["providerTurns"] = [
     status: "completed",
     startedAt: DateTime.makeUnsafe(2_000),
     completedAt: DateTime.makeUnsafe(4_000),
+    firstTokenLatencyMs: 400,
     turnTokenUsage: usage,
   },
 ];
@@ -78,7 +80,16 @@ it("opens both floating cards independently inside the composer context strip", 
   const overview = page.getByRole("dialog", { name: "Session overview" });
   await expect.element(overview).toHaveAttribute("data-chat-composer-floating-layer", "true");
   await expect.element(overview.getByRole("columnheader", { name: "Latest turn" })).toBeVisible();
-  await expect.element(overview.getByRole("row", { name: /Tool execution 20% 0%/ })).toBeVisible();
+  await expect
+    .element(overview.getByRole("row", { name: /Time to first token 300 ms 400 ms/ }))
+    .toBeVisible();
+  await expect.element(overview.getByRole("row", { name: /Model time 3.2 s 2 s/ })).toBeVisible();
+  await expect
+    .element(overview.getByRole("row", { name: /Tool execution 0.8 s 0 s/ }))
+    .toBeVisible();
+  await expect
+    .element(overview.getByRole("row", { name: /Cache hit rate/ }))
+    .not.toBeInTheDocument();
   await userEvent.keyboard("{Escape}");
   await expect.element(overview).not.toBeInTheDocument();
 
@@ -87,6 +98,7 @@ it("opens both floating cards independently inside the composer context strip", 
   await expect.element(tokens.getByText("Hit 50%")).toBeVisible();
   await expect.element(tokens.getByRole("row", { name: /Total tokens 240 120/ })).toBeVisible();
   await expect.element(tokens.getByRole("row", { name: /Cache read 100 50/ })).toBeVisible();
+  await expect.element(tokens.getByRole("row", { name: /Uncached input 100 50/ })).toBeVisible();
 });
 
 it("shows only measured token and rate fields for partial provider usage", async () => {
@@ -129,21 +141,33 @@ it("keeps token and cache stats accessible as the centered footer narrows", asyn
   await expect.element(speed).toBeVisible();
   const cache = screen.getByRole("button", { name: "Cache hit 50%" });
   await expect.element(cache).toBeVisible();
-  expect(cache.element().textContent?.trim()).toBe("50%");
+  await expect.element(cache.getByText("50%")).toBeVisible();
   await cache.click();
   const tokens = page.getByRole("dialog", { name: "Tokens & cache" });
-  await expect.element(tokens.getByRole("row", { name: /Total tokens 240 120/ })).toBeVisible();
+  await expect.element(tokens.getByText("240 tok", { exact: true })).toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(tokens).not.toBeInTheDocument();
 
   container.style.width = "30rem";
-  await expect.element(cache).not.toBeInTheDocument();
+  await expect.element(cache).toBeVisible();
+  await expect.element(cache.getByText("50%")).not.toBeVisible();
   await speed.click();
   const overview = page.getByRole("dialog", { name: "Session overview" });
-  await expect.element(overview.getByRole("row", { name: /Total tokens 240 120/ })).toBeVisible();
-  await expect.element(overview.getByRole("row", { name: /Cache hit rate 50% 50%/ })).toBeVisible();
+  await expect.element(overview.getByRole("row", { name: /Output speed/ })).toBeVisible();
+  await expect.element(overview.getByRole("row", { name: /Average TTFT 300 ms/ })).toBeVisible();
+  await expect.element(overview.getByRole("row", { name: /Total tokens/ })).not.toBeInTheDocument();
+  await expect
+    .element(overview.getByRole("row", { name: /Cache hit rate/ }))
+    .not.toBeInTheDocument();
   await userEvent.keyboard("{Escape}");
   await expect.element(overview).not.toBeInTheDocument();
+
+  await cache.click();
+  await expect.element(tokens.getByRole("row", { name: "Cache hit rate 50%" })).toBeVisible();
+  await tokens.getByText("Latest turn", { exact: true }).click();
+  await expect.element(tokens.getByRole("row", { name: "Total tokens 120" })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(tokens).not.toBeInTheDocument();
 
   await screen.rerender(
     <ComposerSurface.Shell>
@@ -156,7 +180,7 @@ it("keeps token and cache stats accessible as the centered footer narrows", asyn
   );
   await expect.element(speed).not.toBeInTheDocument();
   await cache.click();
-  await expect.element(tokens.getByRole("row", { name: /Total tokens 120/ })).toBeVisible();
+  await expect.element(tokens.getByText("120 tok", { exact: true })).toBeVisible();
 });
 
 it("keeps context counts accessible when only the percentage is shown", async () => {
@@ -170,5 +194,7 @@ it("keeps context counts accessible when only the percentage is shown", async ()
   await expect.element(context).toHaveTextContent("67%");
   await context.click();
   const popover = page.getByRole("dialog", { name: "Context window" });
-  await expect.element(popover).toHaveTextContent("Context: 67k / 100k (67%)");
+  await expect.element(popover.getByText("67k / 100k", { exact: true })).toBeVisible();
+  await expect.element(popover.getByText("67,000", { exact: true })).toBeVisible();
+  await expect.element(popover.getByText("33,000", { exact: true })).toBeVisible();
 });
