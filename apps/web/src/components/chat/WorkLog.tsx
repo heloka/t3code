@@ -28,7 +28,7 @@ export function WorkLogBlock({
           ? "pb-0"
           : layout === "group-content"
             ? "pb-1"
-            : "pb-2"
+            : "pb-3"
       }
     >
       {children}

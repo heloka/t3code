@@ -654,6 +654,17 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
               workEntry.detail?.trim() || (item.type === "reasoning" && item.textOmitted === true),
             )
           : Boolean(viewedImage || workEntry.questionAnswer || inspectorHasDetail(item));
+  const quiet =
+    groupView === null &&
+    !expanded &&
+    !showWarningIndicator &&
+    !showFailedIndicator &&
+    workLogEntryIsToolLike(workEntry) &&
+    (workEntry.toolLifecycleStatus ?? item?.status) === "completed" &&
+    !createdThread &&
+    !notifiedSubagentThreadId &&
+    !answerPreview &&
+    !mcpSignIn;
   const iconWrapperClass = cn(
     "flex size-4 items-center justify-center",
     showWarningIndicator
@@ -671,7 +682,9 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
     : showDestructiveRowStyle
       ? "font-medium text-destructive"
       : workLogEntryIsToolLike(workEntry)
-        ? "text-secondary-label"
+        ? quiet
+          ? "text-muted-foreground"
+          : "text-secondary-label"
         : "text-foreground/80";
   const threadLabel = isReasoning ? null : threadReadLabel(previewText, workEntry, threadTarget, m);
   const accessiblePreview = [threadLabel?.text ?? previewText, answerPreview]
@@ -719,7 +732,12 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
       }
       label={
         <div className="min-w-0 flex-1 overflow-hidden">
-          <p className="flex min-w-0 w-full items-baseline gap-1.5 text-sm leading-relaxed">
+          <p
+            className={cn(
+              "flex min-w-0 w-full items-baseline gap-1.5 leading-relaxed",
+              quiet ? "text-xs" : "text-sm",
+            )}
+          >
             <span
               ref={labelRef}
               onClick={

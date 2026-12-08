@@ -629,7 +629,8 @@ function useLabelsOverflow(): readonly [
       }
       needed += stripGap * Math.max(0, groups - 1);
       const range = document.createRange();
-      for (const label of current.querySelectorAll<HTMLElement>("[data-composer-label]")) {
+      for (const label of current.querySelectorAll<HTMLElement>(COMPOSER_CONTEXT_LABEL_SELECTOR)) {
+        if (label.closest("[data-composer-branch]")) continue;
         needed += Math.max(0, labelTextWidth(label, range) - label.getBoundingClientRect().width);
       }
       const nextOverflows = resolveContextStripLabelsCompact({
@@ -876,7 +877,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           className={cn(
             "min-h-7 min-w-10 items-center gap-1 sm:min-h-6",
             showGitControls ? "hidden @xl/composer-surface:flex" : "flex",
-            envModeLocked ? "flex-initial" : "flex-1",
+            envModeLocked ? "shrink-0" : "flex-1",
           )}
         >
           {showEnvironmentIndicator && availableEnvironments && (
@@ -939,7 +940,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           forceNewWorktree={forceNewWorktree}
           ref={branchSelectorRef}
           className={cn(
-            "min-w-0 flex-initial",
+            "min-w-7 flex-initial",
             envModeLocked ? "justify-start" : "justify-end @xl/composer-surface:ml-auto",
           )}
           environmentId={environmentId}

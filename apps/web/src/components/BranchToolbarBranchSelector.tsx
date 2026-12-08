@@ -935,6 +935,7 @@ export function BranchToolbarBranchSelector({
           displayMode === "panel" ? "w-full flex-col items-stretch" : "items-center gap-1",
           className,
         )}
+        data-composer-branch={displayMode === "toolbar" ? "" : undefined}
       >
         {displayMode !== "panel" ? (
           <ThreadPullRequestBadgeControl

@@ -283,6 +283,7 @@ import { isSidebarUtilityPage } from "./sidebar/mainAppLocation";
 import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarEnvironmentScope } from "./sidebar/SidebarEnvironmentScope";
+import { SidebarNeedsYou } from "./sidebar/SidebarNeedsYou";
 import { TooltipScrollDismissArea } from "./ui/tooltip";
 import {
   composerDraftHasUserContent,
@@ -1666,6 +1667,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     setScrollActiveSearchResult(true);
     setSearchHighlightKey(null);
   };
+  const handleNeedsYouThreadActivate = useStableCallback((ref: ScopedThreadRef) => {
+    clearThreadSearch();
+    void navigateToThread(ref);
+  });
   const selectThreadSearchResult = (thread: EnvironmentThreadShell) => {
     useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
     const ref = scopeThreadRef(thread.environmentId, thread.id);
@@ -3619,6 +3624,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
               searchResultCount={threadSearchResults.length}
               activeSearchResultIndex={activeSearchResultIndex}
               onClearSearch={clearThreadSearch}
+            />
+            <SidebarNeedsYou
+              threads={threads}
+              operableEnvironments={operableEnvironments}
+              environmentLabelById={environmentLabelById}
+              onThreadActivate={handleNeedsYouThreadActivate}
             />
           </SidebarGroup>
         }

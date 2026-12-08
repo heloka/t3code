@@ -61,12 +61,14 @@ function StatsPopover({
   title,
   trigger,
   align,
+  label,
   badge,
   children,
 }: {
   title: string;
-  trigger: ReactNode;
+  trigger: string;
   align: "start" | "end";
+  label?: string;
   badge?: string | null;
   children: ReactNode;
 }) {
@@ -79,11 +81,14 @@ function StatsPopover({
             size="xs"
             data-composer-context-control
             data-composer-stats-control
-            className="min-w-0 shrink tabular-nums"
+            {...(label === undefined ? {} : { "aria-label": label })}
+            className="min-w-0 shrink-0 tabular-nums @max-sm/composer-surface:shrink"
           />
         }
       >
-        {trigger}
+        <span className="truncate" data-composer-control-label>
+          {trigger}
+        </span>
       </PopoverTrigger>
       <PopoverPopup {...composerFloatingLayerProps} side="top" align={align} width="md">
         <div className="mb-1 flex items-center justify-between gap-2">
@@ -183,18 +188,17 @@ export function ComposerSessionStatsBar({
   if (overviewLabel === null && !hasTokenStats) return null;
 
   return (
-    <div data-slot="composer-stats-strip" className="flex min-w-0 shrink items-center gap-1">
+    <div
+      data-slot="composer-stats-strip"
+      className="flex min-w-0 shrink-0 items-center @max-sm/composer-surface:shrink"
+    >
       <span
         aria-hidden="true"
-        className="mx-0.5 h-3.5 shrink-0 border-s border-border"
+        className="mx-0.5 h-3 shrink-0 border-s border-border"
         data-composer-context-control
       />
       {overviewLabel !== null ? (
-        <StatsPopover
-          title={gt`Session overview`}
-          align="start"
-          trigger={<span className="truncate">{overviewLabel}</span>}
-        >
+        <StatsPopover title={gt`Session overview`} align="start" trigger={overviewLabel}>
           <StatsTable
             compare={compare}
             rows={[
@@ -227,7 +231,12 @@ export function ComposerSessionStatsBar({
           title={gt`Tokens & cache`}
           align="end"
           badge={cacheHit === null ? null : gt`Hit ${{ cacheHit }}`}
-          trigger={<span className="truncate">{tokensLabel}</span>}
+          label={tokensLabel}
+          trigger={
+            compactTotalTokens === null || compactCacheHit === null
+              ? tokensLabel
+              : [compactTotalTokens, compactCacheHit].join(" · ")
+          }
         >
           <StatsTable rows={tokenRows} sessionLabel={gt`Session total`} compare={compare} />
         </StatsPopover>

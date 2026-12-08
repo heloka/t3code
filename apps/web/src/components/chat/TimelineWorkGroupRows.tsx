@@ -20,7 +20,7 @@ import { workEntryDisplayIndicatesToolFailure } from "../../session-logic";
 import ChatMarkdown from "../ChatMarkdown";
 import { escapeAsterisksOutsideMath } from "~/markdown/wordsHast";
 import { assetMediaActionsSource } from "./ChatMarkdownMedia";
-import { Minimize2Icon, XIcon } from "lucide-react";
+import { CheckIcon, ChevronRightIcon, Minimize2Icon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { getVirtualizedScrollFadeClassName } from "../ui/scroll-area";
 import {
@@ -720,6 +720,7 @@ export function WorkGroupToggleTimelineRow({
       iconName={row.toolSurface ?? toolGroupSummaryIconName(row.summaryKind)}
       toolIcon={row.toolIcon ?? serverIcon}
       failed={row.hasFailure}
+      completedTools={row.completedTools}
       expanded={row.expanded}
       createdAt={row.createdAt}
       timestampFormat={ctx.timestampFormat}
@@ -733,26 +734,44 @@ function WorkGroupHeader(props: {
   iconName: WorkEntryIconName;
   toolIcon?: ToolActivityIcon | undefined;
   failed?: boolean | undefined;
+  completedTools: boolean;
   expanded: boolean;
   createdAt: string;
   timestampFormat: TimestampFormat;
   onToggle: () => void;
 }) {
   const gt = useGT();
+  const quiet = props.completedTools && !props.failed && !props.expanded;
   return (
     <WorkLogButton
+      data-completed-tool-summary={quiet ? "" : undefined}
       aria-label={props.failed ? gt`${{ label: props.label }}, tool call failed` : props.label}
       aria-expanded={props.expanded}
       onClick={props.onToggle}
       icon={
-        <ToolActivityIconView
-          icon={props.toolIcon}
-          fallbackName={props.iconName}
-          className="size-4 shrink-0 stroke-2 text-icon-muted"
-          muted
-        />
+        quiet ? (
+          <CheckIcon aria-hidden="true" className="size-3 text-icon-muted" />
+        ) : props.failed ? (
+          <XIcon aria-hidden="true" className={cn("size-4", failedToolIconClassName)} />
+        ) : (
+          <ToolActivityIconView
+            icon={props.toolIcon}
+            fallbackName={props.iconName}
+            className="size-4 shrink-0 stroke-2 text-icon-muted"
+            muted
+          />
+        )
       }
-      label={<span className="block truncate">{props.label}</span>}
+      label={
+        quiet ? (
+          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="truncate">{props.label}</span>
+            <ChevronRightIcon aria-hidden="true" className="size-3 shrink-0 rtl:rotate-180" />
+          </span>
+        ) : (
+          <span className="block truncate">{props.label}</span>
+        )
+      }
       trailing={
         <TimelineRowTimestamp createdAt={props.createdAt} timestampFormat={props.timestampFormat} />
       }

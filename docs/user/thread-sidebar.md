@@ -39,6 +39,10 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 - **Undo** (web/desktop): Unpinning, settling, snoozing, archiving, or discarding a draft shows a 5-second **Undo** toast (`mod+z`).
 - **Titles**: Choose **Regenerate title** from a thread's menu, or customize title style in **Settings → Threads → Text generation → Thread title instructions** (global or per-project).
 
+### Find threads that need a reply
+
+On web and desktop, **Needs you** appears above the thread list when a connected environment has a thread waiting for your approval or answer. Expand it to see which thread and machine need you, even when the sidebar is filtered to another project or environment. Select a request to open its thread. When you handle the last request, the section disappears. The next batch starts collapsed.
+
 ### Working section (beta)
 
 Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running—or waiting on subagents, watched PRs, or monitors—collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input.
