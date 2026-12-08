@@ -3071,14 +3071,6 @@
   ],
   "5906e2d9c2a37c35": ["'", ["name"], "' exceeds the ", ["size"], " attachment limit."],
   "7a852a806bf97a90": "Could not reach that environment through T3 Connect with this account.",
-  "909b4a05532a4591": "This CPR hub is missing or disabled.",
-  "0099ec378973cd5f": "Enter a valid CPR hub URL without credentials, a query, or a fragment.",
-  "80d7d9cda72dbbfb": "Enter a valid Admin API key or check the saved secret.",
-  "b569ab97a6da7207": "CPR rejected the Admin API key.",
-  "032dea75f1138843": "Could not reach the CPR hub from this environment.",
-  "0df5b06ca7184ff1": "The CPR hub did not respond in time.",
-  "96b48245e43b9487": "The CPR hub returned an unexpected response.",
-  "058769937e0c4839": "Could not read usage from the CPR hub.",
   "2cab5cc58b8bf952": "Device tool versions have not been checked.",
   "faf9a54c3da0cfa0": "Device hub",
   "dd60f32ec278b01d": "Agent tools",
@@ -15657,15 +15649,11 @@
   "dc87902396b8ade4": "Letters, digits, '-', or '_'.",
   "251dfec07b7c3612": "This driver has no required configuration. You can add the instance now.",
   "08fe32f007e788f1": "Configure manually",
-  "e66143c3a0243c59": "Connection verified.",
-  "06616c514245b148": "CPR",
   "bc6f486ec0d07be1": "Bearer token (optional)",
-  "8326e47bb151a3ea": "Admin API key",
   "31effb8eda96d61c": "Management key",
   "3c5d56cf95f2d856": "Defaults to the hub's host name",
-  "7eeb6d7280ff9ab1": "Edit CPR hub",
   "0c026221dcd2820b": "Add an HTTP quota source",
-  "52814dd6f7d0a15c": "Add hub",
+  "e3548407052e9e12": "Add a CLIProxyAPI hub",
   "cedbce06121a1d2f": [
     "Read quotas from an endpoint on ",
     {
@@ -15673,14 +15661,6 @@
       "v": "v"
     },
     "."
-  ],
-  "25d3957590e227a4": [
-    "Read gateway and client key usage from ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    ". The Admin API key stays on that environment."
   ],
   "f371e2fcc7fad6bc": [
     "Show the quota of every Codex, Claude, and Grok account the hub pools, next to the providers on ",
@@ -15690,19 +15670,13 @@
     },
     ". The key stays on that server."
   ],
-  "2c922fd1ab6be0c7": "Hub type",
-  "f73ce1ba81a57b0b": "CPR",
-  "cc5d2f5ce8ee576e": "Environment",
   "2324770ba91371ac": "Endpoint URL",
   "556a695b117565ac": "Hub URL",
   "e4e5b75bba51396c": "Bearer token (optional)",
-  "025e669c08fe3456": "Admin API key",
   "e62cedcbcdbafc75": "Management key",
   "f1b3d0634ec035cb": "Label (optional)",
-  "2b63f216d6588245": "Enter the Admin API key again when changing the hub URL.",
-  "a64cd4ce499fb678": "Enabled",
-  "3c19380bfa6b6f38": "Test connection",
   "b35256ca61016104": "Add source",
+  "52814dd6f7d0a15c": "Add hub",
   "27b770d3402abfa2": "Advanced",
   "2f0c483a5aea8b35": "Artwork",
   "e1ade8e1d15f6e0d": "Nightly artwork",
@@ -16594,6 +16568,7 @@
   "3b4e21681f58e79f": "SSH options",
   "fb6aec30fa6cb71c": "Identity file",
   "314f73e9224b0f02": "Optional. Resolved separately on each environment.",
+  "3c19380bfa6b6f38": "Test connection",
   "0b94a344e96fcd76": "Already available locally",
   "6f07262f55e55748": "Connected",
   "d0ff3301635f91ab": "Show error",
@@ -18899,6 +18874,7 @@
   "aceef99b454c3fd2": "Run at",
   "06c1387ed52a09c7": "on",
   "c252355a8f2e8f2d": "Run every",
+  "a64cd4ce499fb678": "Enabled",
   "a8fad08ceff4e04f": "Disabled tasks stay saved but do not run.",
   "defe064067aaf23a": "Stored secret, enter a new value to replace",
   "baae238d32303934": "Not set",
@@ -22024,14 +22000,8 @@
     }
   ],
   "982fab1ffc4881b4": [["label"], " (", ["shortcut"], ")"],
-  "ea16491818ddb535": "Unknown model",
   "8b0f4fd2fc72dc41": [["start"], " to ", ["end"]],
   "40093c0b46900f0d": "Usage breadcrumb",
-  "b7ed9428405781b8": "Usage source",
-  "c2f9e90356b6e792": "Local sessions",
-  "af95a3299e4f01e6": "Client key",
-  "f408ea9bbb26cff9": "All keys",
-  "714be87187ac3d05": "Selected key",
   "5adbe01453656c71": "Usage period",
   "8751a5e7387b6e20": "Usage metric",
   "5261e23d30fab800": "Refresh limits",
@@ -22041,16 +22011,6 @@
   "748868c96e771b99": "Select an environment to see limits.",
   "9f69134e21a5865e": "Select an environment to see usage.",
   "451292eabe8e5d5a": [["environment"], ": ", ["error"]],
-  "1233cb042f6d62fe": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["formatted"], " request"],
-        "other": [["formatted"], " requests"]
-      }
-    ]
-  ],
   "fb8d1b27c581abb5": [
     [
       "count",
@@ -22061,7 +22021,6 @@
       }
     ]
   ],
-  "30ca2284506df697": "Gateway cost",
   "d818fe0e2e529c56": "API estimate",
   "5966626a3cd05f14": "Unpriced usage details",
   "a9f93d88f46da966": [
@@ -22122,13 +22081,6 @@
     ]
   ],
   "19ace67a44293eba": "Usage",
-  "69328768506f38dc": "Local sessions",
-  "17297365c59b95d0": "All keys",
-  "ad08ac3716ba74dd": "Loading client keys…",
-  "0c5f6d6f2f5b9a02": "Could not list client keys.",
-  "f596041afa182813": "The hub has more keys than can be listed here.",
-  "ddaef8e7aa7dd9dd": "CPR returned partial usage for this window.",
-  "d10f734f1fdf1991": "Could not refresh the CPR hub. Showing the last result.",
   "735721dc1728e03f": [
     "API estimate excludes ",
     {
@@ -22139,7 +22091,6 @@
   ],
   "6753deea17e91bf5": "ChatGPT shared usage",
   "b3481abb98960bd9": "Totals",
-  "b771d7f24cdcbc09": "CPR reports total tokens for this window.",
   "8a86175b5560c0b4": "Breakdown",
   "8257030da7a4ad4e": "Model",
   "f144193ca84271f5": "Cost",

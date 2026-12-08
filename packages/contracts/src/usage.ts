@@ -6,8 +6,6 @@ import {
   NonNegativeInt,
   TrimmedNonEmptyString,
 } from "./baseSchemas.ts";
-import { SettingsSecretValue } from "./settingsSecretValue.ts";
-import { UsageLimitSourceId } from "./usageLimitSourceId.ts";
 import { ProviderDriverKind, ProviderInstanceId } from "./providerInstance.ts";
 
 /** Bump for incompatible UsageSummary changes; skipped unknown array variants need no bump. */
@@ -200,95 +198,3 @@ export class UsageReadError extends Schema.TaggedError<UsageReadError>()("UsageR
     return `Usage read failed (${this.reason}): ${this.detail}`;
   }
 }
-
-export const CprUsageRange = Schema.Literals(["24h", "7d", "30d"]);
-export type CprUsageRange = typeof CprUsageRange.Type;
-
-export function normalizeCprEndpoint(value: string): string | null {
-  const text = value.trim();
-  if (text.length > 2048 || /[?#\\\u0000-\u0020\u007f]/.test(text)) return null;
-  const url = URL.parse(text);
-  if (
-    url === null ||
-    !/^https?:$/.test(url.protocol) ||
-    !/^https?:\/\/[^/]/i.test(text) ||
-    url.username ||
-    url.password
-  )
-    return null;
-  return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
-}
-
-export const CprHubInput = Schema.Struct({ sourceId: UsageLimitSourceId });
-export type CprHubInput = typeof CprHubInput.Type;
-
-export const CprTestInput = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("saved"), sourceId: UsageLimitSourceId }),
-  Schema.Struct({
-    kind: Schema.Literal("draft"),
-    url: TrimmedNonEmptyString,
-    managementKey: SettingsSecretValue,
-  }),
-]);
-export type CprTestInput = typeof CprTestInput.Type;
-
-export const CprUsageInput = Schema.Struct({
-  ...CprHubInput.fields,
-  range: CprUsageRange,
-  keyId: Schema.optionalKey(TrimmedNonEmptyString.check(Schema.isMaxLength(256))),
-});
-export type CprUsageInput = typeof CprUsageInput.Type;
-
-export const CprClientKeys = Schema.Struct({
-  items: Schema.Array(
-    Schema.Struct({
-      id: TrimmedNonEmptyString,
-      name: TrimmedNonEmptyString,
-    }),
-  ),
-  truncated: Schema.Boolean,
-});
-export type CprClientKeys = typeof CprClientKeys.Type;
-
-const CprUsageTotals = Schema.Struct({
-  requests: NonNegativeInt,
-  totalTokens: NonNegativeInt,
-  costUsd: Schema.NullOr(Schema.Finite),
-  tokens: Schema.NullOr(UsageTokenTotals),
-});
-export type CprUsageTotals = typeof CprUsageTotals.Type;
-
-export const CprUsageResult = Schema.Struct({
-  window: UsageSummaryInput,
-  totals: CprUsageTotals,
-  cacheSavingsUsd: Schema.NullOr(Schema.Finite),
-  periods: Schema.Array(
-    Schema.Struct({
-      ...CprUsageTotals.fields,
-      day: UsageDay,
-      hourStart: Schema.optionalKey(TrimmedNonEmptyString),
-    }),
-  ),
-  models: Schema.Array(
-    Schema.Struct({
-      ...CprUsageTotals.fields,
-      model: Schema.String,
-    }),
-  ),
-  truncated: Schema.Boolean,
-});
-export type CprUsageResult = typeof CprUsageResult.Type;
-
-export class CprUsageError extends Schema.TaggedError<CprUsageError>()("CprUsageError", {
-  reason: Schema.Literals([
-    "missingHub",
-    "invalidUrl",
-    "missingKey",
-    "authentication",
-    "network",
-    "timeout",
-    "upstream",
-    "invalidResponse",
-  ]),
-  status: Schema.optionalKey(Schema.Number),
-}) {}

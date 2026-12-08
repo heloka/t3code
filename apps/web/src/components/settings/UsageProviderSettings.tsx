@@ -1,13 +1,8 @@
-import {
-  AuthProvidersManageScope,
-  type EnvironmentId,
-  type UnifiedSettings,
-} from "@t3tools/contracts";
+import type { EnvironmentId, UnifiedSettings } from "@t3tools/contracts";
 import { T, useGT, Var } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 
-import { useEnvironmentScope } from "../../state/session";
 import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 import {
   AlertDialog,
@@ -39,10 +34,6 @@ export function UsageProviderSettings({
   const gt = useGT();
   const searchableSetting = useSearchableSetting();
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
-  const canManage = useEnvironmentScope(environmentId, AuthProvidersManageScope);
-  const editable = !readOnly && canManage;
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const edited = editingId === null ? undefined : sources[editingId as keyof typeof sources];
   const [adding, setAdding] = useState<"cliproxy" | "http" | null>(null);
   const entries = Object.entries(sources);
 
@@ -51,7 +42,7 @@ export function UsageProviderSettings({
       <SettingsSection
         {...searchableSetting("usage-providers")}
         headerAction={
-          editable ? (
+          !readOnly ? (
             <div className="flex gap-2">
               <Button size="xs" variant="outline" onClick={() => setAdding("cliproxy")}>
                 <PlusIcon className="size-3" aria-hidden />
@@ -69,12 +60,7 @@ export function UsageProviderSettings({
           <SettingsRow title={gt`No usage sources configured.`} />
         ) : (
           entries.map(([id, source]) => {
-            const kindLabel =
-              source.kind === "http"
-                ? gt`HTTP quota source`
-                : source.kind === "cpr"
-                  ? gt`CPR`
-                  : CLI_PROXY_NAME;
+            const kindLabel = source.kind === "http" ? gt`HTTP quota source` : CLI_PROXY_NAME;
             const label = source.label?.trim() || source.url;
             return (
               <SettingsRow
@@ -87,18 +73,11 @@ export function UsageProviderSettings({
                   </span>
                 }
                 control={
-                  editable ? (
-                    <div className="flex gap-1">
-                      {source.kind === "cpr" ? (
-                        <Button size="xs" variant="ghost" onClick={() => setEditingId(id)}>
-                          <T>Edit</T>
-                        </Button>
-                      ) : null}
-                      <RemoveUsageProviderButton
-                        label={label}
-                        onConfirm={() => updateSettings({ usageLimitSources: { [id]: null } })}
-                      />
-                    </div>
+                  !readOnly ? (
+                    <RemoveUsageProviderButton
+                      label={label}
+                      onConfirm={() => updateSettings({ usageLimitSources: { [id]: null } })}
+                    />
                   ) : null
                 }
               />
@@ -106,7 +85,7 @@ export function UsageProviderSettings({
           })
         )}
       </SettingsSection>
-      {adding && editable ? (
+      {adding && !readOnly ? (
         <AddUsageLimitSourceDialog
           open
           kind={adding}
@@ -115,18 +94,7 @@ export function UsageProviderSettings({
           }}
           environmentId={environmentId}
           environmentLabel={environmentLabel}
-        />
-      ) : null}
-      {editingId !== null && edited && editable ? (
-        <AddUsageLimitSourceDialog
-          key={editingId}
-          open
-          editing={{ id: editingId, source: edited }}
-          onOpenChange={(open) => {
-            if (!open) setEditingId(null);
-          }}
-          environmentId={environmentId}
-          environmentLabel={environmentLabel}
+          sources={sources}
         />
       ) : null}
     </>

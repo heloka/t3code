@@ -1,21 +1,12 @@
-import {
-  normalizeCprEndpoint,
-  type UnifiedSettings,
-  UsageLimitSourceId,
-  type UsageLimitSourceConfig,
-} from "@t3tools/contracts";
+import { type UnifiedSettings, UsageLimitSourceId } from "@t3tools/contracts";
 
 export function sourceIdFromUrl(
   url: string,
   sources: UnifiedSettings["usageLimitSources"],
-  kind: UsageLimitSourceConfig["kind"] = "cliproxy",
+  kind: "http" | "cliproxy" = "cliproxy",
 ): UsageLimitSourceId {
   const saved = Object.entries(sources).find(
-    ([, source]) =>
-      source.kind === kind &&
-      (kind === "cpr"
-        ? normalizeCprEndpoint(source.url) === normalizeCprEndpoint(url)
-        : source.url === url),
+    ([, source]) => source.kind === kind && source.url === url,
   );
   if (saved) return UsageLimitSourceId.make(saved[0]);
   let host = url;

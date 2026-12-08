@@ -412,10 +412,6 @@
       "types": "./src/state/runtime.ts",
       "default": "./src/state/runtime.ts"
     },
-    "./state/cpr-usage": {
-      "types": "./src/state/cprUsage.ts",
-      "default": "./src/state/cprUsage.ts"
-    },
     "./state/usage": {
       "types": "./src/state/usage.ts",
       "default": "./src/state/usage.ts"

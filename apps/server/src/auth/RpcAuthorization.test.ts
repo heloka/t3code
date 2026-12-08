@@ -5,7 +5,6 @@ import {
   AuthProvidersManageScope,
   AuthSettingsWriteScope,
   AuthAccessWriteScope,
-  clientRpcRequiredScopes,
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   ProviderDriverKind,
@@ -43,14 +42,6 @@ import * as RpcAuthorization from "./RpcAuthorization.ts";
 describe("RPC authorization scopes", () => {
   it("declares exactly one scope for every RPC in the server group", () => {
     expect(new Set(Object.keys(RPC_REQUIRED_SCOPES))).toEqual(new Set(WsRpcGroup.requests.keys()));
-  });
-
-  it("authorizes CPR queries on the server without requiring a client mutation guard", () => {
-    for (const method of [WS_METHODS.serverGetCprKeys, WS_METHODS.serverGetCprUsage]) {
-      expect(clientRpcRequiredScopes(method, {})).toEqual([]);
-      expect(requiredScopeForRpcMethod(method)).toBe(AuthDiagnosticsReadScope);
-    }
-    expect(requiredScopeForRpcMethod(WS_METHODS.serverTestCprHub)).toBe(AuthProvidersManageScope);
   });
 
   it("keeps webhook delivery logs, which hold request bodies, behind operate scope", () => {
