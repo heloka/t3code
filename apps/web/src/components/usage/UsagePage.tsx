@@ -559,6 +559,10 @@ export function UsagePage() {
                 selectedEnvironmentIds={selectedEnvironmentIds}
                 hiddenProviders={hiddenProviders}
                 now={limitsNow}
+                hideLimitNotices={preferences.hideLimitNotices === true}
+                onHideLimitNoticesChange={(hideLimitNotices) =>
+                  updatePreferences({ hideLimitNotices })
+                }
               />
             ) : shown === null ? (
               <UsageSkeleton />

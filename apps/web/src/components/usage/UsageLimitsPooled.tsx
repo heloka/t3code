@@ -15,7 +15,7 @@ import {
 import { T, Var, useGT, useMessages, plural, part } from "gt-react";
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import { normalizeProviderAccentColor } from "@t3tools/client-runtime/state/provider-instance-display";
-import { AlertTriangleIcon, ExternalLinkIcon, TicketIcon } from "lucide-react";
+import { AlertTriangleIcon, ExternalLinkIcon, TicketIcon, XIcon } from "lucide-react";
 import {
   createContext,
   Fragment,
@@ -36,7 +36,7 @@ import { providerClients } from "../settings/providerDriverMeta";
 import { RedactedSensitiveText } from "../settings/RedactedSensitiveText";
 import { Button } from "../ui/button";
 import { OpenAI } from "../Icons";
-import { Alert, AlertTitle } from "../ui/alert";
+import { Alert, AlertAction, AlertTitle } from "../ui/alert";
 import { Popover, PopoverCreateHandle, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { PaceIcon, ResetCreditDialog, barColor, usePaceMark, useResetCredit } from "./UsageLimits";
 import {
@@ -684,9 +684,13 @@ function PoolSection({ pool, now }: { readonly pool: LimitPool; readonly now: nu
 export function UsageLimitsPooled({
   presentations,
   now,
+  hideLimitNotices = false,
+  onHideLimitNoticesChange,
 }: {
   readonly presentations: Parameters<typeof collectLimitAccounts>[0];
   readonly now: number;
+  readonly hideLimitNotices?: boolean | undefined;
+  readonly onHideLimitNoticesChange?: ((hidden: boolean) => void) | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
@@ -784,13 +788,42 @@ export function UsageLimitsPooled({
           </Button>
         </section>
       ))}
-      <LimitNotices notices={notices} />
+      <LimitNotices
+        notices={notices}
+        hidden={hideLimitNotices}
+        onHiddenChange={onHideLimitNoticesChange}
+      />
     </div>
   );
 }
 
-function LimitNotices({ notices }: { readonly notices: readonly string[] }) {
+function LimitNotices({
+  notices,
+  hidden,
+  onHiddenChange,
+}: {
+  readonly notices: readonly string[];
+  readonly hidden: boolean;
+  readonly onHiddenChange?: ((hidden: boolean) => void) | undefined;
+}) {
+  const gt = useGT();
   if (notices.length === 0) return null;
+  if (hidden && onHiddenChange) {
+    return (
+      <div className="flex items-center">
+        <Button variant="ghost-muted" size="xs" onClick={() => onHiddenChange(false)}>
+          <AlertTriangleIcon aria-hidden="true" />
+          {gt`${plural(
+            { count: notices.length },
+            {
+              one: part`Show ${{ count: notices.length }} limit notice`,
+              other: part`Show ${{ count: notices.length }} limit notices`,
+            },
+          )}`}
+        </Button>
+      </div>
+    );
+  }
   return (
     <Alert variant="warning" controlAlignment="first-line">
       <AlertTriangleIcon />
@@ -799,6 +832,18 @@ function LimitNotices({ notices }: { readonly notices: readonly string[] }) {
           {notice}
         </AlertTitle>
       ))}
+      {onHiddenChange ? (
+        <AlertAction>
+          <Button
+            variant="ghost-warning"
+            size="icon-xs"
+            aria-label={gt`Hide limit notices`}
+            onClick={() => onHiddenChange(true)}
+          >
+            <XIcon />
+          </Button>
+        </AlertAction>
+      ) : null}
     </Alert>
   );
 }

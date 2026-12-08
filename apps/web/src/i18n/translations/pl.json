@@ -23850,6 +23850,17 @@
   "a8a79aa2f38c0d46": "Segment",
   "6bbf019322d4310a": "Limit $0",
   "809a44f7d19a7a67": "Zarządzaj użyciem",
+  "e1ec90f3c9e8521c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Show ", ["count"], " limit notice"],
+        "other": ["Show ", ["count"], " limit notices"]
+      }
+    ]
+  ],
+  "fbf193d542f83c9f": "Hide limit notices",
   "a00e74aaa421c524": "zostało",
   "79dc57b3b1a40f91": [
     {
