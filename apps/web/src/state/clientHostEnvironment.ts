@@ -4,6 +4,7 @@ import * as Option from "effect/Option";
 import { Atom } from "effect/reactivity";
 import { isSavedLoopbackConnection } from "../connection/desktopLocal";
 import { isLoopbackHostname } from "../environments/primary/target";
+import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { environmentPresentations } from "./presentation";
 import { hostEnvironmentIdAtom } from "./primaryEnvironment";
 import { environmentSession } from "./session";
@@ -14,10 +15,12 @@ export function isClientHostEnvironment(
   target: ConnectionTarget | null,
   isDesktopRenderer: boolean,
   preparedConnection?: Pick<PreparedConnection, "target" | "httpBaseUrl"> | null,
+  localEnvironmentDisabled = false,
 ): boolean {
   if (isDesktopRenderer && environmentId === hostEnvironmentId) return true;
   if (
     isDesktopRenderer &&
+    localEnvironmentDisabled &&
     preparedConnection != null &&
     isSavedLoopbackConnection(preparedConnection)
   ) {
@@ -38,8 +41,9 @@ export const clientHostEnvironmentAtom = Atom.family((environmentId: Environment
     const target =
       get(environmentPresentations.presentationAtom(environmentId))?.entry.target ?? null;
     const isDesktopRenderer = window.desktopBridge !== undefined;
+    const localEnvironmentDisabled = isLocalEnvironmentDisabled();
     const preparedConnection =
-      isDesktopRenderer && target?._tag === "BearerConnectionTarget"
+      isDesktopRenderer && localEnvironmentDisabled && target?._tag === "BearerConnectionTarget"
         ? Option.getOrNull(get(environmentSession.preparedConnectionValueAtom(environmentId)))
         : null;
     return isClientHostEnvironment(
@@ -48,6 +52,7 @@ export const clientHostEnvironmentAtom = Atom.family((environmentId: Environment
       target,
       isDesktopRenderer,
       preparedConnection,
+      localEnvironmentDisabled,
     );
   }),
 );
