@@ -332,6 +332,7 @@ import { getThemeDefinition, resolveThemeHalf, subscribeToCustomThemes } from ".
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { ComposerContextMeter } from "./chat/ComposerContextMeter";
 import { ComposerSessionStatsBar } from "./chat/ComposerSessionStatsBar";
+import { ComposerUsageLimitsControl } from "./chat/ComposerUsageLimitsControl";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -4443,6 +4444,7 @@ export default function ChatView(props: ChatViewProps) {
                                               <ComposerSessionStatsBar
                                                 enabled={settings.showComposerSessionStats}
                                                 centered={centeredComposerFooter}
+                                                hasMoreHistory={serverThreadHistory.hasMoreHistory}
                                                 providerTurns={serverProjection.providerTurns}
                                                 turnItems={serverProjection.turnItems}
                                               />
@@ -4454,28 +4456,52 @@ export default function ChatView(props: ChatViewProps) {
                                               <ComposerContextMeter
                                                 usage={activeContextWindow}
                                                 showPercentage
+                                                breakdownSource={
+                                                  serverProjection
+                                                    ? {
+                                                        visibleTurnItems:
+                                                          serverProjection.visibleTurnItems,
+                                                        messages: serverProjection.messages,
+                                                        activeProviderThreadId:
+                                                          serverProjection.thread
+                                                            .activeProviderThreadId,
+                                                      }
+                                                    : null
+                                                }
                                               />
                                             ) : null}
+                                            <ComposerUsageLimitsControl
+                                              enabled={settings.showComposerSessionStats}
+                                              centered={centeredComposerFooter}
+                                              activeDriver={selectedProvider}
+                                            />
                                           </>
                                         ),
                                       }
                                     : {
                                         trailing: (
-                                          <ComposerContextPermissions
-                                            environmentId={environmentId}
-                                            runtimeMode={runtimeMode}
-                                            supportedRuntimeModes={draftSupportedRuntimeModes(
-                                              activeProviderStatus?.supportedRuntimeModes,
-                                              multipleModelSelections,
-                                              providerStatuses,
-                                            )}
-                                            instanceId={draftRuntimeModeLimitsInstance(
-                                              activeProviderStatus?.instanceId,
-                                              multipleModelSelections,
-                                            )}
-                                            cwd={gitCwd}
-                                            onRuntimeModeChange={handleRuntimeModeChangeStable}
-                                          />
+                                          <>
+                                            <ComposerContextPermissions
+                                              environmentId={environmentId}
+                                              runtimeMode={runtimeMode}
+                                              supportedRuntimeModes={draftSupportedRuntimeModes(
+                                                activeProviderStatus?.supportedRuntimeModes,
+                                                multipleModelSelections,
+                                                providerStatuses,
+                                              )}
+                                              instanceId={draftRuntimeModeLimitsInstance(
+                                                activeProviderStatus?.instanceId,
+                                                multipleModelSelections,
+                                              )}
+                                              cwd={gitCwd}
+                                              onRuntimeModeChange={handleRuntimeModeChangeStable}
+                                            />
+                                            <ComposerUsageLimitsControl
+                                              enabled={settings.showComposerSessionStats}
+                                              centered={false}
+                                              activeDriver={selectedProvider}
+                                            />
+                                          </>
                                         ),
                                       })}
                                 />

@@ -6,15 +6,29 @@ import { cn } from "~/lib/utils";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
+import {
+  type ContextBreakdownCategory,
+  type ContextBreakdownSource,
+  deriveContextWindowBreakdown,
+} from "./ComposerContextMeter.logic";
 import { composerFloatingLayerProps } from "./composerEventScope";
+
+const BREAKDOWN_SWATCH_CLASS: Record<ContextBreakdownCategory, string> = {
+  system: "bg-muted-foreground/75",
+  tools: "bg-violet-500/80 dark:bg-violet-400/80",
+  system_and_tools: "bg-violet-500/80 dark:bg-violet-400/80",
+  messages: "bg-blue-500/85 dark:bg-blue-400/85",
+};
 
 export function ComposerContextMeter({
   usage,
   showPercentage = false,
+  breakdownSource,
 }: {
   readonly showPercentage?: boolean;
   readonly usage: Pick<ContextWindowSnapshot, "maxTokens" | "usedPercentage" | "usedTokens"> &
     Partial<Pick<ContextWindowSnapshot, "autoCompactThreshold">>;
+  readonly breakdownSource?: ContextBreakdownSource | null;
 }) {
   const gt = useGT();
   const formattingLocale = useFormattingLocale();
@@ -39,6 +53,7 @@ export function ComposerContextMeter({
   return (
     <Popover>
       <PopoverTrigger
+        openOnHover={showPercentage}
         render={
           <button
             type="button"
@@ -86,6 +101,7 @@ export function ComposerContextMeter({
             maxTokens={maxTokens}
             used={used}
             percentage={percentage}
+            breakdownSource={breakdownSource}
           />
         ) : (
           label
@@ -100,18 +116,36 @@ function ContextWindowDetails({
   maxTokens,
   used,
   percentage,
+  breakdownSource,
 }: {
   readonly usage: Pick<ContextWindowSnapshot, "usedTokens"> &
     Partial<Pick<ContextWindowSnapshot, "autoCompactThreshold">>;
   readonly maxTokens: number | null;
   readonly used: number | null;
   readonly percentage: string | null;
+  readonly breakdownSource?: ContextBreakdownSource | null | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
   const formattingLocale = useFormattingLocale();
   const usedTokens = usage.usedTokens.toLocaleString(formattingLocale);
   const threshold = usage.autoCompactThreshold;
+  const breakdown = deriveContextWindowBreakdown(
+    { usedTokens: usage.usedTokens, maxTokens },
+    breakdownSource,
+  );
+  const categoryLabel = (category: ContextBreakdownCategory): string => {
+    switch (category) {
+      case "system":
+        return gt`System & definitions`;
+      case "tools":
+        return gt`Tool calls & outputs`;
+      case "system_and_tools":
+        return gt`System & tool context`;
+      case "messages":
+        return gt`Conversation messages`;
+    }
+  };
 
   return (
     <div className="grid gap-2 py-1 text-xs">
@@ -126,7 +160,24 @@ function ContextWindowDetails({
           </span>
         ) : null}
       </div>
-      {used !== null ? (
+      {breakdown !== null ? (
+        <div
+          aria-hidden="true"
+          className="flex h-1.5 overflow-hidden rounded-full bg-muted-foreground/20"
+        >
+          {breakdown.segments.map((segment, index) => (
+            <div
+              key={segment.category}
+              className={cn(
+                "h-full min-w-[2px] first:rounded-s-full last:rounded-e-full",
+                index > 0 && "ms-px",
+                BREAKDOWN_SWATCH_CLASS[segment.category],
+              )}
+              style={{ width: `${segment.shareOfWindow}%` }}
+            />
+          ))}
+        </div>
+      ) : used !== null ? (
         <div
           aria-hidden="true"
           className="h-1.5 overflow-hidden rounded-full bg-muted-foreground/20"
@@ -134,7 +185,40 @@ function ContextWindowDetails({
           <div className="h-full rounded-full bg-muted-foreground" style={{ width: `${used}%` }} />
         </div>
       ) : null}
-      {maxTokens !== null ? (
+      {breakdown !== null ? (
+        <>
+          <dl className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 text-muted-foreground">
+            {breakdown.segments.map((segment) => (
+              <div key={segment.category} className="contents">
+                <dt className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "size-2 shrink-0 rounded-xs",
+                      BREAKDOWN_SWATCH_CLASS[segment.category],
+                    )}
+                  />
+                  {categoryLabel(segment.category)}
+                </dt>
+                <dd className="text-end font-medium text-foreground tabular-nums">
+                  {formatContextWindowTokens(segment.tokens, formattingLocale)}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          {maxTokens !== null ? (
+            <div className="flex items-baseline justify-between gap-2 border-t border-border pt-1.5 text-muted-foreground">
+              <span>{gt({ context: "context window token count" })`Remaining`}</span>
+              <span className="text-foreground tabular-nums">
+                {formatContextWindowTokens(
+                  Math.max(0, maxTokens - usage.usedTokens),
+                  formattingLocale,
+                )}
+              </span>
+            </div>
+          ) : null}
+        </>
+      ) : maxTokens !== null ? (
         <dl className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-muted-foreground">
           <dt className="flex items-center gap-1.5">
             <span

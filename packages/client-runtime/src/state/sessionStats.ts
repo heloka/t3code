@@ -145,6 +145,7 @@ type TurnActivity = {
   execution: Interval[];
   wait: Interval[];
   overhead: Interval[];
+  firstOutputAt: number | null;
 };
 
 function mergedDuration(intervals: readonly Interval[], start: number, end: number): number {
@@ -189,7 +190,12 @@ function reportedTokens(tokens: number | undefined): number | null {
 export function deriveSessionStats(
   providerTurns: readonly StatsTurn[],
   turnItems: readonly StatsItem[],
+  options?: { readonly hasMoreHistory?: boolean },
 ): { readonly session: SessionStats; readonly latestTurn: SessionStats | null } {
+  const truncatedBoundaryTurnId =
+    options?.hasMoreHistory === true
+      ? (turnItems.find((item) => item.providerTurnId !== null)?.providerTurnId ?? null)
+      : null;
   const activityByTurn = new Map<StatsTurn["id"], TurnActivity>();
   for (const item of turnItems) {
     if (item.providerTurnId === null) continue;
@@ -201,10 +207,23 @@ export function deriveSessionStats(
 
     let activity = activityByTurn.get(item.providerTurnId);
     if (activity === undefined) {
-      activity = { stepCount: 0, execution: [], wait: [], overhead: [] };
+      activity = { stepCount: 0, execution: [], wait: [], overhead: [], firstOutputAt: null };
       activityByTurn.set(item.providerTurnId, activity);
     }
     if (step) activity.stepCount += 1;
+    if (
+      item.type === "reasoning" ||
+      item.type === "assistant_message" ||
+      (execution && item.toolNonExecutionKind === undefined)
+    ) {
+      const outputStart = epochMillis(item.startedAt);
+      if (outputStart !== null) {
+        activity.firstOutputAt =
+          activity.firstOutputAt === null
+            ? outputStart
+            : Math.min(activity.firstOutputAt, outputStart);
+      }
+    }
     if ((execution && item.toolNonExecutionKind === undefined) || wait || overhead) {
       const start = epochMillis(item.startedAt);
       const end = epochMillis(item.completedAt);
@@ -248,13 +267,23 @@ export function deriveSessionStats(
     if (turn.status === "completed") {
       const start = epochMillis(turn.startedAt);
       const end = epochMillis(turn.completedAt);
+      const resolvedFirstTokenLatency =
+        firstTokenLatency !== undefined
+          ? firstTokenLatency
+          : turn.id !== truncatedBoundaryTurnId &&
+              start !== null &&
+              activity?.firstOutputAt != null &&
+              activity.firstOutputAt >= start &&
+              (end === null || activity.firstOutputAt <= end)
+            ? activity.firstOutputAt - start
+            : undefined;
       if (
-        firstTokenLatency !== undefined &&
-        Number.isFinite(firstTokenLatency) &&
-        firstTokenLatency >= 0 &&
+        resolvedFirstTokenLatency !== undefined &&
+        Number.isFinite(resolvedFirstTokenLatency) &&
+        resolvedFirstTokenLatency >= 0 &&
         usage?.localCommand !== true
       ) {
-        stats.firstTokenLatencyMs = firstTokenLatency;
+        stats.firstTokenLatencyMs = resolvedFirstTokenLatency;
         stats.firstTokenSamples = 1;
       }
       if (start !== null && end !== null && end > start && usage?.localCommand !== true) {

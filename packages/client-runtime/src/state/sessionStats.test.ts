@@ -243,6 +243,29 @@ describe("deriveSessionStats", () => {
     });
   });
 
+  it("falls back to the earliest streamed reasoning, reply, or tool call and skips paginated boundary turns", () => {
+    const { session, latestTurn } = deriveSessionStats(
+      [
+        turn("sliced", { startedAt: time(0), completedAt: time(300), turnTokenUsage: usage }),
+        turn("one", { startedAt: time(300), completedAt: time(310), turnTokenUsage: usage }),
+        turn("two", { startedAt: time(310), completedAt: time(320), turnTokenUsage: usage }),
+      ],
+      [
+        // Simulates a turn sliced mid-way by history pagination: only a late reasoning item is loaded.
+        item("sliced", "reasoning", 260, 290),
+        item("one", "reasoning", 301, 302),
+        item("one", "assistant_message", 303, 309),
+        // Simulates a tool-first turn where command_execution arrives before reasoning.
+        item("two", "command_execution", 312, 314),
+        item("two", "reasoning", 315, 316),
+      ],
+      { hasMoreHistory: true },
+    );
+
+    expect(session.firstTokenLatencyMs).toBe(1_500);
+    expect(latestTurn?.firstTokenLatencyMs).toBe(2_000);
+  });
+
   it("requires positive input and clamps anomalous cache readings", () => {
     const zeroInput = deriveSessionStats(
       [turn("one", { turnTokenUsage: { ...usage, inputTokens: 0 } })],

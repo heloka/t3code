@@ -169,18 +169,21 @@ function StatsBreakdown({
 export function ComposerSessionStatsBar({
   enabled,
   centered = false,
+  hasMoreHistory = false,
   providerTurns,
   turnItems,
 }: {
   enabled?: boolean;
   centered?: boolean;
+  hasMoreHistory?: boolean;
   providerTurns: Parameters<typeof deriveSessionStats>[0];
   turnItems: Parameters<typeof deriveSessionStats>[1];
 }) {
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
-  const stats = enabled === false ? null : deriveSessionStats(providerTurns, turnItems);
+  const stats =
+    enabled === false ? null : deriveSessionStats(providerTurns, turnItems, { hasMoreHistory });
   if (stats === null || stats.session.turnCount === 0) return null;
 
   const { session, latestTurn } = stats;
@@ -253,8 +256,12 @@ export function ComposerSessionStatsBar({
     ],
     [
       gt`Cache write`,
-      formatTokens(session.cacheCreationTokens),
-      formatTokens(latestTurn?.cacheCreationTokens),
+      (session.cacheCreationTokens ?? 0) > 0 || (latestTurn?.cacheCreationTokens ?? 0) > 0
+        ? formatTokens(session.cacheCreationTokens)
+        : null,
+      (session.cacheCreationTokens ?? 0) > 0 || (latestTurn?.cacheCreationTokens ?? 0) > 0
+        ? formatTokens(latestTurn?.cacheCreationTokens)
+        : null,
     ],
     [gt`Cache hit rate`, cacheHit, formatPercent(latestTurn?.cacheHitRate)],
     [gt`Output tokens`, formatTokens(session.outputTokens), formatTokens(latestTurn?.outputTokens)],
