@@ -9763,7 +9763,7 @@
   "61cd49c455ff161f": "Tiempo hasta el primer token",
   "95ec53f20a83fc1e": "Tiempo desde el inicio del turno hasta el primer fragmento de razonamiento o respuesta.",
   "d8fadd2365fd1c5d": "Tasa efectiva de salida",
-  "9ac79c63bb53a181": "Tokens de salida por segundo en turnos completados, incluido el tiempo de herramientas y sin contar la espera de tu aprobación o respuesta.",
+  "984862c14c421c96": "Tokens de salida por segundo en los turnos completados, midiendo la velocidad de decodificación pura (del primer token al último por paso), excluyendo el tiempo hasta el primer token, la ejecución de herramientas y el tiempo de espera de tu aprobación o respuesta.",
   "e9438fdaf9682e62": "Tiempo del modelo",
   "402ddaa9bf205e61": "Tiempo activo estimado sin la ejecución de herramientas.",
   "e5aa12abcf38d213": "Tool execution",

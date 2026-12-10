@@ -63,7 +63,7 @@ describe("deriveSessionStats", () => {
       totalTokens: 1_100,
       uncachedInputTokens: 500,
       cacheHitRate: 40,
-      tokensPerSecond: 10,
+      tokensPerSecond: 100 / 7.75,
       firstTokenLatencyMs: 250,
       modelTimeMs: 8_000,
       toolTimeMs: 2_000,
@@ -101,7 +101,7 @@ describe("deriveSessionStats", () => {
       totalTokens: 1_680,
       cacheHitRate: 30,
       firstTokenLatencyMs: 500,
-      tokensPerSecond: 180 / 30,
+      tokensPerSecond: 180 / 21,
       toolExecutionPercent: (8 / 30) * 100,
     });
     expect(latestTurn).toMatchObject({
@@ -110,7 +110,7 @@ describe("deriveSessionStats", () => {
       totalTokens: 580,
       cacheHitRate: 10,
       firstTokenLatencyMs: 750,
-      tokensPerSecond: 4,
+      tokensPerSecond: 80 / 15.25,
       toolExecutionPercent: 20,
     });
   });
@@ -134,7 +134,7 @@ describe("deriveSessionStats", () => {
       toolExecutionPercent: 70,
       modelThinkingPercent: 30,
     });
-    expect(session.tokensPerSecond).toBe(10);
+    expect(session.tokensPerSecond).toBe(100 / 3);
   });
 
   it("preserves missing usage and calculates cache rates from reported token totals", () => {
@@ -231,13 +231,13 @@ describe("deriveSessionStats", () => {
       [item("two", "command_execution", 8, 25)],
     );
     expect(latestTurn).toMatchObject({
-      tokensPerSecond: 0,
+      tokensPerSecond: null,
       modelThinkingPercent: 0,
       toolExecutionPercent: 100,
     });
     expect(session).toMatchObject({
       outputTokens: 100,
-      tokensPerSecond: 5,
+      tokensPerSecond: 10,
       modelThinkingPercent: 50,
       toolExecutionPercent: 50,
     });
@@ -294,7 +294,7 @@ describe("deriveSessionStats", () => {
 
     expect(session).toMatchObject({
       stepCount: 6,
-      tokensPerSecond: 100 / 40,
+      tokensPerSecond: 4,
       modelThinkingPercent: (25 / 35) * 100,
       toolExecutionPercent: (10 / 35) * 100,
     });
@@ -323,10 +323,31 @@ describe("deriveSessionStats", () => {
     expect(session).toMatchObject({
       turnCount: 2,
       outputTokens: 600,
-      tokensPerSecond: 600 / 2_410,
+      tokensPerSecond: 600 / 2_408,
       modelThinkingPercent: 100 - (2 / 2_410) * 100,
       toolExecutionPercent: (2 / 2_410) * 100,
     });
+  });
+
+  it("prefers provider-reported per-step decodeDurationMs over model time minus TTFT", () => {
+    const { session, latestTurn } = deriveSessionStats(
+      [
+        turn("multi-step", {
+          startedAt: time(0),
+          completedAt: time(20),
+          firstTokenLatencyMs: 1_000,
+          decodeDurationMs: 2_500,
+          turnTokenUsage: { ...usage, outputTokens: 250 },
+        }),
+      ],
+      [item("multi-step", "command_execution", 5, 10)],
+    );
+    expect(session).toMatchObject({
+      tokensPerSecond: 100,
+      modelTimeMs: 15_000,
+      toolTimeMs: 5_000,
+    });
+    expect(latestTurn?.tokensPerSecond).toBe(100);
   });
 
   it("counts reported active or interrupted work without using it as a completed comparison or rate", () => {

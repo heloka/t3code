@@ -203,10 +203,16 @@ export function ComposerSessionStatsBar({
     count == null ? null : integer.format(count);
   const formatCompactTokens = (count: number | null | undefined) =>
     count == null ? null : compactTokens.format(count);
-  const formatPercent = (value: number | null | undefined) =>
-    value == null ? null : percent.format(value / 100);
-  const formatWholePercent = (value: number | null | undefined) =>
-    value == null ? null : wholePercent.format(value / 100);
+  const formatPercent = (value: number | null | undefined) => {
+    if (value == null) return null;
+    const clamped = value < 100 ? Math.min(99.9, Math.round(value * 10) / 10) : 100;
+    return percent.format(clamped / 100);
+  };
+  const formatWholePercent = (value: number | null | undefined) => {
+    if (value == null) return null;
+    const clamped = value < 100 ? Math.min(99, Math.round(value)) : 100;
+    return wholePercent.format(clamped / 100);
+  };
   const formatRate = (value: number | null | undefined) =>
     value == null ? null : gt`${{ speed: decimal.format(value) }} tok/s`;
   const formatSeconds = (ms: number | null | undefined) =>
@@ -326,7 +332,7 @@ export function ComposerSessionStatsBar({
                 gt`Effective output rate`,
                 formatRate(session.tokensPerSecond),
                 formatRate(latestTurn?.tokensPerSecond),
-                gt`Output tokens per second across completed turns, including tool time and excluding time waiting for your approval or answer.`,
+                gt`Output tokens per second across completed turns, measuring pure decode speed (first token to last token per step), excluding time to first token, tool execution, and time waiting for your approval or answer.`,
               ],
               [
                 gt`Model time`,

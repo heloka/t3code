@@ -9719,7 +9719,7 @@
   "61cd49c455ff161f": "Tid till första token",
   "95ec53f20a83fc1e": "Tid från turens början till det första mottagna tanke- eller svarsfragmentet.",
   "d8fadd2365fd1c5d": "Effektiv utmatningshastighet",
-  "9ac79c63bb53a181": "Utmatningstoken per sekund för slutförda turer, inklusive verktygstid och exklusive väntan på ditt godkännande eller svar.",
+  "984862c14c421c96": "Utdata-tokens per sekund över slutförda turer, mätt som ren avkodningshastighet (från första till sista token per steg), exklusive tid till första token, verktygskörning och väntan på ditt godkännande eller svar.",
   "e9438fdaf9682e62": "Modelltid",
   "402ddaa9bf205e61": "Uppskattad aktiv tid utanför verktygskörning.",
   "e5aa12abcf38d213": "Tool execution",

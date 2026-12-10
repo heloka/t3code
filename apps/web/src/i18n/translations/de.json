@@ -9853,7 +9853,7 @@
   "61cd49c455ff161f": "Zeit bis zum ersten Token",
   "95ec53f20a83fc1e": "Zeit vom Rundenbeginn bis zum ersten gestreamten Denk- oder Antwortfragment.",
   "d8fadd2365fd1c5d": "Effektive Ausgaberate",
-  "9ac79c63bb53a181": "Ausgabe-Token pro Sekunde in abgeschlossenen Runden, einschließlich Werkzeuglaufzeit und ohne Wartezeit auf deine Freigabe oder Antwort.",
+  "984862c14c421c96": "Ausgabe-Token pro Sekunde über abgeschlossene Turns, gemessen als reine Dekodiergeschwindigkeit (vom ersten bis zum letzten Token pro Schritt), ohne Zeit bis zum ersten Token, Tool-Ausführung und Wartezeit auf deine Freigabe oder Antwort.",
   "e9438fdaf9682e62": "Modellzeit",
   "402ddaa9bf205e61": "Geschätzte aktive Zeit ohne Werkzeugausführung.",
   "e5aa12abcf38d213": "Tool execution",

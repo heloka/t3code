@@ -9833,7 +9833,7 @@
   "61cd49c455ff161f": "Délai du premier token",
   "95ec53f20a83fc1e": "Délai entre le début du tour et le premier fragment de raisonnement ou de réponse reçu.",
   "d8fadd2365fd1c5d": "Débit de sortie effectif",
-  "9ac79c63bb53a181": "Tokens de sortie par seconde sur les tours terminés, temps des outils compris, hors attente de votre approbation ou réponse.",
+  "984862c14c421c96": "Tokens de sortie par seconde sur les tours terminés, mesurés comme la vitesse de décodage pure (du premier au dernier token par étape), hors délai jusqu'au premier token, exécution des outils et attente de votre validation ou réponse.",
   "e9438fdaf9682e62": "Temps du modèle",
   "402ddaa9bf205e61": "Temps actif estimé hors exécution des outils.",
   "e5aa12abcf38d213": "Tool execution",

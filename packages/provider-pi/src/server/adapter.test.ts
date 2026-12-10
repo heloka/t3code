@@ -3183,6 +3183,7 @@ describe("PiAdapterV2", () => {
           live.type === "provider_turn.updated" ? live.providerTurn.tokenUsage : undefined,
           { inputTokens: 50_668, cachedInputTokens: 40_101 },
         );
+        yield* TestClock.adjust(Duration.millis(400));
         yield* fake.emit({
           type: "message_end",
           message: { role: "assistant", usage: { ...usage, reasoning: 20 }, stopReason: "toolUse" },
@@ -3208,11 +3209,13 @@ describe("PiAdapterV2", () => {
           ...(usageStatus === "complete" ? { output: 10, reasoning: 3 } : {}),
         };
         yield* fake.emit({ type: "message_start", message: { role: "assistant" } });
+        yield* TestClock.adjust(Duration.millis(300));
         yield* fake.emit({
           type: "message_update",
           usage: { ...nextUsage, totalTokens: 50_813 },
           assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "done" },
         });
+        yield* TestClock.adjust(Duration.millis(600));
         yield* fake.emit({
           type: "message_end",
           message: { role: "assistant", usage: nextUsage },
@@ -3252,6 +3255,12 @@ describe("PiAdapterV2", () => {
             ? completed.providerTurn.firstTokenLatencyMs
             : undefined,
           250,
+        );
+        assert.equal(
+          completed.type === "provider_turn.updated"
+            ? completed.providerTurn.decodeDurationMs
+            : undefined,
+          1_000,
         );
       }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );

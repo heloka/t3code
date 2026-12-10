@@ -12,7 +12,13 @@ const TOKEN_FIELDS = [
 type TokenField = (typeof TOKEN_FIELDS)[number];
 type StatsTurn = Pick<
   OrchestrationV2ProviderTurn,
-  "id" | "status" | "startedAt" | "completedAt" | "turnTokenUsage" | "firstTokenLatencyMs"
+  | "id"
+  | "status"
+  | "startedAt"
+  | "completedAt"
+  | "turnTokenUsage"
+  | "firstTokenLatencyMs"
+  | "decodeDurationMs"
 >;
 type StatsItem = Pick<
   OrchestrationV2TurnItem,
@@ -299,8 +305,17 @@ export function deriveSessionStats(
           : 0;
         stats.wallMs = wallMs - overheadMs;
         stats.toolMs = nonModelMs - overheadMs;
-        const elapsedMs = wallMs - waitMs;
-        // Only pair full turn output with full turn timing, even when totals include partial usage.
+        // Prefer provider-reported per-step decode duration (first token to step end,
+        // matching deepseek-harness); fall back to model time minus provider-reported TTFT.
+        const modelMs = stats.wallMs - stats.toolMs;
+        const ttftMs = firstTokenLatency !== undefined ? Math.min(firstTokenLatency, modelMs) : 0;
+        const reportedDecodeMs =
+          turn.decodeDurationMs !== undefined &&
+          Number.isFinite(turn.decodeDurationMs) &&
+          turn.decodeDurationMs > 0
+            ? turn.decodeDurationMs
+            : null;
+        const elapsedMs = reportedDecodeMs ?? modelMs - ttftMs;
         if (elapsedMs > 0 && usage?.usageStatus === "complete" && stats.outputTokens !== null) {
           stats.rateElapsedMs = elapsedMs;
           stats.rateOutputTokens = stats.outputTokens;

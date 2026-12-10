@@ -57,12 +57,12 @@ it("hides the stats for an empty draft and when disabled", async () => {
   await screen.rerender(
     <ComposerSessionStatsBar providerTurns={providerTurns} turnItems={turnItems} />,
   );
-  await expect.element(screen.getByRole("button", { name: "10 tok/s" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "15 tok/s" })).toBeVisible();
 
   await screen.rerender(
     <ComposerSessionStatsBar enabled={false} providerTurns={providerTurns} turnItems={turnItems} />,
   );
-  await expect.element(screen.getByRole("button", { name: "10 tok/s" })).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "15 tok/s" })).not.toBeInTheDocument();
 });
 
 it("opens both floating cards independently inside the composer context strip", async () => {
@@ -76,7 +76,7 @@ it("opens both floating cards independently inside the composer context strip", 
   const strip = screen.container.querySelector('[data-slot="composer-stats-strip"]');
   expect(strip?.parentElement).toHaveAttribute("data-slot", "composer-context-strip");
 
-  await screen.getByRole("button", { name: "10 tok/s" }).hover();
+  await screen.getByRole("button", { name: "15 tok/s" }).hover();
   const overview = page.getByRole("dialog", { name: "Session overview" });
   await expect.element(overview).toHaveAttribute("data-chat-composer-floating-layer", "true");
   await expect.element(overview.getByRole("columnheader", { name: "Latest turn" })).toBeVisible();
@@ -137,7 +137,7 @@ it("keeps token and cache stats accessible as the centered footer narrows", asyn
     { container },
   );
 
-  const speed = screen.getByRole("button", { name: "10 tok/s" });
+  const speed = screen.getByRole("button", { name: "15 tok/s" });
   await expect.element(speed).toBeVisible();
   const cache = screen.getByRole("button", { name: "Cache hit 50%" });
   await expect.element(cache).toBeVisible();
@@ -154,7 +154,7 @@ it("keeps token and cache stats accessible as the centered footer narrows", asyn
   await speed.click();
   const overview = page.getByRole("dialog", { name: "Session overview" });
   await expect
-    .element(overview.getByRole("row", { name: /Effective output rate 10 tok\/s/ }))
+    .element(overview.getByRole("row", { name: /Effective output rate 15.4 tok\/s/ }))
     .toBeVisible();
   await expect.element(overview.getByRole("row", { name: /Average TTFT 300 ms/ })).toBeVisible();
   await expect.element(overview.getByRole("row", { name: /Total tokens/ })).not.toBeInTheDocument();
