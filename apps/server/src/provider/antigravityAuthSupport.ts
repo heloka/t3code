@@ -47,6 +47,7 @@ const ProfileSettingsFile = Schema.Struct({
       location: Schema.optional(Schema.String),
     }),
   ),
+  orchestrator: Schema.optional(Schema.Unknown),
 });
 const encodeProfileSettings = Schema.encodeSync(Schema.fromJsonString(ProfileSettingsFile));
 const isAcpRequestError = Schema.is(AcpErrors.AcpRequestError);
@@ -97,6 +98,16 @@ export interface AntigravityAuthConfig {
   readonly gcpLocation: string;
 }
 
+export interface AntigravityOrchestratorConfig {
+  readonly mode?: "" | "custom" | "disabled";
+  readonly plannerModel?: string;
+  readonly plannerCustomModel?: string;
+  readonly plannerEffort?: string;
+  readonly executorModel?: string;
+  readonly executorCustomModel?: string;
+  readonly executorEffort?: string;
+}
+
 const ANTIGRAVITY_PERSONAL_AUTH: AntigravityAuthConfig = {
   authMethod: "oauth-personal",
   apiKey: "",
@@ -142,7 +153,7 @@ export function antigravityAuthConfigIssue(auth: AntigravityAuthConfig): string 
  * `auth.type` names the selected method so a native logout clears only that method's credentials
  * instead of every stored token. Never holds a credential.
  */
-function antigravityProfileSettings(auth: AntigravityAuthConfig): string {
+function antigravityProfileSettings(auth: AntigravityAuthConfig, orchestrator?: unknown): string {
   const gcp = {
     ...(auth.gcpProject ? { project: auth.gcpProject } : {}),
     ...(auth.gcpLocation ? { location: auth.gcpLocation } : {}),
@@ -150,8 +161,31 @@ function antigravityProfileSettings(auth: AntigravityAuthConfig): string {
   return `${encodeProfileSettings({
     auth: { type: auth.authMethod },
     ...(Object.keys(gcp).length > 0 ? { gcp } : {}),
+    ...(orchestrator !== undefined ? { orchestrator } : {}),
   })}\n`;
 }
+
+const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const readOrchestratorSetting = (
+  fs: FileSystem.FileSystem,
+  settingsPath: string,
+): Effect.Effect<Record<string, unknown> | undefined> =>
+  fs.readFileString(settingsPath).pipe(
+    Effect.map((content) => {
+      try {
+        const parsed: unknown = JSON.parse(content);
+        if (isPlainRecord(parsed) && isPlainRecord(parsed.orchestrator)) {
+          return parsed.orchestrator;
+        }
+      } catch {
+        // Ignore malformed settings files.
+      }
+      return undefined;
+    }),
+    Effect.orElseSucceed(() => undefined),
+  );
 
 export interface AntigravityAuthorizationUrl {
   readonly authorizationUrl: string;
@@ -442,12 +476,61 @@ const copyAntigravityUserConfigFiles = Effect.fn("copyAntigravityUserConfigFiles
   },
 );
 
+const resolveOrchestratorModel = (model?: string, customModel?: string): string | undefined => {
+  const selected = model?.trim() ?? "";
+  if (!selected) return undefined;
+  if (selected === "custom") {
+    const custom = customModel?.trim() ?? "";
+    return custom || undefined;
+  }
+  return selected;
+};
+
+const mergeOrchestratorSetting = (
+  base: Record<string, unknown> | undefined,
+  override?: AntigravityOrchestratorConfig,
+): Record<string, unknown> | undefined => {
+  if (!override) return base;
+  if (override.mode === "disabled") {
+    return { enabled: false };
+  }
+  const plannerModel = resolveOrchestratorModel(override.plannerModel, override.plannerCustomModel);
+  const plannerEffort = override.plannerEffort?.trim() || undefined;
+  const executorModel = resolveOrchestratorModel(
+    override.executorModel,
+    override.executorCustomModel,
+  );
+  const executorEffort = override.executorEffort?.trim() || undefined;
+  const hasOverride = Boolean(plannerModel || plannerEffort || executorModel || executorEffort);
+  if (override.mode !== "custom" && !hasOverride) return base;
+  const baseObj = base ?? {};
+  const basePlanner = isPlainRecord(baseObj.planner) ? baseObj.planner : {};
+  const baseExecutor = isPlainRecord(baseObj.executor) ? baseObj.executor : {};
+  const planner = {
+    ...basePlanner,
+    ...(plannerModel ? { model: plannerModel } : {}),
+    ...(plannerEffort ? { effort: plannerEffort } : {}),
+  };
+  const executor = {
+    ...baseExecutor,
+    ...(executorModel ? { model: executorModel } : {}),
+    ...(executorEffort ? { effort: executorEffort } : {}),
+  };
+  return {
+    ...baseObj,
+    enabled: true,
+    ...(Object.keys(planner).length > 0 ? { planner } : {}),
+    ...(Object.keys(executor).length > 0 ? { executor } : {}),
+  };
+};
+
 export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(function* (input: {
   readonly profileDirectory: string;
   readonly baseEnv?: NodeJS.ProcessEnv;
   readonly runtimeExecutablePath?: string;
   readonly platform?: NodeJS.Platform;
   readonly auth?: AntigravityAuthConfig;
+  readonly orchestrator?: AntigravityOrchestratorConfig;
   readonly userHome?: string;
 }) {
   const auth = input.auth ?? ANTIGRAVITY_PERSONAL_AUTH;
@@ -558,8 +641,12 @@ export const prepareAntigravityProfile = Effect.fn("prepareAntigravityProfile")(
         );
     }
   }
+  const profileSettingsPath = path.join(acpDirectory, "settings.json");
+  const userCliSettingsPath = path.join(userHome, ".gemini", "antigravity-cli", "settings.json");
+  const baseOrchestrator = yield* readOrchestratorSetting(fs, userCliSettingsPath);
+  const orchestrator = mergeOrchestratorSetting(baseOrchestrator, input.orchestrator);
   yield* fs
-    .writeFileString(path.join(acpDirectory, "settings.json"), antigravityProfileSettings(auth))
+    .writeFileString(profileSettingsPath, antigravityProfileSettings(auth, orchestrator))
     .pipe(
       Effect.mapError(() =>
         authSupportError("The Antigravity profile settings could not be written."),

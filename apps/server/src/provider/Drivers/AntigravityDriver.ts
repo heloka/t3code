@@ -638,6 +638,15 @@ export const AntigravityDriver: ProviderDriver<
         profileDirectory,
         baseEnv: processEnvironment,
         auth,
+        orchestrator: {
+          mode: settings.orchestratorMode,
+          plannerModel: settings.orchestratorPlannerModel,
+          plannerCustomModel: settings.orchestratorPlannerCustomModel,
+          plannerEffort: settings.orchestratorPlannerEffort,
+          executorModel: settings.orchestratorExecutorModel,
+          executorCustomModel: settings.orchestratorExecutorCustomModel,
+          executorEffort: settings.orchestratorExecutorEffort,
+        },
         userHome,
       }).pipe(
         Effect.provideService(FileSystem.FileSystem, fileSystem),
