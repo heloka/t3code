@@ -117,28 +117,24 @@ function ComposerUsageLimitsControlInner({
 
   const handleRefresh = async () => {
     if (refreshing) return;
-    setRefreshing(true);
-    try {
-      await Promise.allSettled(
-        Array.from(presentations, ([environmentId, presentation]) => {
-          if (presentation.connection.phase !== "connected" || presentation.serverConfig === null) {
-            return Promise.resolve();
-          }
-          return refreshUsageLimits(
+    const refreshes = Array.from(presentations, ([environmentId, presentation]) => {
+      if (presentation.connection.phase !== "connected" || presentation.serverConfig === null) {
+        return;
+      }
+      return refreshUsageLimits(
+        environmentId,
+        () =>
+          refreshProviders({
             environmentId,
-            () =>
-              refreshProviders({
-                environmentId,
-                input: { limitsOnly: true, fresh: true },
-              }),
-            false,
-          );
-        }),
+            input: { limitsOnly: true, fresh: true },
+          }),
+        false,
       );
-    } finally {
-      setRefreshedAt(Date.now());
-      setRefreshing(false);
-    }
+    });
+    setRefreshing(true);
+    await Promise.allSettled(refreshes);
+    setRefreshedAt(Date.now());
+    setRefreshing(false);
   };
 
   return (
