@@ -140,7 +140,14 @@ export function SidebarSectionHeader(props: {
         data-testid={`sidebar-${shelf}-shelf-toggle`}
         accessory={<span className="font-normal tabular-nums">{props.count}</span>}
       >
-        {props.label}
+        <span
+          className={cn(
+            "text-sm font-semibold",
+            !props.dragging && !props.isDropTarget && "text-sidebar-foreground/90",
+          )}
+        >
+          {props.label}
+        </span>
       </CollapsibleSectionHeader>
     </SortableSidebarMarker>
   );
