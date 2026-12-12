@@ -37,6 +37,7 @@ export type SessionStats = Readonly<Record<TokenField, number | null>> & {
   readonly invalidCacheTurnCount: number;
   readonly tokensPerSecond: number | null;
   readonly decodeSamples: number;
+  readonly hasEstimatedSpeed: boolean;
   readonly firstTokenLatencyMs: number | null;
   readonly firstTokenSamples: number;
   readonly firstActivityLatencyMs: number | null;
@@ -67,6 +68,7 @@ type StatsTotals = Record<TokenField, number | null> & {
   decodeElapsedMs: number;
   decodeOutputTokens: number;
   decodeSamples: number;
+  hasEstimatedSpeed: boolean;
 };
 
 function emptyTotals(): StatsTotals {
@@ -95,6 +97,7 @@ function emptyTotals(): StatsTotals {
     decodeElapsedMs: 0,
     decodeOutputTokens: 0,
     decodeSamples: 0,
+    hasEstimatedSpeed: false,
   };
 }
 
@@ -222,6 +225,7 @@ function addTurn(totals: StatsTotals, turn: StatsTotals) {
   totals.decodeElapsedMs += turn.decodeElapsedMs;
   totals.decodeOutputTokens += turn.decodeOutputTokens;
   totals.decodeSamples += turn.decodeSamples;
+  totals.hasEstimatedSpeed ||= turn.hasEstimatedSpeed;
 }
 
 function reportedTokens(tokens: number | undefined): number | null {
@@ -333,18 +337,6 @@ export function deriveSessionStats(
         stats.firstActivityLatencyMs = activity.firstOutputAt - start;
         stats.firstActivitySamples = 1;
       }
-      const decodeDuration = reportedTokens(turn.decodeDurationMs);
-      if (
-        completeUsage &&
-        stats.outputTokens !== null &&
-        stats.outputTokens > 0 &&
-        decodeDuration !== null &&
-        decodeDuration > 0
-      ) {
-        stats.decodeElapsedMs = decodeDuration;
-        stats.decodeOutputTokens = stats.outputTokens;
-        stats.decodeSamples = 1;
-      }
       if (start !== null && end !== null && end > start && turn.id !== truncatedBoundaryTurnId) {
         const wallMs = end - start;
         const waitMs = activity ? mergedDuration(activity.wait, start, end) : 0;
@@ -358,6 +350,19 @@ export function deriveSessionStats(
           : 0;
         stats.wallMs = wallMs - overheadMs;
         stats.toolMs = nonModelMs - overheadMs;
+      }
+      if (completeUsage && stats.outputTokens !== null && stats.outputTokens > 0) {
+        const measuredMs = reportedTokens(turn.decodeDurationMs);
+        const estimated = measuredMs === null || measuredMs === 0;
+        const elapsedMs = estimated
+          ? stats.wallMs - stats.toolMs - (firstTokenLatency ?? 0)
+          : measuredMs;
+        if (elapsedMs > 0) {
+          stats.decodeElapsedMs = elapsedMs;
+          stats.decodeOutputTokens = stats.outputTokens;
+          stats.decodeSamples = 1;
+          stats.hasEstimatedSpeed = estimated;
+        }
       }
     }
     addTurn(session, stats);

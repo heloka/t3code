@@ -67,8 +67,9 @@ describe("deriveSessionStats", () => {
       cacheHitRate: 40,
       cacheSamples: 1,
       invalidCacheTurnCount: 0,
-      tokensPerSecond: null,
-      decodeSamples: 0,
+      tokensPerSecond: 100 / 7.75,
+      decodeSamples: 1,
+      hasEstimatedSpeed: true,
       firstTokenLatencyMs: 250,
       firstTokenSamples: 1,
       firstActivityLatencyMs: null,
@@ -111,6 +112,7 @@ describe("deriveSessionStats", () => {
       firstTokenLatencyMs: 500,
       tokensPerSecond: 180 / 6,
       decodeSamples: 2,
+      hasEstimatedSpeed: false,
       toolExecutionPercent: (8 / 30) * 100,
     });
   });
@@ -164,7 +166,7 @@ describe("deriveSessionStats", () => {
       outputTokens: 1_000,
       uncachedInputTokens: null,
       cacheHitRate: 42,
-      tokensPerSecond: null,
+      tokensPerSecond: 10,
     });
 
     const partial = deriveSessionStats(
@@ -220,7 +222,7 @@ describe("deriveSessionStats", () => {
           decodeDurationMs: 1_000,
         }),
       ],
-      [item("two", "command_execution", 8, 25)],
+      [item("one", "command_execution", 0, 10)],
     );
     expect(session).toMatchObject({
       outputTokens: 100,
@@ -260,6 +262,8 @@ describe("deriveSessionStats", () => {
       firstActivityLatencyMs: 2_000,
       firstActivitySamples: 1,
       modelTimeMs: 18_000,
+      tokensPerSecond: 200 / 17.3,
+      decodeSamples: 2,
     });
   });
 
@@ -307,34 +311,31 @@ describe("deriveSessionStats", () => {
     expect(session).toMatchObject({
       stepCount: 6,
       modelTimeMs: 25_000,
+      tokensPerSecond: 4,
       modelThinkingPercent: (25 / 35) * 100,
       toolExecutionPercent: (10 / 35) * 100,
     });
   });
 
-  it("never substitutes elapsed turn time for missing streaming measurements", () => {
+  it("skips estimates when the first response took all remaining model time", () => {
     const session = deriveSessionStats(
       [
-        turn("normal", { startedAt: time(0), completedAt: time(10), turnTokenUsage: usage }),
-        turn("stalled", {
-          startedAt: time(10),
-          completedAt: time(2_410),
-          turnTokenUsage: { ...usage, outputTokens: 500 },
-        }),
+        turn("one", { firstTokenLatencyMs: 8_000, turnTokenUsage: usage }),
+        turn("two", { firstTokenLatencyMs: 12_000, turnTokenUsage: usage }),
       ],
-      [item("normal", "command_execution", 0, 2)],
+      [item("one", "command_execution", 0, 2)],
     );
 
     expect(session).toMatchObject({
       turnCount: 2,
-      outputTokens: 600,
+      outputTokens: 200,
       tokensPerSecond: null,
-      modelThinkingPercent: 100 - (2 / 2_410) * 100,
-      toolExecutionPercent: (2 / 2_410) * 100,
+      decodeSamples: 0,
+      hasEstimatedSpeed: false,
     });
   });
 
-  it("uses only complete usage paired with positive streaming durations for speed", () => {
+  it("prefers measured time per turn and weights estimates by duration for complete usage", () => {
     const session = deriveSessionStats(
       [
         turn("multi-step", {
@@ -353,14 +354,17 @@ describe("deriveSessionStats", () => {
         turn("unmeasured", {
           startedAt: time(20),
           completedAt: time(30),
+          decodeDurationMs: 0,
+          firstTokenLatencyMs: 500,
           turnTokenUsage: usage,
         }),
       ],
       [item("multi-step", "command_execution", 5, 10)],
     );
     expect(session).toMatchObject({
-      tokensPerSecond: 100,
-      decodeSamples: 1,
+      tokensPerSecond: 350 / 12,
+      decodeSamples: 2,
+      hasEstimatedSpeed: true,
       modelTimeMs: 25_000,
       toolTimeMs: 5_000,
     });

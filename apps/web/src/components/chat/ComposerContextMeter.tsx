@@ -5,6 +5,7 @@ import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { cn } from "~/lib/utils";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import {
   type ContextBreakdown,
@@ -189,6 +190,20 @@ function ContextWindowDetails({
   const usedTokens = usage.usedTokens.toLocaleString(formattingLocale);
   const threshold = usage.autoCompactThreshold;
   const breakdown = deriveContextWindowBreakdown({ ...usage, maxTokens }, breakdownSource);
+  const title = percentage === null ? gt`Context window` : gt`Context used ${{ percentage }}`;
+  const hint = [
+    breakdown
+      ? breakdown.scaled
+        ? gt`Visible text estimates were scaled to fit reported usage.`
+        : gt`The total is reported. The split is estimated from visible text.`
+      : "",
+    breakdown?.hasMoreHistory ? gt`Based on loaded history.` : "",
+    threshold != null && threshold > 0
+      ? formatContextWindowCompactionMessage(threshold, m, formattingLocale)
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
   const categoryLabel = (category: ContextBreakdownCategory): string => {
     switch (category) {
       case "user":
@@ -210,7 +225,13 @@ function ContextWindowDetails({
     <div className="grid gap-2 py-1 text-xs">
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-medium">
-          {percentage === null ? gt`Context window` : gt`Context used ${{ percentage }}`}
+          {hint ? (
+            <SharedTooltipTrigger render={<span tabIndex={0} />} label={hint}>
+              {title}
+            </SharedTooltipTrigger>
+          ) : (
+            title
+          )}
         </span>
         {maxTokens !== null || breakdown !== null ? (
           <span className="shrink-0 text-muted-foreground tabular-nums">
@@ -267,7 +288,16 @@ function ContextWindowDetails({
                       BREAKDOWN_SWATCH_CLASS[segment.category],
                     )}
                   />
-                  {categoryLabel(segment.category)}
+                  {segment.category === "unattributed" ? (
+                    <SharedTooltipTrigger
+                      render={<span tabIndex={0} />}
+                      label={gt`The reported total minus visible estimates. This can include unloaded history, omitted tool results and hidden instructions.`}
+                    >
+                      {categoryLabel(segment.category)}
+                    </SharedTooltipTrigger>
+                  ) : (
+                    categoryLabel(segment.category)
+                  )}
                 </dt>
                 <dd className="text-end font-medium text-foreground tabular-nums">
                   {segment.tokens.toLocaleString(formattingLocale)}
@@ -275,17 +305,6 @@ function ContextWindowDetails({
               </div>
             ))}
           </dl>
-          <p className="text-muted-foreground">
-            {breakdown.scaled
-              ? gt`Visible text estimates were scaled to fit reported usage.`
-              : gt`The total is reported. The split is estimated from visible text.`}{" "}
-            {breakdown.segments.some((segment) => segment.category === "unattributed")
-              ? gt`Unattributed context can include system prompts, tool definitions and content hidden by the provider.`
-              : null}
-          </p>
-          {breakdown.hasMoreHistory ? (
-            <p className="text-muted-foreground">{gt`Based on loaded history.`}</p>
-          ) : null}
           {breakdown.references.size > 0 ||
           breakdown.attachmentCount > 0 ||
           breakdown.omittedToolBodies > 0 ? (
@@ -328,11 +347,6 @@ function ContextWindowDetails({
       ) : (
         <span className="text-muted-foreground">{gt`${{ usedTokens }} tokens used`}</span>
       )}
-      {threshold != null && threshold > 0 ? (
-        <span className="text-muted-foreground">
-          {formatContextWindowCompactionMessage(threshold, m, formattingLocale)}
-        </span>
-      ) : null}
     </div>
   );
 }
