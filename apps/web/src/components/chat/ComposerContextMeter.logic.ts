@@ -1,13 +1,37 @@
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import type { ProviderThreadId } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 
 export interface ContextBreakdownSource {
   readonly visibleTurnItems: ThreadStructure["visibleTurnItems"];
   readonly messages: ThreadStructure["messages"];
   readonly activeProviderThreadId?: ProviderThreadId | null;
+  readonly hasMoreHistory?: boolean;
 }
 
-export type ContextBreakdownCategory = "system" | "tools" | "system_and_tools" | "messages";
+const VISIBLE_CATEGORIES = [
+  "user",
+  "assistant",
+  "tool_calls",
+  "tool_results",
+  "summaries",
+] as const;
+export type ContextBreakdownCategory = (typeof VISIBLE_CATEGORIES)[number] | "unattributed";
+
+const REFERENCE_KINDS = [
+  "image",
+  "file",
+  "terminal",
+  "element",
+  "preview-annotation",
+  "review-comment",
+  "mention",
+  "skill",
+  "thread",
+  "environment",
+  "response",
+] as const;
+export type ContextReferenceKind = (typeof REFERENCE_KINDS)[number] | "other";
 
 export interface ContextBreakdownSegment {
   readonly category: ContextBreakdownCategory;
@@ -17,10 +41,12 @@ export interface ContextBreakdownSegment {
 
 export interface ContextBreakdown {
   readonly segments: readonly ContextBreakdownSegment[];
-  readonly totalTokens: number;
+  readonly references: ReadonlyMap<ContextReferenceKind, number>;
+  readonly attachmentCount: number;
+  readonly omittedToolBodies: number;
+  readonly scaled: boolean;
+  readonly hasMoreHistory: boolean;
 }
-
-const IMAGE_ATTACHMENT_ESTIMATED_TOKENS = 1_000;
 
 export function estimateTextTokens(text: string | null | undefined): number {
   if (!text) return 0;
@@ -41,7 +67,7 @@ export function estimateTextTokens(text: string | null | undefined): number {
   return Math.round(cjk / 1.5 + other / 3.8);
 }
 
-function estimateUnknownTokens(value: unknown): number {
+function estimatePayloadTokens(value: unknown): number {
   if (value === null || value === undefined) return 0;
   if (typeof value === "string") return estimateTextTokens(value);
   try {
@@ -51,185 +77,126 @@ function estimateUnknownTokens(value: unknown): number {
   }
 }
 
-function isRetiredProviderItem(
-  providerThreadId: ProviderThreadId | null | undefined,
-  activeProviderThreadId: ProviderThreadId | null | undefined,
-): boolean {
-  return (
-    activeProviderThreadId != null &&
-    providerThreadId != null &&
-    providerThreadId !== activeProviderThreadId
-  );
-}
+type ContextItem = ThreadStructure["visibleTurnItems"][number]["item"];
 
 export function deriveContextWindowBreakdown(
   usage: {
     readonly usedTokens: number;
     readonly maxTokens: number | null;
+    readonly updatedAt?: string;
   },
   source: ContextBreakdownSource | null | undefined,
 ): ContextBreakdown | null {
-  if (!source || usage.usedTokens <= 0) return null;
+  if (!source || !Number.isFinite(usage.usedTokens) || usage.usedTokens <= 0) return null;
 
   const { visibleTurnItems, messages, activeProviderThreadId } = source;
-  const messagesById = new Map(messages.map((message) => [message.id, message]));
-
-  // Only items after the most recent completed compaction remain in the active context window.
-  let startIndex = 0;
-  let compactionSummaryTokens = 0;
-  for (let index = visibleTurnItems.length - 1; index >= 0; index -= 1) {
-    const item = visibleTurnItems[index]?.item;
+  const reportedAt = usage.updatedAt === undefined ? Infinity : Date.parse(usage.updatedAt);
+  function inSnapshot(item: ContextItem) {
     if (
-      item?.type === "compaction" &&
-      item.status === "completed" &&
-      !isRetiredProviderItem(item.providerThreadId, activeProviderThreadId)
+      activeProviderThreadId != null &&
+      item.providerThreadId != null &&
+      item.providerThreadId !== activeProviderThreadId
     ) {
-      startIndex = index + 1;
-      compactionSummaryTokens = estimateTextTokens(item.summary);
-      break;
+      return false;
     }
+    const at = item.startedAt ?? ("updatedAt" in item ? item.updatedAt : null);
+    return at == null || Number.isNaN(reportedAt) || DateTime.toEpochMillis(at) <= reportedAt;
   }
 
-  let rawMessages = compactionSummaryTokens;
-  let rawTools = 0;
-  let hasOmittedToolContent = false;
-
-  for (let index = startIndex; index < visibleTurnItems.length; index += 1) {
+  const messagesById = new Map(messages.map((message) => [message.id, message]));
+  const references = new Map<ContextReferenceKind, number>();
+  const raw = { user: 0, assistant: 0, tool_calls: 0, tool_results: 0, summaries: 0 };
+  let attachmentCount = 0;
+  let omittedToolBodies = 0;
+  let firstIndex = 0;
+  for (let index = visibleTurnItems.length - 1; index >= 0; index -= 1) {
     const item = visibleTurnItems[index]?.item;
-    if (!item || isRetiredProviderItem(item.providerThreadId, activeProviderThreadId)) continue;
+    if (item?.type !== "compaction" || item.status !== "completed" || !inSnapshot(item)) continue;
+    const completedAt = item.completedAt ?? item.updatedAt;
+    if (completedAt != null && DateTime.toEpochMillis(completedAt) > reportedAt) continue;
+    firstIndex = index + 1;
+    raw.summaries = estimateTextTokens(item.summary);
+    break;
+  }
+
+  for (let index = firstIndex; index < visibleTurnItems.length; index += 1) {
+    const item = visibleTurnItems[index]?.item;
+    if (!item || !inSnapshot(item)) continue;
 
     switch (item.type) {
       case "user_message": {
         const message = messagesById.get(item.messageId);
-        const text = item.textOmitted ? (message?.text ?? item.text) : item.text;
-        rawMessages += estimateTextTokens(text);
-        if (item.context) {
-          rawMessages += estimateUnknownTokens(item.context);
-        }
-        for (const attachment of item.attachments) {
-          rawMessages +=
-            attachment.type === "image"
-              ? IMAGE_ATTACHMENT_ESTIMATED_TOKENS
-              : estimateUnknownTokens(attachment);
+        raw.user += estimateTextTokens(item.textOmitted ? (message?.text ?? item.text) : item.text);
+        attachmentCount += item.attachments.length;
+        for (const reference of item.context?.records ?? []) {
+          const kind = REFERENCE_KINDS.find((kind) => reference.kind === kind) ?? "other";
+          references.set(kind, (references.get(kind) ?? 0) + 1);
         }
         break;
       }
-      case "assistant_message": {
-        const message = messagesById.get(item.messageId);
-        rawMessages += estimateTextTokens(message?.text);
+      case "assistant_message":
+        raw.assistant += estimateTextTokens(messagesById.get(item.messageId)?.text);
         break;
-      }
-      case "proposed_plan": {
-        rawMessages += estimateTextTokens(item.markdown);
+      case "handoff":
+        raw.summaries += estimateTextTokens(item.summary);
         break;
-      }
-      case "user_input_request": {
-        rawMessages += estimateUnknownTokens(item.questions);
-        if (item.questionAnswer) {
-          rawMessages += estimateUnknownTokens(item.questionAnswer);
-        }
+      case "command_execution":
+        raw.tool_calls += estimateTextTokens(item.input);
+        if (item.outputOmitted) omittedToolBodies += 1;
+        else raw.tool_results += estimateTextTokens(item.output);
         break;
-      }
-      case "todo_list": {
-        rawMessages += estimateTextTokens(item.explanation);
-        rawMessages += estimateUnknownTokens(item.steps);
+      case "dynamic_tool":
+        raw.tool_calls += estimateTextTokens(item.toolName) + estimatePayloadTokens(item.input);
+        if (item.outputOmitted) omittedToolBodies += 1;
+        else raw.tool_results += estimatePayloadTokens(item.output);
         break;
-      }
-      case "handoff": {
-        hasOmittedToolContent = true;
-        rawMessages += estimateTextTokens(item.summary);
+      case "file_change":
+        raw.tool_calls += estimateTextTokens(item.fileName);
+        raw.tool_results += estimateTextTokens(item.diffStr);
         break;
-      }
-      case "command_execution": {
-        if (item.outputOmitted) hasOmittedToolContent = true;
-        rawTools += estimateTextTokens(item.input) + estimateTextTokens(item.output);
+      case "file_search":
+        raw.tool_calls += estimateTextTokens(item.pattern);
+        raw.tool_results += estimatePayloadTokens(item.results);
         break;
-      }
-      case "dynamic_tool": {
-        if (item.outputOmitted) hasOmittedToolContent = true;
-        rawTools +=
-          estimateTextTokens(item.toolName) +
-          estimateUnknownTokens(item.input) +
-          estimateUnknownTokens(item.output);
+      case "web_search":
+        raw.tool_calls += estimatePayloadTokens(item.patterns);
+        raw.tool_results += estimatePayloadTokens(item.results);
         break;
-      }
-      case "file_change": {
-        rawTools +=
-          estimateTextTokens(item.fileName) +
-          estimateTextTokens(item.diffStr) +
-          estimateTextTokens(item.oldStr) +
-          estimateTextTokens(item.newStr) +
-          estimateUnknownTokens(item.changes);
-        break;
-      }
-      case "file_search": {
-        rawTools += estimateTextTokens(item.pattern) + estimateUnknownTokens(item.results);
-        break;
-      }
-      case "web_search": {
-        rawTools += estimateUnknownTokens(item.patterns) + estimateUnknownTokens(item.results);
-        break;
-      }
-      case "subagent": {
-        if (item.promptOmitted || item.resultOmitted) hasOmittedToolContent = true;
-        rawTools += estimateTextTokens(item.prompt) + estimateTextTokens(item.result);
-        break;
-      }
-      default:
+      case "subagent":
+        if (!item.promptOmitted) raw.tool_calls += estimateTextTokens(item.prompt);
+        if (!item.resultOmitted) raw.tool_results += estimateTextTokens(item.result);
+        if (item.promptOmitted || item.resultOmitted) omittedToolBodies += 1;
         break;
     }
   }
 
-  const rawVisible = rawMessages + rawTools;
-  if (rawVisible <= 0) return null;
-
-  const denom =
-    usage.maxTokens !== null && usage.maxTokens > 0 ? usage.maxTokens : usage.usedTokens;
-  let rawSegments: Array<{
-    readonly category: ContextBreakdownCategory;
-    readonly tokens: number;
-  }>;
-
-  if (hasOmittedToolContent) {
-    // Wire compaction strips settled tool outputs (`outputOmitted`), so client-side tool text
-    // cannot be separated from system/definition overhead without understating tool usage.
-    const messagesTokens = Math.min(rawMessages, usage.usedTokens);
-    const systemAndToolsTokens = Math.max(0, usage.usedTokens - messagesTokens);
-    rawSegments = [
-      { category: "system_and_tools", tokens: systemAndToolsTokens },
-      { category: "messages", tokens: messagesTokens },
-    ];
-  } else {
-    let systemTokens: number;
-    let toolsTokens: number;
-    let messagesTokens: number;
-    if (rawVisible <= usage.usedTokens) {
-      systemTokens = usage.usedTokens - rawVisible;
-      toolsTokens = rawTools;
-      messagesTokens = rawMessages;
-    } else {
-      systemTokens = 0;
-      toolsTokens = Math.round((rawTools / rawVisible) * usage.usedTokens);
-      messagesTokens = Math.max(0, usage.usedTokens - toolsTokens);
-    }
-    rawSegments = [
-      { category: "system", tokens: systemTokens },
-      { category: "tools", tokens: toolsTokens },
-      { category: "messages", tokens: messagesTokens },
-    ];
+  const rawTotal = VISIBLE_CATEGORIES.reduce((total, category) => total + raw[category], 0);
+  const scaled = rawTotal > usage.usedTokens;
+  const scale = scaled ? usage.usedTokens / rawTotal : 1;
+  const denominator = Math.max(usage.usedTokens, usage.maxTokens ?? 0);
+  const segments: ContextBreakdownSegment[] = [];
+  let runningTotal = 0;
+  for (const category of VISIBLE_CATEGORIES) {
+    const previous = Math.round(runningTotal * scale);
+    runningTotal += raw[category];
+    const tokens = Math.round(runningTotal * scale) - previous;
+    if (tokens > 0)
+      segments.push({ category, tokens, shareOfWindow: (tokens / denominator) * 100 });
   }
-
-  const segments: ContextBreakdownSegment[] = rawSegments
-    .filter((entry) => entry.tokens > 0)
-    .map((entry) => ({
-      category: entry.category,
-      tokens: entry.tokens,
-      shareOfWindow: Math.min(100, (entry.tokens / denom) * 100),
-    }));
-
-  if (segments.length === 0) return null;
+  const unattributed = usage.usedTokens - Math.round(rawTotal * scale);
+  if (unattributed > 0) {
+    segments.push({
+      category: "unattributed",
+      tokens: unattributed,
+      shareOfWindow: (unattributed / denominator) * 100,
+    });
+  }
   return {
     segments,
-    totalTokens: usage.usedTokens,
+    references,
+    attachmentCount,
+    omittedToolBodies,
+    scaled,
+    hasMoreHistory: source.hasMoreHistory === true && firstIndex === 0,
   };
 }

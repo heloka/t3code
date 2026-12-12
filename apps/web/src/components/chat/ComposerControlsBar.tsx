@@ -58,6 +58,7 @@ export function ComposerControlsBar(props: {
   onPromptEdit: (edit: (prompt: string) => string) => void;
   effortDisplay: EffortDisplay;
   contextWindow: ContextWindowSnapshot | null;
+  contextBreakdownSource?: ChatComposerProps["contextBreakdownSource"];
   /** The strip under a new thread names the permissions, so the row does not repeat them. */
   permissionsShownInStrip: boolean;
   compatibleRuntimeMode: RuntimeMode;
@@ -318,7 +319,12 @@ export function ComposerControlsBar(props: {
           />
         </div>
       </>
-      {props.contextWindow && <ComposerContextMeter usage={props.contextWindow} />}
+      {props.contextWindow && (
+        <ComposerContextMeter
+          usage={props.contextWindow}
+          breakdownSource={props.contextBreakdownSource ?? null}
+        />
+      )}
     </>
   );
 }

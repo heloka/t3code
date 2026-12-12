@@ -1,5 +1,6 @@
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import { MessageId, ProviderThreadId } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { deriveContextWindowBreakdown, estimateTextTokens } from "./ComposerContextMeter.logic";
@@ -28,7 +29,7 @@ describe("ComposerContextMeter.logic", () => {
     );
   });
 
-  it("breaks down active context into system, tools, and messages after compaction", () => {
+  it("attributes visible context after compaction and preserves the reported total", () => {
     const oldUserId = MessageId.make("m-old");
     const userId = MessageId.make("m-1");
     const assistantId = MessageId.make("m-2");
@@ -89,9 +90,12 @@ describe("ComposerContextMeter.logic", () => {
 
     expect(breakdown).not.toBeNull();
     const byCategory = new Map(breakdown!.segments.map((segment) => [segment.category, segment]));
-    expect(byCategory.get("messages")?.tokens).toBe(4_000);
-    expect(byCategory.get("tools")?.tokens).toBe(10_003);
-    expect(byCategory.get("system")?.tokens).toBe(50_000 - 4_000 - 10_003);
+    expect(byCategory.get("user")?.tokens).toBe(1_000);
+    expect(byCategory.get("assistant")?.tokens).toBe(2_000);
+    expect(byCategory.get("summaries")?.tokens).toBe(1_000);
+    expect(byCategory.get("tool_calls")?.tokens).toBe(3);
+    expect(byCategory.get("tool_results")?.tokens).toBe(10_000);
+    expect(byCategory.get("unattributed")?.tokens).toBe(35_997);
     const total = breakdown!.segments.reduce((sum, segment) => sum + segment.tokens, 0);
     expect(total).toBe(50_000);
   });
@@ -119,11 +123,15 @@ describe("ComposerContextMeter.logic", () => {
     );
 
     expect(breakdown).not.toBeNull();
-    expect(breakdown!.segments.map((segment) => segment.category)).toEqual(["tools", "messages"]);
+    expect(breakdown!.scaled).toBe(true);
+    expect(breakdown!.segments.map((segment) => segment.category)).toEqual([
+      "user",
+      "tool_results",
+    ]);
     expect(breakdown!.segments.reduce((sum, segment) => sum + segment.tokens, 0)).toBe(1_000);
   });
 
-  it("merges system and tool context when wire compaction omitted tool outputs", () => {
+  it("keeps visible calls separate when wire compaction omits output and counts visible references", () => {
     const userId = MessageId.make("m-1");
     const breakdown = deriveContextWindowBreakdown(
       { usedTokens: 200_000, maxTokens: 1_000_000 },
@@ -134,12 +142,14 @@ describe("ComposerContextMeter.logic", () => {
             type: "user_message",
             messageId: userId,
             text: "a".repeat(3_800),
-            attachments: [],
+            attachments: [{ type: "image" }],
+            context: { records: [{ kind: "image" }, { kind: "thread" }, { kind: "thread" }] },
           }),
           visible({
             type: "dynamic_tool",
             toolName: "read_file",
             input: { path: "big.ts" },
+            output: "a preview supplied by the wire projection",
             outputOmitted: true,
           }),
         ],
@@ -148,12 +158,50 @@ describe("ComposerContextMeter.logic", () => {
 
     expect(breakdown).not.toBeNull();
     expect(breakdown!.segments.map((segment) => [segment.category, segment.tokens])).toEqual([
-      ["system_and_tools", 199_000],
-      ["messages", 1_000],
+      ["user", 1_000],
+      ["tool_calls", 6],
+      ["unattributed", 198_994],
+    ]);
+    expect(breakdown!.omittedToolBodies).toBe(1);
+    expect(breakdown!.attachmentCount).toBe(1);
+    expect([...breakdown!.references]).toEqual([
+      ["image", 1],
+      ["thread", 2],
     ]);
   });
 
-  it("returns null when there are no visible items or usedTokens is zero", () => {
+  it("excludes new input and compaction after the last usage report", () => {
+    const summary = deriveContextWindowBreakdown(
+      { usedTokens: 1_500, maxTokens: null, updatedAt: "2026-01-01T00:00:00Z" },
+      {
+        messages: [],
+        hasMoreHistory: true,
+        visibleTurnItems: [
+          visible({ type: "user_message", text: "a".repeat(3_800), attachments: [] }),
+          visible({
+            type: "compaction",
+            status: "completed",
+            startedAt: DateTime.makeUnsafe("2026-01-01T00:00:01Z"),
+            completedAt: DateTime.makeUnsafe("2026-01-01T00:00:02Z"),
+            summary: "Later summary",
+          }),
+          visible({
+            type: "user_message",
+            startedAt: DateTime.makeUnsafe("2026-01-01T00:00:03Z"),
+            text: "Later prompt",
+            attachments: [],
+          }),
+        ],
+      },
+    );
+    expect(summary?.hasMoreHistory).toBe(true);
+    expect(summary?.segments.map(({ category, tokens }) => [category, tokens])).toEqual([
+      ["user", 1_000],
+      ["unattributed", 500],
+    ]);
+  });
+
+  it("keeps usage unattributed when no visible items account for it", () => {
     expect(
       deriveContextWindowBreakdown(
         { usedTokens: 0, maxTokens: 100_000 },
@@ -165,6 +213,6 @@ describe("ComposerContextMeter.logic", () => {
         { usedTokens: 10_000, maxTokens: 100_000 },
         { messages: [], visibleTurnItems: [] },
       ),
-    ).toBeNull();
+    ).toMatchObject({ segments: [{ category: "unattributed", tokens: 10_000 }] });
   });
 });

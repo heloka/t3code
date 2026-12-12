@@ -1778,6 +1778,12 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadLiveTokenUsage,
     activeProviderThread,
   );
+  const contextBreakdownSource = serverProjection && {
+    visibleTurnItems: serverProjection.visibleTurnItems,
+    messages: serverProjection.messages,
+    activeProviderThreadId: serverProjection.thread.activeProviderThreadId,
+    hasMoreHistory: serverThreadHistory.hasMoreHistory,
+  };
   const pendingBackgroundTasks = deriveThreadPendingBackgroundTasks(
     serverProjection,
     serverThreadShell,
@@ -4237,6 +4243,7 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
                                 readPromptHistory={readPromptHistory}
                                 contextWindow={pendingHandoff === null ? activeContextWindow : null}
+                                contextBreakdownSource={contextBreakdownSource}
                                 contextMeterInStrip={centeredComposerFooter}
                                 forceExpandedOnMobile={
                                   forceExpandedMobileComposer && isDraftHeroState
@@ -4456,18 +4463,7 @@ export default function ChatView(props: ChatViewProps) {
                                               <ComposerContextMeter
                                                 usage={activeContextWindow}
                                                 showPercentage
-                                                breakdownSource={
-                                                  serverProjection
-                                                    ? {
-                                                        visibleTurnItems:
-                                                          serverProjection.visibleTurnItems,
-                                                        messages: serverProjection.messages,
-                                                        activeProviderThreadId:
-                                                          serverProjection.thread
-                                                            .activeProviderThreadId,
-                                                      }
-                                                    : null
-                                                }
+                                                breakdownSource={contextBreakdownSource}
                                               />
                                             ) : null}
                                             <ComposerUsageLimitsControl

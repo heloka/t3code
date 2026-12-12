@@ -9,7 +9,7 @@ import {
 import { cursorUsageWindowDetails, formatResetsIn } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { part, plural, useGT, useMessages } from "gt-react";
-import { ArrowUpRightIcon, HourglassIcon, RefreshCwIcon } from "lucide-react";
+import { ArrowUpRightIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -36,6 +36,33 @@ function limitTone(remaining: number): LimitTone {
   if (remaining <= 10) return "error";
   if (remaining <= 20) return "warning";
   return null;
+}
+
+function RemainingQuotaIcon({ remaining }: { remaining: number }) {
+  const tone = limitTone(remaining);
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      className={cn(
+        tone === "error" && "text-error-foreground",
+        tone === "warning" && "text-warning-foreground",
+      )}
+    >
+      {[0, 1, 2, 3, 4].map((index) => (
+        <rect
+          key={index}
+          x={1 + index * 4.6}
+          y="5"
+          width="3.1"
+          height="14"
+          rx="1.3"
+          opacity={0.22 + 0.78 * Math.max(0, Math.min(1, remaining / 20 - index))}
+        />
+      ))}
+    </svg>
+  );
 }
 
 function formatAccountName(account: LimitAccount): string {
@@ -111,7 +138,8 @@ function ComposerUsageLimitsControlInner({
   const formatWholePercent = (value: number) =>
     wholePercent.format(Math.max(0, Math.min(100, value)) / 100);
 
-  const triggerText = formatWholePercent(summary.triggerWindow.remainingPercent);
+  const triggerRemaining = summary.triggerWindow.remainingPercent;
+  const triggerText = formatWholePercent(triggerRemaining);
   const triggerPoolTitle = poolDisplayLabel(summary.triggerPool);
   const triggerAriaLabel = gt`${{ provider: triggerPoolTitle }}: ${{ remaining: triggerText }} left`;
 
@@ -163,7 +191,7 @@ function ComposerUsageLimitsControlInner({
             />
           }
         >
-          <HourglassIcon aria-hidden="true" />
+          <RemainingQuotaIcon remaining={triggerRemaining} />
           <span
             className={cn("truncate", centered && "@max-[34rem]/composer-surface:hidden")}
             data-composer-control-label
@@ -175,7 +203,7 @@ function ComposerUsageLimitsControlInner({
           <div className="mb-1 flex items-center justify-between gap-2 border-b border-border pb-2">
             <div className="flex items-center gap-1.5">
               <span aria-hidden="true" className="[&_svg]:size-3.5">
-                <HourglassIcon />
+                <RemainingQuotaIcon remaining={triggerRemaining} />
               </span>
               <PopoverTitle>{gt`Usage limits`}</PopoverTitle>
             </div>
