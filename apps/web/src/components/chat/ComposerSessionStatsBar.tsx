@@ -10,6 +10,7 @@ import { cn } from "~/lib/utils";
 import { Badge } from "../ui/badge";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
+import { ComposerMetricPlaceholder } from "./ComposerMetricPlaceholder";
 import { ComposerControl } from "./ComposerControl";
 import { composerFloatingLayerProps } from "./composerEventScope";
 
@@ -62,7 +63,7 @@ function StatsPopover({
 }: {
   title: string;
   hint: string;
-  trigger: string;
+  trigger: string | null;
   align: "start" | "end";
   label?: string | undefined;
   badge?: string | null;
@@ -86,12 +87,14 @@ function StatsPopover({
         }
       >
         {icon}
-        <span
-          className={cn("truncate", collapseLabel && "@max-[34rem]/composer-surface:hidden")}
-          data-composer-control-label
-        >
-          {trigger}
-        </span>
+        {trigger !== null ? (
+          <span
+            className={cn("truncate", collapseLabel && "@max-[34rem]/composer-surface:hidden")}
+            data-composer-control-label
+          >
+            {trigger}
+          </span>
+        ) : null}
       </PopoverTrigger>
       <PopoverPopup {...composerFloatingLayerProps} side="top" align={align} width="md">
         <div
@@ -143,7 +146,7 @@ export function ComposerSessionStatsBar({
   const locale = useFormattingLocale();
   const session =
     enabled === false ? null : deriveSessionStats(providerTurns, turnItems, { hasMoreHistory });
-  if (session === null || session.turnCount === 0) return null;
+  if (session === null || (!centered && session.turnCount === 0)) return null;
 
   const integer = new Intl.NumberFormat(locale);
   const compactTokens = new Intl.NumberFormat("en", {
@@ -241,7 +244,7 @@ export function ComposerSessionStatsBar({
           ? compactTotalTokens
           : gt`${{ totalTokens: compactTotalTokens }} · Cache ${{ cacheHit: compactCacheHit }}`;
 
-  if (overviewLabel === null && !hasTokenStats) return null;
+  if (!centered && overviewLabel === null && !hasTokenStats) return null;
 
   const tokenTitle = gt`Tokens & cache`;
   const cacheBadge = cacheHit === null ? null : gt`Hit ${{ cacheHit }}`;
@@ -268,7 +271,7 @@ export function ComposerSessionStatsBar({
           align="start"
           label={overviewLabel}
           icon={centered ? <GaugeIcon aria-hidden="true" /> : undefined}
-          trigger={speed ?? gt`${{ speed: "–" }} tok/s`}
+          trigger={centered ? speed : (speed ?? gt`${{ speed: "–" }} tok/s`)}
         >
           <StatsTable
             rows={[
@@ -309,6 +312,10 @@ export function ComposerSessionStatsBar({
             ]}
           />
         </StatsPopover>
+      ) : centered ? (
+        <ComposerMetricPlaceholder label={gt`Session overview`}>
+          <GaugeIcon aria-hidden="true" />
+        </ComposerMetricPlaceholder>
       ) : null}
       {hasTokenStats ? (
         <StatsPopover
@@ -331,7 +338,7 @@ export function ComposerSessionStatsBar({
           icon={centered ? <DatabaseIcon aria-hidden="true" /> : undefined}
           collapseLabel={centered}
           trigger={
-            centered && compactCacheHit !== null
+            centered
               ? compactCacheHit
               : compactTotalTokens === null || compactCacheHit === null
                 ? tokensLabel
@@ -340,6 +347,10 @@ export function ComposerSessionStatsBar({
         >
           <StatsTable rows={tokenRows} />
         </StatsPopover>
+      ) : centered ? (
+        <ComposerMetricPlaceholder label={tokenTitle}>
+          <DatabaseIcon aria-hidden="true" />
+        </ComposerMetricPlaceholder>
       ) : null}
     </div>
   );

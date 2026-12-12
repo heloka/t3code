@@ -2103,7 +2103,7 @@ export default function ChatView(props: ChatViewProps) {
           reportedModelSelection,
         );
   const themeUsesCenteredFooter =
-    isServerThread && footerTheme?.css?.includes("[data-composer-centered-footer]") === true;
+    footerTheme?.css?.includes("[data-composer-centered-footer]") === true;
   const hasComposerSessionStats =
     isServerThread &&
     settings.showComposerSessionStats &&
@@ -2119,7 +2119,8 @@ export default function ChatView(props: ChatViewProps) {
       showEnvironmentIndicator: showComposerEnvironmentIndicator || themeUsesCenteredFooter,
       showSessionStats: themeUsesCenteredFooter || hasComposerSessionStats,
     });
-  const centeredComposerFooter = showComposerContextStrip && themeUsesCenteredFooter;
+  const centeredComposerFooter =
+    isServerThread && showComposerContextStrip && themeUsesCenteredFooter;
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -2894,6 +2895,10 @@ export default function ChatView(props: ChatViewProps) {
       now: `${nowMinute}:00.000Z`,
     })
       ? activeContextWindow.usedTokens
+      : null;
+  const footerContextWindow =
+    centeredComposerFooter && pendingHandoff === null && !freshSessionArmed
+      ? activeContextWindow
       : null;
   const [fullHistoryThreadKeys, setFullHistoryThreadKeys] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -4216,7 +4221,9 @@ export default function ChatView(props: ChatViewProps) {
                                 readPromptHistory={readPromptHistory}
                                 contextWindow={pendingHandoff === null ? activeContextWindow : null}
                                 contextBreakdownSource={contextBreakdownSource}
-                                contextMeterInStrip={centeredComposerFooter}
+                                contextMeterInStrip={
+                                  themeUsesCenteredFooter && showComposerContextStrip
+                                }
                                 forceExpandedOnMobile={
                                   forceExpandedMobileComposer && isDraftHeroState
                                 }
@@ -4415,63 +4422,52 @@ export default function ChatView(props: ChatViewProps) {
                                       : undefined
                                   }
                                   availableEnvironments={logicalProjectEnvironments}
-                                  {...(isServerThread
-                                    ? {
-                                        trailing: (
-                                          <>
-                                            {serverProjection !== null ? (
-                                              <ComposerSessionStatsBar
-                                                enabled={settings.showComposerSessionStats}
-                                                centered={centeredComposerFooter}
-                                                hasMoreHistory={serverThreadHistory.hasMoreHistory}
-                                                providerTurns={serverProjection.providerTurns}
-                                                turnItems={serverProjection.turnItems}
-                                              />
-                                            ) : null}
-                                            {centeredComposerFooter &&
-                                            pendingHandoff === null &&
-                                            !freshSessionArmed &&
-                                            activeContextWindow ? (
-                                              <ComposerContextMeter
-                                                usage={activeContextWindow}
-                                                showPercentage
-                                                breakdownSource={contextBreakdownSource}
-                                              />
-                                            ) : null}
-                                            <ComposerUsageLimitsControl
-                                              enabled={settings.showComposerSessionStats}
-                                              centered={centeredComposerFooter}
-                                              activeDriver={selectedProvider}
-                                            />
-                                          </>
-                                        ),
-                                      }
-                                    : {
-                                        trailing: (
-                                          <>
-                                            <ComposerContextPermissions
-                                              environmentId={environmentId}
-                                              runtimeMode={runtimeMode}
-                                              supportedRuntimeModes={draftSupportedRuntimeModes(
-                                                activeProviderStatus?.supportedRuntimeModes,
-                                                multipleModelSelections,
-                                                providerStatuses,
-                                              )}
-                                              instanceId={draftRuntimeModeLimitsInstance(
-                                                activeProviderStatus?.instanceId,
-                                                multipleModelSelections,
-                                              )}
-                                              cwd={gitCwd}
-                                              onRuntimeModeChange={handleRuntimeModeChangeStable}
-                                            />
-                                            <ComposerUsageLimitsControl
-                                              enabled={settings.showComposerSessionStats}
-                                              centered={false}
-                                              activeDriver={selectedProvider}
-                                            />
-                                          </>
-                                        ),
-                                      })}
+                                  trailing={
+                                    <>
+                                      {!isServerThread ? (
+                                        <ComposerContextPermissions
+                                          environmentId={environmentId}
+                                          runtimeMode={runtimeMode}
+                                          supportedRuntimeModes={draftSupportedRuntimeModes(
+                                            activeProviderStatus?.supportedRuntimeModes,
+                                            multipleModelSelections,
+                                            providerStatuses,
+                                          )}
+                                          instanceId={draftRuntimeModeLimitsInstance(
+                                            activeProviderStatus?.instanceId,
+                                            multipleModelSelections,
+                                          )}
+                                          cwd={gitCwd}
+                                          onRuntimeModeChange={handleRuntimeModeChangeStable}
+                                        />
+                                      ) : null}
+                                      {themeUsesCenteredFooter ||
+                                      (isServerThread && serverProjection !== null) ? (
+                                        <ComposerSessionStatsBar
+                                          enabled={settings.showComposerSessionStats}
+                                          centered={themeUsesCenteredFooter}
+                                          hasMoreHistory={serverThreadHistory.hasMoreHistory}
+                                          providerTurns={serverProjection?.providerTurns ?? []}
+                                          turnItems={
+                                            serverProjection?.turnItems ?? EMPTY_TURN_ITEMS
+                                          }
+                                        />
+                                      ) : null}
+                                      {themeUsesCenteredFooter &&
+                                      (settings.showComposerSessionStats || footerContextWindow) ? (
+                                        <ComposerContextMeter
+                                          usage={footerContextWindow}
+                                          showPercentage
+                                          breakdownSource={contextBreakdownSource}
+                                        />
+                                      ) : null}
+                                      <ComposerUsageLimitsControl
+                                        enabled={settings.showComposerSessionStats}
+                                        centered={themeUsesCenteredFooter}
+                                        activeDriver={selectedProvider}
+                                      />
+                                    </>
+                                  }
                                 />
                               </div>
                             )}

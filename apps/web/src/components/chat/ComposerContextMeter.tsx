@@ -31,17 +31,19 @@ export function ComposerContextMeter({
   breakdownSource,
 }: {
   readonly showPercentage?: boolean;
-  readonly usage: Pick<ContextWindowSnapshot, "maxTokens" | "usedPercentage" | "usedTokens"> &
-    Partial<Pick<ContextWindowSnapshot, "autoCompactThreshold" | "updatedAt">>;
+  readonly usage:
+    | null
+    | (Pick<ContextWindowSnapshot, "maxTokens" | "usedPercentage" | "usedTokens"> &
+        Partial<Pick<ContextWindowSnapshot, "autoCompactThreshold" | "updatedAt">>);
   readonly breakdownSource?: ContextBreakdownSource | null;
 }) {
   const gt = useGT();
   const formattingLocale = useFormattingLocale();
-  const showDetails = showPercentage || breakdownSource != null;
-  const usedTokens = formatContextWindowTokens(usage.usedTokens, formattingLocale);
-  const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
+  const showDetails = usage !== null && (showPercentage || breakdownSource != null);
+  const usedTokens = usage && formatContextWindowTokens(usage.usedTokens, formattingLocale);
+  const maxTokens = usage?.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
-    maxTokens === null || usage.usedPercentage === null
+    maxTokens === null || usage?.usedPercentage == null
       ? null
       : Math.max(0, Math.min(100, usage.usedPercentage));
   const percentage =
@@ -52,9 +54,11 @@ export function ComposerContextMeter({
           maximumFractionDigits: 0,
         }).format(used / 100);
   const label =
-    percentage !== null && maxTokens !== null
-      ? gt`Context: ${{ usedTokens }} / ${{ limit: formatContextWindowTokens(maxTokens, formattingLocale) }} (${{ percentage }})`
-      : gt`Context: ${{ usedTokens }} tokens used`;
+    usedTokens === null
+      ? gt`Context window`
+      : percentage !== null && maxTokens !== null
+        ? gt`Context: ${{ usedTokens }} / ${{ limit: formatContextWindowTokens(maxTokens, formattingLocale) }} (${{ percentage }})`
+        : gt`Context: ${{ usedTokens }} tokens used`;
 
   return (
     <Popover>
@@ -101,7 +105,11 @@ export function ComposerContextMeter({
         padding={showDetails ? "compact" : "default"}
         aria-label={gt`Context window`}
       >
-        {showDetails ? (
+        {usage === null ? (
+          <>
+            {label} · {gt`Not available`}
+          </>
+        ) : showDetails ? (
           <ContextWindowDetails
             usage={usage}
             maxTokens={maxTokens}

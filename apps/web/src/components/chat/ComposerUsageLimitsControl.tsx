@@ -22,6 +22,7 @@ import { providerClients } from "../settings/providerDriverMeta";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { readUsagePagePreferences, saveUsagePagePreferences } from "../usage/usagePagePreferences";
+import { ComposerMetricPlaceholder } from "./ComposerMetricPlaceholder";
 import { ComposerControl } from "./ComposerControl";
 import { composerFloatingLayerProps } from "./composerEventScope";
 import {
@@ -38,8 +39,8 @@ function limitTone(remaining: number): LimitTone {
   return null;
 }
 
-function RemainingQuotaIcon({ remaining }: { remaining: number }) {
-  const tone = limitTone(remaining);
+function RemainingQuotaIcon({ remaining }: { remaining: number | null }) {
+  const tone = remaining === null ? null : limitTone(remaining);
   return (
     <svg
       aria-hidden="true"
@@ -58,7 +59,11 @@ function RemainingQuotaIcon({ remaining }: { remaining: number }) {
           width="3.1"
           height="14"
           rx="1.3"
-          opacity={0.22 + 0.78 * Math.max(0, Math.min(1, remaining / 20 - index))}
+          opacity={
+            remaining === null
+              ? 0.55
+              : 0.22 + 0.78 * Math.max(0, Math.min(1, remaining / 20 - index))
+          }
         />
       ))}
     </svg>
@@ -129,7 +134,13 @@ function ComposerUsageLimitsControlInner({
   const minuteNow = Date.parse(`${nowMinute}:00Z`);
   const now = refreshedAt !== null && refreshedAt > minuteNow ? refreshedAt : minuteNow;
   const summary = deriveComposerUsageLimits(presentations, activeDriver, now);
-  if (summary === null) return null;
+  if (summary === null) {
+    return centered ? (
+      <ComposerMetricPlaceholder label={gt`Usage limits`} usageLimits>
+        <RemainingQuotaIcon remaining={null} />
+      </ComposerMetricPlaceholder>
+    ) : null;
+  }
 
   const wholePercent = new Intl.NumberFormat(locale, {
     style: "percent",
