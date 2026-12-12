@@ -13,57 +13,33 @@ import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popov
 import { ComposerControl } from "./ComposerControl";
 import { composerFloatingLayerProps } from "./composerEventScope";
 
-type StatsRow = readonly [
-  label: string,
-  session: string | null,
-  latest: string | null,
-  hint?: string,
-];
+type StatsRow = readonly [label: string, value: string | null, hint?: string];
 
-function StatsTable({
-  rows,
-  sessionLabel,
-  compare,
-}: {
-  rows: readonly StatsRow[];
-  sessionLabel?: string;
-  compare: boolean;
-}) {
-  const gt = useGT();
+function StatsTable({ rows }: { rows: readonly StatsRow[] }) {
   return (
     <table className="w-full border-separate border-spacing-x-0 border-spacing-y-1.5 text-xs">
-      {sessionLabel !== undefined || compare ? (
-        <thead>
-          <tr className="text-muted-foreground">
-            <td />
-            <th scope="col" className="pb-1 ps-2 text-end font-medium">
-              {sessionLabel ?? gt`Session`}
-            </th>
-            {compare ? (
-              <th scope="col" className="pb-1 ps-2 text-end font-medium">
-                {gt`Latest turn`}
-              </th>
-            ) : null}
-          </tr>
-        </thead>
-      ) : null}
       <tbody>
-        {rows.map(([label, session, latest, hint]) =>
-          session !== null || (compare && latest !== null) ? (
+        {rows.map(([label, value, hint]) =>
+          value !== null ? (
             <tr key={label}>
               <th scope="row" className="text-start font-normal text-muted-foreground">
                 {hint ? (
-                  <SharedTooltipTrigger render={<span tabIndex={0} />} label={hint}>
+                  <SharedTooltipTrigger
+                    render={
+                      <span
+                        tabIndex={0}
+                        className="underline decoration-dotted underline-offset-3"
+                      />
+                    }
+                    label={hint}
+                  >
                     {label}
                   </SharedTooltipTrigger>
                 ) : (
                   label
                 )}
               </th>
-              <td className="ps-2 text-end font-medium tabular-nums">{session ?? gt`N/A`}</td>
-              {compare ? (
-                <td className="ps-2 text-end font-medium tabular-nums">{latest ?? gt`N/A`}</td>
-              ) : null}
+              <td className="ps-2 text-end font-medium tabular-nums">{value}</td>
             </tr>
           ) : null,
         )}
@@ -84,7 +60,7 @@ function StatsPopover({
   children,
 }: {
   title: string;
-  trigger: string;
+  trigger: string | null;
   align: "start" | "end";
   label?: string | undefined;
   badge?: string | null;
@@ -108,12 +84,14 @@ function StatsPopover({
         }
       >
         {icon}
-        <span
-          className={cn("truncate", collapseLabel && "@max-[34rem]/composer-surface:hidden")}
-          data-composer-control-label
-        >
-          {trigger}
-        </span>
+        {trigger !== null ? (
+          <span
+            className={cn("truncate", collapseLabel && "@max-[34rem]/composer-surface:hidden")}
+            data-composer-control-label
+          >
+            {trigger}
+          </span>
+        ) : null}
       </PopoverTrigger>
       <PopoverPopup {...composerFloatingLayerProps} side="top" align={align} width="md">
         <div
@@ -139,52 +117,26 @@ function StatsPopover({
   );
 }
 
-function StatsBreakdown({
-  centered,
-  ...props
-}: Parameters<typeof StatsTable>[0] & { centered: boolean }) {
-  const gt = useGT();
-  if (!centered) return <StatsTable {...props} />;
-  return (
-    <>
-      <StatsTable rows={props.rows} compare={false} />
-      {props.compare ? (
-        <details className="mt-1 border-t border-border pt-2 text-xs">
-          <summary className="cursor-pointer text-muted-foreground">{gt`Latest turn`}</summary>
-          <StatsTable
-            compare={false}
-            rows={props.rows.map<StatsRow>(([label, , latest, ...hint]) => [
-              label,
-              latest,
-              null,
-              ...hint,
-            ])}
-          />
-        </details>
-      ) : null}
-    </>
-  );
-}
-
 export function ComposerSessionStatsBar({
   enabled,
   centered = false,
+  hasMoreHistory = false,
   providerTurns,
   turnItems,
 }: {
   enabled?: boolean;
   centered?: boolean;
+  hasMoreHistory?: boolean;
   providerTurns: Parameters<typeof deriveSessionStats>[0];
   turnItems: Parameters<typeof deriveSessionStats>[1];
 }) {
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
-  const stats = enabled === false ? null : deriveSessionStats(providerTurns, turnItems);
-  if (stats === null || stats.session.turnCount === 0) return null;
+  const session =
+    enabled === false ? null : deriveSessionStats(providerTurns, turnItems, { hasMoreHistory });
+  if (session === null || session.turnCount === 0) return null;
 
-  const { session, latestTurn } = stats;
-  const compare = session.turnCount > 1 && latestTurn !== null;
   const integer = new Intl.NumberFormat(locale);
   const compactTokens = new Intl.NumberFormat("en", {
     notation: "compact",
@@ -200,10 +152,16 @@ export function ComposerSessionStatsBar({
     count == null ? null : integer.format(count);
   const formatCompactTokens = (count: number | null | undefined) =>
     count == null ? null : compactTokens.format(count);
-  const formatPercent = (value: number | null | undefined) =>
-    value == null ? null : percent.format(value / 100);
-  const formatWholePercent = (value: number | null | undefined) =>
-    value == null ? null : wholePercent.format(value / 100);
+  const formatPercent = (value: number | null | undefined) => {
+    if (value == null) return null;
+    const clamped = value < 100 ? Math.min(99.9, Math.round(value * 10) / 10) : 100;
+    return percent.format(clamped / 100);
+  };
+  const formatWholePercent = (value: number | null | undefined) => {
+    if (value == null) return null;
+    const clamped = value < 100 ? Math.min(99, Math.round(value)) : 100;
+    return wholePercent.format(clamped / 100);
+  };
   const formatRate = (value: number | null | undefined) =>
     value == null ? null : gt`${{ speed: decimal.format(value) }} tok/s`;
   const formatSeconds = (ms: number | null | undefined) =>
@@ -212,6 +170,10 @@ export function ComposerSessionStatsBar({
     ms != null && ms >= 60_000 ? formatDuration(ms, m) : formatSeconds(ms);
   const formatFirstTokenLatency = (ms: number | null | undefined) =>
     ms != null && ms < 1_000 ? gt`${{ milliseconds: integer.format(ms) }} ms` : formatElapsed(ms);
+  const withCoverage = (value: string | null, samples = 0, turns = 0) =>
+    value !== null && samples < turns
+      ? gt`${{ value }} · ${{ sampled: integer.format(samples) }}/${{ total: integer.format(turns) }} turns`
+      : value;
   const formatTurnsAndSteps = (turns: number, steps: number) => {
     const turnCount = integer.format(turns);
     const stepCount = integer.format(steps);
@@ -219,55 +181,48 @@ export function ComposerSessionStatsBar({
   };
 
   const turnsAndSteps = formatTurnsAndSteps(session.turnCount, session.stepCount);
-  const compactSpeed =
-    session.tokensPerSecond === null
-      ? null
-      : session.tokensPerSecond >= 10
-        ? integer.format(Math.round(session.tokensPerSecond))
-        : decimal.format(session.tokensPerSecond);
+  const speed = formatRate(session.tokensPerSecond);
   const overviewLabel =
-    compactSpeed !== null
-      ? gt`${{ speed: compactSpeed }} tok/s`
-      : session.firstTokenLatencyMs !== null
-        ? gt`Speed`
-        : null;
+    speed ??
+    (session.firstTokenLatencyMs !== null ||
+    session.firstActivityLatencyMs !== null ||
+    session.modelTimeMs !== null
+      ? gt`Session overview`
+      : null);
   const cacheHit = formatPercent(session.cacheHitRate);
   const compactCacheHit = formatWholePercent(session.cacheHitRate);
   const totalTokens = formatTokens(session.totalTokens);
   const compactTotalTokens = centered ? null : formatCompactTokens(session.totalTokens);
   const tokenRows: StatsRow[] = [
     [
+      gt`Input tokens`,
+      formatTokens(session.inputTokens),
+      gt`Reported input includes cache reads and writes.`,
+    ],
+    [
       gt`Uncached input`,
       formatTokens(session.uncachedInputTokens),
-      formatTokens(latestTurn?.uncachedInputTokens),
+      gt`Input after subtracting reported cache reads and writes.`,
     ],
-    [
-      gt`Input tokens`,
-      session.uncachedInputTokens === null ? formatTokens(session.inputTokens) : null,
-      latestTurn?.uncachedInputTokens === null ? formatTokens(latestTurn.inputTokens) : null,
-    ],
-    [
-      gt`Cache read`,
-      formatTokens(session.cachedInputTokens),
-      formatTokens(latestTurn?.cachedInputTokens),
-    ],
+    [gt`Cache read`, formatTokens(session.cachedInputTokens)],
     [
       gt`Cache write`,
-      formatTokens(session.cacheCreationTokens),
-      formatTokens(latestTurn?.cacheCreationTokens),
+      (session.cacheCreationTokens ?? 0) > 0 ? formatTokens(session.cacheCreationTokens) : null,
     ],
-    [gt`Cache hit rate`, cacheHit, formatPercent(latestTurn?.cacheHitRate)],
-    [gt`Output tokens`, formatTokens(session.outputTokens), formatTokens(latestTurn?.outputTokens)],
+    [
+      gt`Cache hit rate`,
+      withCoverage(cacheHit, session.cacheSamples, session.turnCount),
+      gt`Cache reads divided by input tokens across turns with valid cache counts.`,
+    ],
+    [gt`Output tokens`, formatTokens(session.outputTokens)],
     [
       gt`Reasoning tokens`,
       formatTokens(session.reasoningTokens),
-      formatTokens(latestTurn?.reasoningTokens),
+      gt`Reasoning tokens are included in output totals.`,
     ],
-    [gt`Total tokens`, centered ? null : totalTokens, formatTokens(latestTurn?.totalTokens)],
+    [gt`Total tokens`, centered ? null : totalTokens],
   ];
-  const hasTokenStats = tokenRows.some(
-    ([, sessionValue, latestValue]) => sessionValue !== null || (compare && latestValue !== null),
-  );
+  const hasTokenStats = tokenRows.some(([, value]) => value !== null);
   const tokensLabel =
     centered && compactCacheHit !== null
       ? gt`Cache hit ${{ cacheHit: compactCacheHit }}`
@@ -303,42 +258,45 @@ export function ComposerSessionStatsBar({
           align="start"
           label={centered ? overviewLabel : undefined}
           icon={centered ? <GaugeIcon aria-hidden="true" /> : undefined}
-          trigger={overviewLabel}
+          trigger={centered && speed === null ? null : overviewLabel}
         >
-          <StatsBreakdown
-            centered={centered}
-            compare={compare}
+          <StatsTable
             rows={[
               [
-                centered ? gt`Average TTFT` : gt`Time to first token`,
-                formatFirstTokenLatency(session.firstTokenLatencyMs) ?? gt`N/A`,
-                formatFirstTokenLatency(latestTurn?.firstTokenLatencyMs),
-                gt`Time from turn start to the first streamed reasoning or reply.`,
+                gt`First response (TTFT)`,
+                withCoverage(
+                  formatFirstTokenLatency(session.firstTokenLatencyMs),
+                  session.firstTokenSamples,
+                  session.completedTurnCount,
+                ) ?? gt`N/A`,
+                gt`Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.`,
               ],
               [
-                gt`Effective output rate`,
-                formatRate(session.tokensPerSecond),
-                formatRate(latestTurn?.tokensPerSecond),
-                gt`Output tokens per second across completed turns, including tool time and excluding time waiting for your approval or answer.`,
+                gt`First activity (estimate)`,
+                withCoverage(
+                  formatFirstTokenLatency(session.firstActivityLatencyMs),
+                  session.firstActivitySamples,
+                  session.completedTurnCount,
+                ),
+                gt`Uses timeline timestamps when a turn has no recorded TTFT.`,
               ],
               [
-                gt`Model time`,
+                gt`Streaming output rate`,
+                withCoverage(speed, session.decodeSamples, session.completedTurnCount) ?? gt`N/A`,
+                gt`Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.`,
+              ],
+              [
+                gt`Time outside tools`,
                 formatElapsed(session.modelTimeMs),
-                formatElapsed(latestTurn?.modelTimeMs),
-                gt`Estimated active time outside tool execution.`,
+                gt`Estimated from completed turn timelines after excluding recorded tools, approvals and compaction.`,
               ],
-              [
-                gt`Tool execution`,
-                formatElapsed(session.toolTimeMs),
-                formatElapsed(latestTurn?.toolTimeMs),
-              ],
-              [
-                gt`Turns and steps`,
-                turnsAndSteps,
-                latestTurn && formatTurnsAndSteps(latestTurn.turnCount, latestTurn.stepCount),
-              ],
+              [gt`Tool execution`, formatElapsed(session.toolTimeMs)],
+              [gt`Turns and steps`, turnsAndSteps],
             ]}
           />
+          {hasMoreHistory ? (
+            <p className="mt-2 text-xs text-muted-foreground">{gt`Based on loaded history.`}</p>
+          ) : null}
         </StatsPopover>
       ) : null}
       {hasTokenStats ? (
@@ -358,12 +316,21 @@ export function ComposerSessionStatsBar({
                 : [compactTotalTokens, compactCacheHit].join(" · ")
           }
         >
-          <StatsBreakdown
-            centered={centered}
-            rows={tokenRows}
-            sessionLabel={gt`Session total`}
-            compare={compare}
-          />
+          <StatsTable rows={tokenRows} />
+          {hasMoreHistory || session.completeUsageTurnCount < session.turnCount ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {hasMoreHistory ? gt`Based on loaded history.` : null}
+              {hasMoreHistory && session.completeUsageTurnCount < session.turnCount ? " " : null}
+              {session.completeUsageTurnCount < session.turnCount
+                ? gt`Some turns have incomplete token counts. Totals show reported usage.`
+                : null}
+            </p>
+          ) : null}
+          {session.invalidCacheTurnCount > 0 ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {gt`Cache counts exceeding reported input were omitted.`}
+            </p>
+          ) : null}
         </StatsPopover>
       ) : null}
     </div>

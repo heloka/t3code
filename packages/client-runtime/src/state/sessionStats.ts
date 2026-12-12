@@ -12,7 +12,13 @@ const TOKEN_FIELDS = [
 type TokenField = (typeof TOKEN_FIELDS)[number];
 type StatsTurn = Pick<
   OrchestrationV2ProviderTurn,
-  "id" | "status" | "startedAt" | "completedAt" | "turnTokenUsage" | "firstTokenLatencyMs"
+  | "id"
+  | "status"
+  | "startedAt"
+  | "completedAt"
+  | "turnTokenUsage"
+  | "firstTokenLatencyMs"
+  | "decodeDurationMs"
 >;
 type StatsItem = Pick<
   OrchestrationV2TurnItem,
@@ -21,12 +27,20 @@ type StatsItem = Pick<
 
 export type SessionStats = Readonly<Record<TokenField, number | null>> & {
   readonly turnCount: number;
+  readonly completedTurnCount: number;
   readonly stepCount: number;
+  readonly completeUsageTurnCount: number;
   readonly totalTokens: number | null;
   readonly uncachedInputTokens: number | null;
   readonly cacheHitRate: number | null;
+  readonly cacheSamples: number;
+  readonly invalidCacheTurnCount: number;
   readonly tokensPerSecond: number | null;
+  readonly decodeSamples: number;
   readonly firstTokenLatencyMs: number | null;
+  readonly firstTokenSamples: number;
+  readonly firstActivityLatencyMs: number | null;
+  readonly firstActivitySamples: number;
   readonly modelTimeMs: number | null;
   readonly toolTimeMs: number | null;
   readonly modelThinkingPercent: number | null;
@@ -35,23 +49,32 @@ export type SessionStats = Readonly<Record<TokenField, number | null>> & {
 
 type StatsTotals = Record<TokenField, number | null> & {
   turnCount: number;
+  completedTurnCount: number;
   stepCount: number;
+  completeUsageTurnCount: number;
   uncachedInputTokens: number;
   hasUnknownUncachedInput: boolean;
   cacheRateReads: number;
   cacheRateInput: number;
+  cacheSamples: number;
+  invalidCacheTurnCount: number;
   firstTokenLatencyMs: number;
   firstTokenSamples: number;
+  firstActivityLatencyMs: number;
+  firstActivitySamples: number;
   wallMs: number;
   toolMs: number;
-  rateElapsedMs: number;
-  rateOutputTokens: number;
+  decodeElapsedMs: number;
+  decodeOutputTokens: number;
+  decodeSamples: number;
 };
 
 function emptyTotals(): StatsTotals {
   return {
     turnCount: 0,
+    completedTurnCount: 0,
     stepCount: 0,
+    completeUsageTurnCount: 0,
     inputTokens: null,
     cachedInputTokens: null,
     cacheCreationTokens: null,
@@ -61,12 +84,17 @@ function emptyTotals(): StatsTotals {
     hasUnknownUncachedInput: false,
     cacheRateReads: 0,
     cacheRateInput: 0,
+    cacheSamples: 0,
+    invalidCacheTurnCount: 0,
     firstTokenLatencyMs: 0,
     firstTokenSamples: 0,
+    firstActivityLatencyMs: 0,
+    firstActivitySamples: 0,
     wallMs: 0,
     toolMs: 0,
-    rateElapsedMs: 0,
-    rateOutputTokens: 0,
+    decodeElapsedMs: 0,
+    decodeOutputTokens: 0,
+    decodeSamples: 0,
   };
 }
 
@@ -74,14 +102,16 @@ function summarize(totals: StatsTotals): SessionStats {
   const {
     wallMs,
     toolMs,
-    rateElapsedMs,
-    rateOutputTokens,
+    decodeElapsedMs,
+    decodeOutputTokens,
     uncachedInputTokens,
     hasUnknownUncachedInput,
     cacheRateReads,
     cacheRateInput,
     firstTokenLatencyMs,
     firstTokenSamples,
+    firstActivityLatencyMs,
+    firstActivitySamples,
     ...stats
   } = totals;
   const toolExecutionPercent = wallMs > 0 ? (toolMs / wallMs) * 100 : null;
@@ -94,8 +124,12 @@ function summarize(totals: StatsTotals): SessionStats {
     uncachedInputTokens:
       stats.inputTokens === null || hasUnknownUncachedInput ? null : uncachedInputTokens,
     cacheHitRate: cacheRateInput > 0 ? (cacheRateReads / cacheRateInput) * 100 : null,
-    tokensPerSecond: rateElapsedMs > 0 ? rateOutputTokens / (rateElapsedMs / 1_000) : null,
+    tokensPerSecond: decodeElapsedMs > 0 ? decodeOutputTokens / (decodeElapsedMs / 1_000) : null,
     firstTokenLatencyMs: firstTokenSamples > 0 ? firstTokenLatencyMs / firstTokenSamples : null,
+    firstTokenSamples,
+    firstActivityLatencyMs:
+      firstActivitySamples > 0 ? firstActivityLatencyMs / firstActivitySamples : null,
+    firstActivitySamples,
     modelTimeMs: wallMs > 0 ? wallMs - toolMs : null,
     toolTimeMs: wallMs > 0 ? toolMs : null,
     modelThinkingPercent: toolExecutionPercent === null ? null : 100 - toolExecutionPercent,
@@ -145,6 +179,7 @@ type TurnActivity = {
   execution: Interval[];
   wait: Interval[];
   overhead: Interval[];
+  firstOutputAt: number | null;
 };
 
 function mergedDuration(intervals: readonly Interval[], start: number, end: number): number {
@@ -165,7 +200,9 @@ function mergedDuration(intervals: readonly Interval[], start: number, end: numb
 
 function addTurn(totals: StatsTotals, turn: StatsTotals) {
   totals.turnCount += turn.turnCount;
+  totals.completedTurnCount += turn.completedTurnCount;
   totals.stepCount += turn.stepCount;
+  totals.completeUsageTurnCount += turn.completeUsageTurnCount;
   for (const key of TOKEN_FIELDS) {
     const tokens = turn[key];
     if (tokens !== null) totals[key] = (totals[key] ?? 0) + tokens;
@@ -176,10 +213,15 @@ function addTurn(totals: StatsTotals, turn: StatsTotals) {
   totals.hasUnknownUncachedInput ||= turn.hasUnknownUncachedInput;
   totals.cacheRateReads += turn.cacheRateReads;
   totals.cacheRateInput += turn.cacheRateInput;
+  totals.cacheSamples += turn.cacheSamples;
+  totals.invalidCacheTurnCount += turn.invalidCacheTurnCount;
   totals.firstTokenLatencyMs += turn.firstTokenLatencyMs;
   totals.firstTokenSamples += turn.firstTokenSamples;
-  totals.rateElapsedMs += turn.rateElapsedMs;
-  totals.rateOutputTokens += turn.rateOutputTokens;
+  totals.firstActivityLatencyMs += turn.firstActivityLatencyMs;
+  totals.firstActivitySamples += turn.firstActivitySamples;
+  totals.decodeElapsedMs += turn.decodeElapsedMs;
+  totals.decodeOutputTokens += turn.decodeOutputTokens;
+  totals.decodeSamples += turn.decodeSamples;
 }
 
 function reportedTokens(tokens: number | undefined): number | null {
@@ -189,7 +231,12 @@ function reportedTokens(tokens: number | undefined): number | null {
 export function deriveSessionStats(
   providerTurns: readonly StatsTurn[],
   turnItems: readonly StatsItem[],
-): { readonly session: SessionStats; readonly latestTurn: SessionStats | null } {
+  options?: { readonly hasMoreHistory?: boolean },
+): SessionStats {
+  const truncatedBoundaryTurnId =
+    options?.hasMoreHistory === true
+      ? (turnItems.find((item) => item.providerTurnId !== null)?.providerTurnId ?? null)
+      : null;
   const activityByTurn = new Map<StatsTurn["id"], TurnActivity>();
   for (const item of turnItems) {
     if (item.providerTurnId === null) continue;
@@ -201,10 +248,23 @@ export function deriveSessionStats(
 
     let activity = activityByTurn.get(item.providerTurnId);
     if (activity === undefined) {
-      activity = { stepCount: 0, execution: [], wait: [], overhead: [] };
+      activity = { stepCount: 0, execution: [], wait: [], overhead: [], firstOutputAt: null };
       activityByTurn.set(item.providerTurnId, activity);
     }
     if (step) activity.stepCount += 1;
+    if (
+      item.type === "reasoning" ||
+      item.type === "assistant_message" ||
+      (execution && item.toolNonExecutionKind === undefined)
+    ) {
+      const outputStart = epochMillis(item.startedAt);
+      if (outputStart !== null) {
+        activity.firstOutputAt =
+          activity.firstOutputAt === null
+            ? outputStart
+            : Math.min(activity.firstOutputAt, outputStart);
+      }
+    }
     if ((execution && item.toolNonExecutionKind === undefined) || wait || overhead) {
       const start = epochMillis(item.startedAt);
       const end = epochMillis(item.completedAt);
@@ -217,16 +277,15 @@ export function deriveSessionStats(
   }
 
   const session = emptyTotals();
-  let latestTurn: StatsTotals | null = null;
-  let latestAt = -Infinity;
   for (const turn of providerTurns) {
     const activity = activityByTurn.get(turn.id);
     // The legacy tokenUsage field is a context snapshot and can describe just the last model call.
     const usage = turn.turnTokenUsage;
+    if (usage?.localCommand === true) continue;
     const hasUsage = TOKEN_FIELDS.some((key) => reportedTokens(usage?.[key]) !== null);
     const settled = turn.status !== "pending" && turn.status !== "running";
-    const firstTokenLatency = turn.firstTokenLatencyMs;
-    if (!hasUsage && !(settled && (activity !== undefined || firstTokenLatency !== undefined))) {
+    const firstTokenLatency = reportedTokens(turn.firstTokenLatencyMs);
+    if (!hasUsage && !(settled && (activity !== undefined || firstTokenLatency !== null))) {
       continue;
     }
 
@@ -234,30 +293,59 @@ export function deriveSessionStats(
     stats.turnCount = 1;
     stats.stepCount = activity?.stepCount ?? 0;
     for (const key of TOKEN_FIELDS) stats[key] = reportedTokens(usage?.[key]);
+    const completeUsage =
+      usage?.usageStatus === "complete" &&
+      stats.inputTokens !== null &&
+      stats.outputTokens !== null;
+    stats.completeUsageTurnCount = completeUsage && settled ? 1 : 0;
     if (stats.inputTokens !== null) {
+      const cacheTokens = (stats.cachedInputTokens ?? 0) + (stats.cacheCreationTokens ?? 0);
+      if (cacheTokens > stats.inputTokens) {
+        stats.cachedInputTokens = null;
+        stats.cacheCreationTokens = null;
+        stats.invalidCacheTurnCount = 1;
+      }
       if (stats.cachedInputTokens === null) {
         stats.hasUnknownUncachedInput = true;
       } else {
-        const cacheTokens = stats.cachedInputTokens + (stats.cacheCreationTokens ?? 0);
-        stats.hasUnknownUncachedInput = cacheTokens > stats.inputTokens;
-        stats.uncachedInputTokens = Math.max(0, stats.inputTokens - cacheTokens);
-        stats.cacheRateReads = Math.min(stats.inputTokens, stats.cachedInputTokens);
-        stats.cacheRateInput = stats.inputTokens;
+        stats.uncachedInputTokens = stats.inputTokens - cacheTokens;
+        if (stats.inputTokens > 0) {
+          stats.cacheRateReads = stats.cachedInputTokens;
+          stats.cacheRateInput = stats.inputTokens;
+          stats.cacheSamples = 1;
+        }
       }
     }
     if (turn.status === "completed") {
+      stats.completedTurnCount = 1;
       const start = epochMillis(turn.startedAt);
       const end = epochMillis(turn.completedAt);
-      if (
-        firstTokenLatency !== undefined &&
-        Number.isFinite(firstTokenLatency) &&
-        firstTokenLatency >= 0 &&
-        usage?.localCommand !== true
-      ) {
+      if (firstTokenLatency !== null) {
         stats.firstTokenLatencyMs = firstTokenLatency;
         stats.firstTokenSamples = 1;
+      } else if (
+        turn.id !== truncatedBoundaryTurnId &&
+        start !== null &&
+        activity?.firstOutputAt != null &&
+        activity.firstOutputAt >= start &&
+        (end === null || activity.firstOutputAt <= end)
+      ) {
+        stats.firstActivityLatencyMs = activity.firstOutputAt - start;
+        stats.firstActivitySamples = 1;
       }
-      if (start !== null && end !== null && end > start && usage?.localCommand !== true) {
+      const decodeDuration = reportedTokens(turn.decodeDurationMs);
+      if (
+        completeUsage &&
+        stats.outputTokens !== null &&
+        stats.outputTokens > 0 &&
+        decodeDuration !== null &&
+        decodeDuration > 0
+      ) {
+        stats.decodeElapsedMs = decodeDuration;
+        stats.decodeOutputTokens = stats.outputTokens;
+        stats.decodeSamples = 1;
+      }
+      if (start !== null && end !== null && end > start && turn.id !== truncatedBoundaryTurnId) {
         const wallMs = end - start;
         const waitMs = activity ? mergedDuration(activity.wait, start, end) : 0;
         const overhead = activity?.overhead.length
@@ -270,21 +358,10 @@ export function deriveSessionStats(
           : 0;
         stats.wallMs = wallMs - overheadMs;
         stats.toolMs = nonModelMs - overheadMs;
-        const elapsedMs = wallMs - waitMs;
-        // Only pair full turn output with full turn timing, even when totals include partial usage.
-        if (elapsedMs > 0 && usage?.usageStatus === "complete" && stats.outputTokens !== null) {
-          stats.rateElapsedMs = elapsedMs;
-          stats.rateOutputTokens = stats.outputTokens;
-        }
-      }
-      const completedAt = end ?? start ?? -Infinity;
-      if (completedAt >= latestAt) {
-        latestAt = completedAt;
-        latestTurn = stats;
       }
     }
     addTurn(session, stats);
   }
 
-  return { session: summarize(session), latestTurn: latestTurn && summarize(latestTurn) };
+  return summarize(session);
 }

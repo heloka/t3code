@@ -166,9 +166,18 @@ If you stop the agent or the server restarts, queued messages pause in order. Cl
 ## Context usage
 
 On web and desktop, click the ring beside the model and permissions
-controls to see context usage once the provider reports it. You can also show
-usage in the thread details card by enabling **Context window** under
-**Settings → Appearance → Thread details**.
+controls to see the reported context total, an estimated breakdown of visible content,
+and counts for references and attachments. Unattributed usage can include system prompts,
+tool definitions, and content the provider keeps hidden. You can also show the reported
+total in the thread details card by enabling **Context window** under **Settings → Appearance → Thread details**.
+
+The session overview and footer show one streaming speed for the loaded session.
+T3 divides the total output tokens by the total recorded streaming time across completed
+turns with both complete usage and streaming measurements. Waiting for the first response
+and running tools do not count toward streaming time. When no turn qualifies, the overview
+shows **N/A** and the footer omits the speed. First response time is shown separately.
+The tokens and cache panel combines reported main-agent usage across turns. Cached input is
+part of input tokens, and reasoning tokens are part of output tokens.
 
 ## Commands and skills
 

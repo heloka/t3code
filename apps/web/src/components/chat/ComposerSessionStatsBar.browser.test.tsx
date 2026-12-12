@@ -30,6 +30,7 @@ const providerTurns: Props["providerTurns"] = [
     startedAt: DateTime.makeUnsafe(0),
     completedAt: DateTime.makeUnsafe(2_000),
     firstTokenLatencyMs: 200,
+    decodeDurationMs: 750,
     turnTokenUsage: usage,
   },
   {
@@ -38,6 +39,7 @@ const providerTurns: Props["providerTurns"] = [
     startedAt: DateTime.makeUnsafe(2_000),
     completedAt: DateTime.makeUnsafe(4_000),
     firstTokenLatencyMs: 400,
+    decodeDurationMs: 850,
     turnTokenUsage: usage,
   },
 ];
@@ -57,12 +59,12 @@ it("hides the stats for an empty draft and when disabled", async () => {
   await screen.rerender(
     <ComposerSessionStatsBar providerTurns={providerTurns} turnItems={turnItems} />,
   );
-  await expect.element(screen.getByRole("button", { name: "10 tok/s" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "25 tok/s" })).toBeVisible();
 
   await screen.rerender(
     <ComposerSessionStatsBar enabled={false} providerTurns={providerTurns} turnItems={turnItems} />,
   );
-  await expect.element(screen.getByRole("button", { name: "10 tok/s" })).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "25 tok/s" })).not.toBeInTheDocument();
 });
 
 it("opens both floating cards independently inside the composer context strip", async () => {
@@ -76,17 +78,17 @@ it("opens both floating cards independently inside the composer context strip", 
   const strip = screen.container.querySelector('[data-slot="composer-stats-strip"]');
   expect(strip?.parentElement).toHaveAttribute("data-slot", "composer-context-strip");
 
-  await screen.getByRole("button", { name: "10 tok/s" }).hover();
+  await screen.getByRole("button", { name: "25 tok/s" }).hover();
   const overview = page.getByRole("dialog", { name: "Session overview" });
   await expect.element(overview).toHaveAttribute("data-chat-composer-floating-layer", "true");
-  await expect.element(overview.getByRole("columnheader", { name: "Latest turn" })).toBeVisible();
+  await expect.element(overview.getByText("Latest turn")).not.toBeInTheDocument();
   await expect
-    .element(overview.getByRole("row", { name: /Time to first token 300 ms 400 ms/ }))
+    .element(overview.getByRole("row", { name: /First response .TTFT. 300 ms$/ }))
     .toBeVisible();
-  await expect.element(overview.getByRole("row", { name: /Model time 3.2 s 2 s/ })).toBeVisible();
   await expect
-    .element(overview.getByRole("row", { name: /Tool execution 0.8 s 0 s/ }))
+    .element(overview.getByRole("row", { name: /Time outside tools 3.2 s$/ }))
     .toBeVisible();
+  await expect.element(overview.getByRole("row", { name: /Tool execution 0.8 s$/ })).toBeVisible();
   await expect
     .element(overview.getByRole("row", { name: /Cache hit rate/ }))
     .not.toBeInTheDocument();
@@ -96,9 +98,10 @@ it("opens both floating cards independently inside the composer context strip", 
   await screen.getByRole("button", { name: "240 · Cache 50%" }).click();
   const tokens = page.getByRole("dialog", { name: "Tokens & cache" });
   await expect.element(tokens.getByText("Hit 50%")).toBeVisible();
-  await expect.element(tokens.getByRole("row", { name: /Total tokens 240 120/ })).toBeVisible();
-  await expect.element(tokens.getByRole("row", { name: /Cache read 100 50/ })).toBeVisible();
-  await expect.element(tokens.getByRole("row", { name: /Uncached input 100 50/ })).toBeVisible();
+  await expect.element(tokens.getByText("Latest turn")).not.toBeInTheDocument();
+  await expect.element(tokens.getByRole("row", { name: /Total tokens 240$/ })).toBeVisible();
+  await expect.element(tokens.getByRole("row", { name: /Cache read 100$/ })).toBeVisible();
+  await expect.element(tokens.getByRole("row", { name: /Uncached input 100$/ })).toBeVisible();
 });
 
 it("shows only measured token and rate fields for partial provider usage", async () => {
@@ -137,7 +140,7 @@ it("keeps token and cache stats accessible as the centered footer narrows", asyn
     { container },
   );
 
-  const speed = screen.getByRole("button", { name: "10 tok/s" });
+  const speed = screen.getByRole("button", { name: "25 tok/s" });
   await expect.element(speed).toBeVisible();
   const cache = screen.getByRole("button", { name: "Cache hit 50%" });
   await expect.element(cache).toBeVisible();
@@ -154,9 +157,12 @@ it("keeps token and cache stats accessible as the centered footer narrows", asyn
   await speed.click();
   const overview = page.getByRole("dialog", { name: "Session overview" });
   await expect
-    .element(overview.getByRole("row", { name: /Effective output rate 10 tok\/s/ }))
+    .element(overview.getByRole("row", { name: /Streaming output rate 25 tok\/s/ }))
     .toBeVisible();
-  await expect.element(overview.getByRole("row", { name: /Average TTFT 300 ms/ })).toBeVisible();
+  await expect
+    .element(overview.getByRole("row", { name: /First response .TTFT. 300 ms/ }))
+    .toBeVisible();
+  await expect.element(overview.getByText("Latest turn")).not.toBeInTheDocument();
   await expect.element(overview.getByRole("row", { name: /Total tokens/ })).not.toBeInTheDocument();
   await expect
     .element(overview.getByRole("row", { name: /Cache hit rate/ }))
@@ -166,8 +172,7 @@ it("keeps token and cache stats accessible as the centered footer narrows", asyn
 
   await cache.click();
   await expect.element(tokens.getByRole("row", { name: "Cache hit rate 50%" })).toBeVisible();
-  await tokens.getByText("Latest turn", { exact: true }).click();
-  await expect.element(tokens.getByRole("row", { name: "Total tokens 120" })).toBeVisible();
+  await expect.element(tokens.getByText("Latest turn")).not.toBeInTheDocument();
   await userEvent.keyboard("{Escape}");
   await expect.element(tokens).not.toBeInTheDocument();
 
@@ -175,12 +180,27 @@ it("keeps token and cache stats accessible as the centered footer narrows", asyn
     <ComposerSurface.Shell>
       <ComposerSessionStatsBar
         centered
-        providerTurns={[{ ...providerTurns[0]!, completedAt: DateTime.makeUnsafe(0) }]}
+        providerTurns={[
+          {
+            id: first,
+            status: "completed",
+            startedAt: DateTime.makeUnsafe(0),
+            completedAt: DateTime.makeUnsafe(2000),
+            firstTokenLatencyMs: 200,
+            turnTokenUsage: usage,
+          },
+        ]}
         turnItems={[]}
       />
     </ComposerSurface.Shell>,
   );
-  await expect.element(speed).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: /tok\/s/ })).not.toBeInTheDocument();
+  await screen.getByRole("button", { name: "Session overview" }).click();
+  await expect
+    .element(overview.getByRole("row", { name: "Streaming output rate N/A" }))
+    .toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(overview).not.toBeInTheDocument();
   await cache.click();
   await expect.element(tokens.getByText("120 tok", { exact: true })).toBeVisible();
 });

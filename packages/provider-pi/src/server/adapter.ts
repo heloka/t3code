@@ -395,6 +395,8 @@ interface ActivePiTurn {
   hasIncompleteMessageUsage: boolean;
   usedSubagents: boolean;
   firstTokenLatencyMs?: number;
+  stepFirstTokenAt?: DateTime.Utc | undefined;
+  decodeDurationMs?: number;
   settleProbeGeneration: number;
   /** An extension may start compaction immediately after Pi emits agent_settled. */
   settleWhenIdle: boolean;
@@ -2217,6 +2219,9 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             ...(turn.firstTokenLatencyMs === undefined
               ? {}
               : { firstTokenLatencyMs: turn.firstTokenLatencyMs }),
+            ...(turn.decodeDurationMs === undefined
+              ? {}
+              : { decodeDurationMs: turn.decodeDurationMs }),
             ...(turn.reportedModel === undefined ? {} : { model: turn.reportedModel }),
           },
         });
@@ -2440,6 +2445,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
               turn.sawAgentActivity = true;
               turn.messageOrdinal += 1;
               turn.lastMessageUsage = undefined;
+              turn.stepFirstTokenAt = undefined;
             }
             const readSteer = role === "user" ? turn?.unreadSteers.shift() : undefined;
             if (turn !== null && readSteer !== undefined) {
@@ -2453,15 +2459,26 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             const delta = event["assistantMessageEvent"];
             const deltaType = recordString(delta, "type");
             const contentIndex = recordNumber(delta, "contentIndex") ?? 0;
-            if (
-              turn.firstTokenLatencyMs === undefined &&
+            const hasContentDelta =
               (deltaType === "text_delta" || deltaType === "thinking_delta") &&
-              (recordString(delta, "delta") ?? "").length > 0
+              (recordString(delta, "delta") ?? "").length > 0;
+            const hasStepToken =
+              hasContentDelta ||
+              deltaType === "toolcall_start" ||
+              (deltaType === "toolcall_delta" && (recordString(delta, "delta") ?? "").length > 0);
+            if (
+              (turn.firstTokenLatencyMs === undefined && hasContentDelta) ||
+              (turn.stepFirstTokenAt === undefined && hasStepToken)
             ) {
               const receivedAt = yield* DateTime.now;
-              const elapsed =
-                DateTime.toEpochMillis(receivedAt) - DateTime.toEpochMillis(turn.startedAt);
-              if (elapsed >= 0) turn.firstTokenLatencyMs = Math.trunc(elapsed);
+              if (turn.firstTokenLatencyMs === undefined && hasContentDelta) {
+                const elapsed =
+                  DateTime.toEpochMillis(receivedAt) - DateTime.toEpochMillis(turn.startedAt);
+                if (elapsed >= 0) turn.firstTokenLatencyMs = Math.trunc(elapsed);
+              }
+              if (turn.stepFirstTokenAt === undefined && hasStepToken) {
+                turn.stepFirstTokenAt = receivedAt;
+              }
             }
             // Pi sends auto_retry_end only after the message ends; streamed output is recovery.
             if (turn.activeProviderRetry !== null) {
@@ -2505,6 +2522,17 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             if (turn === null) return;
             const message = event["message"];
             if (recordString(message, "role") !== "assistant") return;
+            const stepFirstTokenAt = turn.stepFirstTokenAt;
+            turn.stepFirstTokenAt = undefined;
+            const stopReason = recordString(message, "stopReason");
+            if (stepFirstTokenAt !== undefined && stopReason !== "error") {
+              const endedAt = yield* DateTime.now;
+              const elapsed =
+                DateTime.toEpochMillis(endedAt) - DateTime.toEpochMillis(stepFirstTokenAt);
+              if (elapsed > 0) {
+                turn.decodeDurationMs = (turn.decodeDurationMs ?? 0) + Math.trunc(elapsed);
+              }
+            }
             yield* completeOpenStreamItems(turn);
             recordPiMessageUsage(turn, recordField(message, "usage"));
             const reportedProvider = recordString(message, "provider");
@@ -2512,7 +2540,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             if (reportedProvider && reportedModelId) {
               turn.reportedModel = `${reportedProvider}/${reportedModelId}`;
             }
-            if (recordString(message, "stopReason") === "error" && turn.failure === null) {
+            if (stopReason === "error" && turn.failure === null) {
               turn.failure = makeProviderFailure({
                 message: recordString(message, "errorMessage") ?? "Pi reported a model error.",
                 class: "provider_error",
@@ -2603,6 +2631,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           }
           case "auto_retry_start": {
             if (turn === null) return;
+            turn.stepFirstTokenAt = undefined;
             const emittedAt = yield* DateTime.now;
             const attempt = Math.max(1, Math.trunc(recordNumber(event, "attempt") ?? 1));
             const maxAttempts = Math.max(

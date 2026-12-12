@@ -344,6 +344,7 @@ import {
 } from "./preparingComposerImages";
 import { HELD_COMPOSER_SEND_BANNER_ID } from "./ComposerHeldSendBanner";
 import { ComposerControlsBar } from "./ComposerControlsBar";
+import type { ContextBreakdownSource } from "./ComposerContextMeter.logic";
 import { composerCommandKeyHandler } from "./composerCommandKey";
 import { promptSuggestionToAccept, usePromptSuggestion } from "./usePromptSuggestion";
 import { useFreshSessionArmed } from "./freshSessionArms";
@@ -453,6 +454,7 @@ export interface ChatComposerProps {
   activeThreadRuns: ReadonlyArray<OrchestrationV2Run>;
   readPromptHistory: () => ComposerPromptHistory;
   contextWindow: ContextWindowSnapshot | null;
+  contextBreakdownSource?: ContextBreakdownSource | null | undefined;
   contextMeterInStrip?: boolean;
   forceExpandedOnMobile: boolean;
   projectSelectionRequired: boolean;
@@ -2942,6 +2944,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         composerControlsCollapsed={composerControlsCollapsed}
         effortDisplay={settings.effortDisplay}
         contextWindow={freshSessionArmed || props.contextMeterInStrip ? null : props.contextWindow}
+        contextBreakdownSource={props.contextBreakdownSource}
         permissionsShownInStrip={props.permissionsShownInStrip}
         composerControlsHidden={composerMenusClosed}
         restingHiddenBlockCount={restingHiddenBlockCount}

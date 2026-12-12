@@ -3347,7 +3347,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             case "provider-turn.updated": {
               const existingRows =
                 event.payload.tokenUsage === undefined ||
-                event.payload.firstTokenLatencyMs === undefined
+                event.payload.firstTokenLatencyMs === undefined ||
+                event.payload.decodeDurationMs === undefined
                   ? yield* sql<PayloadRow>`
                     SELECT payload_json
                     FROM orchestration_v2_projection_provider_turns

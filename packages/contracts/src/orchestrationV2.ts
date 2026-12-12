@@ -1472,6 +1472,8 @@ export const OrchestrationV2ProviderTurn = Schema.Struct({
   turnTokenUsage: Schema.optional(TurnTokenUsage),
   /** From turn start to the first nonempty streamed assistant or reasoning content seen by the host. */
   firstTokenLatencyMs: Schema.optional(NonNegativeInt),
+  /** Sum of per-step model decode durations (first streamed token to step completion). */
+  decodeDurationMs: Schema.optional(NonNegativeInt),
   /** The model the provider reported running this turn's root agent, which can differ from the requested one. */
   model: Schema.optional(TrimmedNonEmptyString),
   /** True when the provider dropped this turn's request before persisting it to native history. */
@@ -1492,6 +1494,9 @@ export function preserveProviderTurnMeasurements(
       : {}),
     ...(next.firstTokenLatencyMs === undefined && previous.firstTokenLatencyMs !== undefined
       ? { firstTokenLatencyMs: previous.firstTokenLatencyMs }
+      : {}),
+    ...(next.decodeDurationMs === undefined && previous.decodeDurationMs !== undefined
+      ? { decodeDurationMs: previous.decodeDurationMs }
       : {}),
   };
 }

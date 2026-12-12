@@ -331,6 +331,7 @@ import { getThemeDefinition, resolveThemeHalf, subscribeToCustomThemes } from ".
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
 import { ComposerContextMeter } from "./chat/ComposerContextMeter";
 import { ComposerSessionStatsBar } from "./chat/ComposerSessionStatsBar";
+import { ComposerUsageLimitsControl } from "./chat/ComposerUsageLimitsControl";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -1757,6 +1758,12 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadLiveTokenUsage,
     activeProviderThread,
   );
+  const contextBreakdownSource = serverProjection && {
+    visibleTurnItems: serverProjection.visibleTurnItems,
+    messages: serverProjection.messages,
+    activeProviderThreadId: serverProjection.thread.activeProviderThreadId,
+    hasMoreHistory: serverThreadHistory.hasMoreHistory,
+  };
   const pendingBackgroundTasks = deriveThreadPendingBackgroundTasks(
     serverProjection,
     serverThreadShell,
@@ -4208,6 +4215,7 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
                                 readPromptHistory={readPromptHistory}
                                 contextWindow={pendingHandoff === null ? activeContextWindow : null}
+                                contextBreakdownSource={contextBreakdownSource}
                                 contextMeterInStrip={centeredComposerFooter}
                                 forceExpandedOnMobile={
                                   forceExpandedMobileComposer && isDraftHeroState
@@ -4415,6 +4423,7 @@ export default function ChatView(props: ChatViewProps) {
                                               <ComposerSessionStatsBar
                                                 enabled={settings.showComposerSessionStats}
                                                 centered={centeredComposerFooter}
+                                                hasMoreHistory={serverThreadHistory.hasMoreHistory}
                                                 providerTurns={serverProjection.providerTurns}
                                                 turnItems={serverProjection.turnItems}
                                               />
@@ -4426,28 +4435,41 @@ export default function ChatView(props: ChatViewProps) {
                                               <ComposerContextMeter
                                                 usage={activeContextWindow}
                                                 showPercentage
+                                                breakdownSource={contextBreakdownSource}
                                               />
                                             ) : null}
+                                            <ComposerUsageLimitsControl
+                                              enabled={settings.showComposerSessionStats}
+                                              centered={centeredComposerFooter}
+                                              activeDriver={selectedProvider}
+                                            />
                                           </>
                                         ),
                                       }
                                     : {
                                         trailing: (
-                                          <ComposerContextPermissions
-                                            environmentId={environmentId}
-                                            runtimeMode={runtimeMode}
-                                            supportedRuntimeModes={draftSupportedRuntimeModes(
-                                              activeProviderStatus?.supportedRuntimeModes,
-                                              multipleModelSelections,
-                                              providerStatuses,
-                                            )}
-                                            instanceId={draftRuntimeModeLimitsInstance(
-                                              activeProviderStatus?.instanceId,
-                                              multipleModelSelections,
-                                            )}
-                                            cwd={gitCwd}
-                                            onRuntimeModeChange={handleRuntimeModeChangeStable}
-                                          />
+                                          <>
+                                            <ComposerContextPermissions
+                                              environmentId={environmentId}
+                                              runtimeMode={runtimeMode}
+                                              supportedRuntimeModes={draftSupportedRuntimeModes(
+                                                activeProviderStatus?.supportedRuntimeModes,
+                                                multipleModelSelections,
+                                                providerStatuses,
+                                              )}
+                                              instanceId={draftRuntimeModeLimitsInstance(
+                                                activeProviderStatus?.instanceId,
+                                                multipleModelSelections,
+                                              )}
+                                              cwd={gitCwd}
+                                              onRuntimeModeChange={handleRuntimeModeChangeStable}
+                                            />
+                                            <ComposerUsageLimitsControl
+                                              enabled={settings.showComposerSessionStats}
+                                              centered={false}
+                                              activeDriver={selectedProvider}
+                                            />
+                                          </>
                                         ),
                                       })}
                                 />

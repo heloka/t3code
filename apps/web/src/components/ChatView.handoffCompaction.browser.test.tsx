@@ -109,7 +109,12 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
   await expect.element(contextMeter).toBeVisible();
   await userEvent.click(contextMeter);
   const contextPopup = page.getByRole("dialog", { name: "Context window" });
-  await expect.element(contextPopup).toHaveTextContent(contextLabel);
+  await expect
+    .element(contextPopup.getByText("250,000 / 1,000,000", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(contextPopup.getByText("Unattributed context", { exact: true }))
+    .toBeVisible();
   await userEvent.keyboard("{Escape}");
   await expect.element(contextPopup).not.toBeInTheDocument();
   const detailsToggle = page.getByRole("button", { name: "Toggle thread details panel" });

@@ -2042,6 +2042,7 @@ interface ActiveAcpTurn {
   readonly nativeThreadId: string;
   readonly nativeTurnId: string;
   readonly startedAt: DateTime.Utc;
+  firstTokenLatencyMs?: number;
   readonly completed: Deferred.Deferred<void, never>;
   readonly itemOrdinals: Map<string, number>;
   readonly outgoingPrompt?: ReadonlyArray<EffectAcpSchema.ContentBlock> | undefined;
@@ -4464,6 +4465,16 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           const closed =
             sourceMessageId === null ? undefined : stream.closedNamedSegments.get(sourceMessageId);
           // A new object, so a flush scheduled before the close stays a no-op.
+          const startedAt = closed === undefined ? yield* DateTime.now : undefined;
+          if (
+            startedAt !== undefined &&
+            kind !== "user" &&
+            context.firstTokenLatencyMs === undefined
+          ) {
+            const elapsed =
+              DateTime.toEpochMillis(startedAt) - DateTime.toEpochMillis(context.startedAt);
+            if (elapsed >= 0) context.firstTokenLatencyMs = Math.trunc(elapsed);
+          }
           const segment: ActiveTextSegment =
             closed === undefined
               ? {
@@ -4471,7 +4482,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                     sourceMessageId === null
                       ? `${context.nativeTurnId}:${kind}:${stream.nextSegment}`
                       : `${context.nativeTurnId}:${kind}:message:${sourceMessageId}`,
-                  startedAt: yield* DateTime.now,
+                  startedAt: startedAt!,
                   sourceMessageId,
                   text: "",
                   emitted: false,
@@ -6258,6 +6269,12 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           rawPayload?: unknown,
         ) {
           const previous = context.tools.get(incoming.toolCallId);
+          if (previous === undefined && context.firstTokenLatencyMs === undefined) {
+            const elapsed =
+              DateTime.toEpochMillis(yield* DateTime.now) -
+              DateTime.toEpochMillis(context.startedAt);
+            if (elapsed >= 0) context.firstTokenLatencyMs = Math.trunc(elapsed);
+          }
           const merged = mergeToolCallState(previous, incoming);
           const normalized = flavor.normalizeToolCall?.(merged) ?? merged;
           const backgroundTaskId = flavor.extractBackgroundTaskId?.(normalized);
@@ -10375,6 +10392,9 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           ...(status === "running" || status === "pending"
             ? {}
             : {
+                ...(context.firstTokenLatencyMs === undefined
+                  ? {}
+                  : { firstTokenLatencyMs: context.firstTokenLatencyMs }),
                 // The prompt tap only captures usage for flavors that declared
                 // per-turn counters, so undeclared agents stay unavailable here.
                 turnTokenUsage: acpPerTurnPromptUsage(
