@@ -172,10 +172,13 @@ tool definitions, and content the provider keeps hidden. You can also show the r
 total in the thread details card by enabling **Context window** under **Settings → Appearance → Thread details**.
 
 The session overview and footer show one streaming speed for the loaded session.
-T3 divides the total output tokens by the total recorded streaming time across completed
-turns with both complete usage and streaming measurements. Waiting for the first response
-and running tools do not count toward streaming time. When no turn qualifies, the overview
-shows **N/A** and the footer omits the speed. First response time is shown separately.
+T3 divides total output tokens by total streaming time across completed turns with
+complete usage. It uses recorded streaming time when available. Otherwise it estimates
+the duration by subtracting tool runs, waits, context compaction, handoffs and any
+reported first response time from the turn duration. When no turn qualifies, the overview
+shows **N/A** and the footer shows **– tok/s**. First response time is shown separately.
+Hover over the streaming rate or unattributed context label for details. Hover over a panel
+title to check for partial data or estimates.
 The tokens and cache panel combines reported main-agent usage across turns. Cached input is
 part of input tokens, and reasoning tokens are part of output tokens.
 

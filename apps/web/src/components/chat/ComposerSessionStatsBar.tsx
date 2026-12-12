@@ -50,6 +50,7 @@ function StatsTable({ rows }: { rows: readonly StatsRow[] }) {
 
 function StatsPopover({
   title,
+  hint,
   trigger,
   align,
   label,
@@ -60,7 +61,8 @@ function StatsPopover({
   children,
 }: {
   title: string;
-  trigger: string | null;
+  hint: string;
+  trigger: string;
   align: "start" | "end";
   label?: string | undefined;
   badge?: string | null;
@@ -84,14 +86,12 @@ function StatsPopover({
         }
       >
         {icon}
-        {trigger !== null ? (
-          <span
-            className={cn("truncate", collapseLabel && "@max-[34rem]/composer-surface:hidden")}
-            data-composer-control-label
-          >
-            {trigger}
-          </span>
-        ) : null}
+        <span
+          className={cn("truncate", collapseLabel && "@max-[34rem]/composer-surface:hidden")}
+          data-composer-control-label
+        >
+          {trigger}
+        </span>
       </PopoverTrigger>
       <PopoverPopup {...composerFloatingLayerProps} side="top" align={align} width="md">
         <div
@@ -106,7 +106,15 @@ function StatsPopover({
                 {icon}
               </span>
             ) : null}
-            <PopoverTitle>{title}</PopoverTitle>
+            <PopoverTitle>
+              {hint ? (
+                <SharedTooltipTrigger render={<span tabIndex={0} />} label={hint}>
+                  {title}
+                </SharedTooltipTrigger>
+              ) : (
+                title
+              )}
+            </PopoverTitle>
           </div>
           {total ? <span className="text-xs font-medium tabular-nums">{total}</span> : null}
           {badge ? <Badge variant="success">{badge}</Badge> : null}
@@ -182,6 +190,7 @@ export function ComposerSessionStatsBar({
 
   const turnsAndSteps = formatTurnsAndSteps(session.turnCount, session.stepCount);
   const speed = formatRate(session.tokensPerSecond);
+  const historyHint = hasMoreHistory ? gt`Based on loaded history.` : "";
   const overviewLabel =
     speed ??
     (session.firstTokenLatencyMs !== null ||
@@ -255,10 +264,11 @@ export function ComposerSessionStatsBar({
       {overviewLabel !== null ? (
         <StatsPopover
           title={gt`Session overview`}
+          hint={historyHint}
           align="start"
-          label={centered ? overviewLabel : undefined}
+          label={overviewLabel}
           icon={centered ? <GaugeIcon aria-hidden="true" /> : undefined}
-          trigger={centered && speed === null ? null : overviewLabel}
+          trigger={speed ?? gt`${{ speed: "–" }} tok/s`}
         >
           <StatsTable
             rows={[
@@ -283,7 +293,11 @@ export function ComposerSessionStatsBar({
               [
                 gt`Streaming output rate`,
                 withCoverage(speed, session.decodeSamples, session.completedTurnCount) ?? gt`N/A`,
-                gt`Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.`,
+                speed === null
+                  ? gt`No completed turn has enough timing and token data to calculate speed.`
+                  : session.hasEstimatedSpeed
+                    ? gt`Includes estimates for turns without streaming time. We subtract tools, waits and any reported first response time from the turn duration.`
+                    : gt`Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.`,
               ],
               [
                 gt`Time outside tools`,
@@ -294,14 +308,22 @@ export function ComposerSessionStatsBar({
               [gt`Turns and steps`, turnsAndSteps],
             ]}
           />
-          {hasMoreHistory ? (
-            <p className="mt-2 text-xs text-muted-foreground">{gt`Based on loaded history.`}</p>
-          ) : null}
         </StatsPopover>
       ) : null}
       {hasTokenStats ? (
         <StatsPopover
           title={tokenTitle}
+          hint={[
+            historyHint,
+            session.completeUsageTurnCount < session.turnCount
+              ? gt`Some turns have incomplete token counts. Totals show reported usage.`
+              : "",
+            session.invalidCacheTurnCount > 0
+              ? gt`Cache counts exceeding reported input were omitted.`
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" ")}
           align="end"
           badge={centered ? null : cacheBadge}
           total={centered && totalTokens !== null ? gt`${{ count: totalTokens }} tok` : null}
@@ -317,20 +339,6 @@ export function ComposerSessionStatsBar({
           }
         >
           <StatsTable rows={tokenRows} />
-          {hasMoreHistory || session.completeUsageTurnCount < session.turnCount ? (
-            <p className="mt-2 text-xs text-muted-foreground">
-              {hasMoreHistory ? gt`Based on loaded history.` : null}
-              {hasMoreHistory && session.completeUsageTurnCount < session.turnCount ? " " : null}
-              {session.completeUsageTurnCount < session.turnCount
-                ? gt`Some turns have incomplete token counts. Totals show reported usage.`
-                : null}
-            </p>
-          ) : null}
-          {session.invalidCacheTurnCount > 0 ? (
-            <p className="mt-2 text-xs text-muted-foreground">
-              {gt`Cache counts exceeding reported input were omitted.`}
-            </p>
-          ) : null}
         </StatsPopover>
       ) : null}
     </div>
