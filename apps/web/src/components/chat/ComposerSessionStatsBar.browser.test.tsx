@@ -52,19 +52,33 @@ const turnItems: Props["turnItems"] = [
   },
 ];
 
-it("hides the stats for an empty draft and when disabled", async () => {
+it("keeps empty draft icons only in the centered footer and respects disabled stats", async () => {
   await using screen = await render(<ComposerSessionStatsBar providerTurns={[]} turnItems={[]} />);
   expect(screen.container.querySelector('[data-slot="composer-stats-strip"]')).toBeNull();
 
-  await screen.rerender(
-    <ComposerSessionStatsBar providerTurns={providerTurns} turnItems={turnItems} />,
-  );
-  await expect.element(screen.getByRole("button", { name: "25 tok/s" })).toBeVisible();
+  await screen.rerender(<ComposerSessionStatsBar centered providerTurns={[]} turnItems={[]} />);
+  for (const name of ["Session overview", "Tokens & cache"]) {
+    const button = screen.getByRole("button", { name });
+    await expect.element(button).toBeVisible();
+    expect(button.element().querySelector("svg")).not.toBeNull();
+    expect(button.element().textContent).toBe("");
+  }
 
   await screen.rerender(
-    <ComposerSessionStatsBar enabled={false} providerTurns={providerTurns} turnItems={turnItems} />,
+    <ComposerSessionStatsBar centered providerTurns={providerTurns} turnItems={turnItems} />,
   );
-  await expect.element(screen.getByRole("button", { name: "25 tok/s" })).not.toBeInTheDocument();
+  await expect.element(screen.getByRole("button", { name: "25 tok/s" })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Cache hit 50%" })).toBeVisible();
+
+  await screen.rerender(
+    <ComposerSessionStatsBar
+      centered
+      enabled={false}
+      providerTurns={providerTurns}
+      turnItems={turnItems}
+    />,
+  );
+  expect(screen.container.querySelector('[data-slot="composer-stats-strip"]')).toBeNull();
 });
 
 it("opens both floating cards independently inside the composer context strip", async () => {
@@ -210,7 +224,11 @@ it("keeps token and cache stats accessible as the centered footer narrows", asyn
 });
 
 it("keeps context counts accessible when only the percentage is shown", async () => {
-  await using screen = await render(
+  await using screen = await render(<ComposerContextMeter usage={null} showPercentage />);
+  const empty = screen.getByRole("button", { name: "Context window" });
+  expect(empty.element().querySelectorAll("circle")).toHaveLength(1);
+  expect(empty.element().textContent).toBe("");
+  await screen.rerender(
     <ComposerContextMeter
       usage={{ usedTokens: 67_000, maxTokens: 100_000, usedPercentage: 67 }}
       showPercentage

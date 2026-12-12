@@ -176,7 +176,8 @@ T3 divides total output tokens by total streaming time across completed turns wi
 complete usage. It uses recorded streaming time when available. Otherwise it estimates
 the duration by subtracting tool runs, waits, context compaction, handoffs and any
 reported first response time from the turn duration. When no turn qualifies, the overview
-shows **N/A** and the footer shows **– tok/s**. First response time is shown separately.
+shows **N/A**. Themes with a centered footer keep the icons visible without numbers until
+readings are available. First response time is shown separately.
 Hover over the streaming rate or unattributed context label for details. Hover over a panel
 title to check for partial data or estimates.
 The tokens and cache panel combines reported main-agent usage across turns. Cached input is
