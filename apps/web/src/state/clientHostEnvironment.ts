@@ -1,6 +1,7 @@
 import type { ConnectionTarget, PreparedConnection } from "@t3tools/client-runtime/connection";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
+import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import { isSavedLoopbackConnection } from "../connection/desktopLocal";
 import { isLoopbackHostname } from "../environments/primary/target";
@@ -56,3 +57,8 @@ export const clientHostEnvironmentAtom = Atom.family((environmentId: Environment
     );
   }),
 );
+
+/** Whether the environment runs on the machine this client is on. */
+export function useIsClientHostEnvironment(environmentId: EnvironmentId | null): boolean {
+  return useAtomValue(clientHostEnvironmentAtom(environmentId));
+}
