@@ -247,6 +247,25 @@ it.each([
   expect(seen.at(-1)).toBe(code);
 });
 
+it("lets Escape bubble to stop a turn only when the composer declines it", async () => {
+  const command = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
+  await using screen = await mountEditor("", true, [], undefined, command);
+  const editor = screen.editor.view.dom;
+  const pressEscape = () =>
+    editor.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        code: "Escape",
+        keyCode: 27,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  expect(pressEscape()).toBe(false);
+  expect(pressEscape()).toBe(true);
+  expect(command).toHaveBeenCalledTimes(2);
+});
+
 it.each([["e", false, false]])(
   "leaves Mod+%s to an app command bound to it instead of formatting (composer command: %s, declined capture command: %s)",
   async (key, composerClaimsKey, declinedCapture) => {
