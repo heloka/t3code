@@ -354,8 +354,9 @@ export function deriveSessionStats(
       if (completeUsage && stats.outputTokens !== null && stats.outputTokens > 0) {
         const measuredMs = reportedTokens(turn.decodeDurationMs);
         const estimated = measuredMs === null || measuredMs === 0;
+        const hasReasoning = stats.reasoningTokens !== null && stats.reasoningTokens > 0;
         const elapsedMs = estimated
-          ? stats.wallMs - stats.toolMs - (firstTokenLatency ?? 0)
+          ? stats.wallMs - stats.toolMs - (hasReasoning ? 0 : (firstTokenLatency ?? 0))
           : measuredMs;
         if (elapsedMs > 0) {
           stats.decodeElapsedMs = elapsedMs;

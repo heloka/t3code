@@ -67,7 +67,7 @@ describe("deriveSessionStats", () => {
       cacheHitRate: 40,
       cacheSamples: 1,
       invalidCacheTurnCount: 0,
-      tokensPerSecond: 100 / 7.75,
+      tokensPerSecond: 100 / 8,
       decodeSamples: 1,
       hasEstimatedSpeed: true,
       firstTokenLatencyMs: 250,
@@ -262,7 +262,7 @@ describe("deriveSessionStats", () => {
       firstActivityLatencyMs: 2_000,
       firstActivitySamples: 1,
       modelTimeMs: 18_000,
-      tokensPerSecond: 200 / 17.3,
+      tokensPerSecond: 200 / 18,
       decodeSamples: 2,
     });
   });
@@ -318,10 +318,11 @@ describe("deriveSessionStats", () => {
   });
 
   it("skips estimates when the first response took all remaining model time", () => {
+    const nonReasoningUsage = { ...usage, reasoningTokens: 0 };
     const session = deriveSessionStats(
       [
-        turn("one", { firstTokenLatencyMs: 8_000, turnTokenUsage: usage }),
-        turn("two", { firstTokenLatencyMs: 12_000, turnTokenUsage: usage }),
+        turn("one", { firstTokenLatencyMs: 8_000, turnTokenUsage: nonReasoningUsage }),
+        turn("two", { firstTokenLatencyMs: 12_000, turnTokenUsage: nonReasoningUsage }),
       ],
       [item("one", "command_execution", 0, 2)],
     );
@@ -362,12 +363,30 @@ describe("deriveSessionStats", () => {
       [item("multi-step", "command_execution", 5, 10)],
     );
     expect(session).toMatchObject({
-      tokensPerSecond: 350 / 12,
+      tokensPerSecond: 350 / 12.5,
       decodeSamples: 2,
       hasEstimatedSpeed: true,
       modelTimeMs: 25_000,
       toolTimeMs: 5_000,
     });
+  });
+
+  it("subtracts TTFT only for non-reasoning turns when estimating speed", () => {
+    const nonReasoning = deriveSessionStats(
+      [
+        turn("one", {
+          firstTokenLatencyMs: 2_000,
+          turnTokenUsage: { ...usage, reasoningTokens: 0 },
+        }),
+      ],
+      [item("one", "command_execution", 0, 2)],
+    );
+    const reasoning = deriveSessionStats(
+      [turn("two", { firstTokenLatencyMs: 2_000, turnTokenUsage: usage })],
+      [item("two", "command_execution", 0, 2)],
+    );
+    expect(nonReasoning.tokensPerSecond).toBe(100 / 6);
+    expect(reasoning.tokensPerSecond).toBe(100 / 8);
   });
 
   it("counts in-flight model work and excludes local commands from model statistics", () => {
