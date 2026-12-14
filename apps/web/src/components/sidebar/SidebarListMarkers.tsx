@@ -113,7 +113,6 @@ export function SidebarDragBoundary(props: {
 export function SidebarSectionHeader(props: {
   marker: "working-header" | "snoozed-header" | "settled-header";
   label: string;
-  /** A muted trailing count. */
   count: number;
   className?: string;
   dragging?: boolean;
@@ -126,6 +125,12 @@ export function SidebarSectionHeader(props: {
       : props.marker === "snoozed-header"
         ? "snoozed"
         : "settled";
+  const dot =
+    shelf === "working"
+      ? "bg-success/85"
+      : shelf === "snoozed"
+        ? "bg-warning/85"
+        : "bg-sidebar-foreground/35";
   return (
     <SortableSidebarMarker
       marker={props.marker}
@@ -138,14 +143,20 @@ export function SidebarSectionHeader(props: {
         expanded={props.toggle.expanded}
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
-        accessory={<span className="font-normal tabular-nums">{props.count}</span>}
+        showRule
+        accessory={
+          <span className="rounded-full bg-sidebar-foreground/8 px-1.5 py-0.5 text-2xs leading-none font-medium tabular-nums text-sidebar-foreground/70">
+            {props.count}
+          </span>
+        }
       >
         <span
           className={cn(
-            "text-sm font-semibold",
-            !props.dragging && !props.isDropTarget && "text-sidebar-foreground/90",
+            "inline-flex items-center gap-1.5 text-sidebar-section font-semibold tracking-wide",
+            !props.dragging && !props.isDropTarget && "text-sidebar-foreground/75",
           )}
         >
+          <span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", dot)} />
           {props.label}
         </span>
       </CollapsibleSectionHeader>
