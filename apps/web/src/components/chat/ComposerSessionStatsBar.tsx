@@ -181,7 +181,8 @@ export function ComposerSessionStatsBar({
     ms != null && ms >= 60_000 ? formatDuration(ms, m) : formatSeconds(ms);
   const formatFirstTokenLatency = (ms: number | null | undefined) =>
     ms != null && ms < 1_000 ? gt`${{ milliseconds: integer.format(ms) }} ms` : formatElapsed(ms);
-  const coverageHint = (hint: string, samples: number, turns = session.completedTurnCount) =>
+  const completedTurns = session.completedTurnCount;
+  const coverageHint = (hint: string, samples: number, turns = completedTurns) =>
     samples > 0 && samples < turns
       ? gt`${{ hint }} Based on ${{ sampled: integer.format(samples) }} of ${{ total: integer.format(turns) }} turns.`
       : hint;
