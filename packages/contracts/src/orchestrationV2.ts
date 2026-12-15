@@ -3468,6 +3468,12 @@ export const OrchestrationV2DomainEventJson = Schema.Union([
 ]);
 export type OrchestrationV2DomainEventJson = typeof OrchestrationV2DomainEventJson.Type;
 
+export const ContextCompactionRange = Schema.Struct({
+  runId: RunId,
+  direction: Schema.Literals(["from", "before"]),
+});
+export type ContextCompactionRange = typeof ContextCompactionRange.Type;
+
 export const OrchestrationV2Command = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("thread.stop"),
@@ -3803,6 +3809,7 @@ export const OrchestrationV2Command = Schema.Union([
     idleCompaction: Schema.optional(OrchestrationV2IdleCompaction),
     /** Start a new provider session without the thread's earlier context. Never steers. */
     freshContext: Schema.optional(Schema.Boolean),
+    compactRange: Schema.optional(ContextCompactionRange),
     /** Asks the run for a result as data matching this JSON Schema. Never steers. */
     outputSchema: Schema.optional(Schema.Record(Schema.String, Schema.Json)),
     commandId: CommandId,
@@ -3950,7 +3957,7 @@ export const OrchestrationV2Command = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("checkpoint.rollback"),
-    restoreFiles: Schema.optional(Schema.Boolean),
+    restoreFiles: Schema.optional(Schema.Union([Schema.Boolean, Schema.Literal("only")])),
     commandId: CommandId,
     threadId: ThreadId,
     scopeId: CheckpointScopeId,

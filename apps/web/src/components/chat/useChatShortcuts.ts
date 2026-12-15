@@ -42,6 +42,10 @@ const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
 const SIDE_CHAT_OWN_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "chat.find",
   "thread.copyReference",
+  "chat.promptHistory",
+  "chat.toggleToolCallVisibility",
+  "chat.previousTurn",
+  "chat.nextTurn",
   "thread.steerQueuedMessage",
   "thread.editQueuedMessage",
 ]);
@@ -115,6 +119,12 @@ interface ChatShortcutsInput {
     readonly modelPickerOpen: boolean;
   };
   readonly threadFindActive: boolean;
+  readonly rewind?:
+    | {
+        readonly threadKey: string;
+        readonly open: (threadKey: string) => void;
+      }
+    | undefined;
   /** Takes type-to-focus keys and the composer and branch toolbar chords. */
   readonly composerRef: ComposerHandleRef;
   readonly branchToolbarRef: { readonly current: BranchToolbarHandle | null };
@@ -238,7 +248,10 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     event.preventDefault();
     event.stopPropagation();
   });
+  const lastEscapeRef = useRef<{ threadKey: string; time: number } | null>(null);
   const handleEscape = useEffectEvent((event: KeyboardEvent) => {
+    const previous = lastEscapeRef.current;
+    lastEscapeRef.current = null;
     if (
       event.key !== "Escape" ||
       (!embedded && !input.enabled) ||
@@ -262,7 +275,21 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     if (!pendingStops.current.delete(event) || owner.querySelector(ESCAPE_LAYER)) return;
     const run = input.commands["thread.stop"];
     const terminalFocusOwner = getTerminalFocusOwner(owner);
-    if (!run || run({ event, terminalFocusOwner }) === false) return;
+    if (!run || run({ event, terminalFocusOwner }) === false) {
+      const { rewind } = input;
+      if (
+        !rewind ||
+        event.repeat ||
+        !input.enabled ||
+        !input.getShortcutContext(event.target).composerEmpty
+      )
+        return;
+      if (previous?.threadKey !== rewind.threadKey || event.timeStamp - previous.time > 500) {
+        lastEscapeRef.current = { threadKey: rewind.threadKey, time: event.timeStamp };
+        return;
+      }
+      rewind.open(rewind.threadKey);
+    }
     popupOwners.delete(owner);
     event.preventDefault();
     event.stopPropagation();
@@ -288,7 +315,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     event.preventDefault();
     event.stopPropagation();
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- attaches window capture shortcut/popup-owner listeners and pane/window bubble find-dismissal listeners
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- attaches window capture shortcut/popup-owner listeners and pane/window bubble Escape listeners
   useEffect(() => {
     const pane = embedded
       ? (composerElement?.closest<HTMLElement>("[data-side-chat-pane]") ?? null)

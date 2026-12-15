@@ -392,6 +392,7 @@ const RunContextSelector = memo(function RunContextSelector({
             : undefined
         }
         aria-label={device ? gt`Run on` : panelLabel}
+        data-composer-footer-device={device ? true : undefined}
         data-composer-context-control
         data-composer-shortcut={[
           showMachineMenu && showEnvironmentPicker ? "composer.host" : "",
@@ -922,23 +923,22 @@ export const BranchToolbar = memo(function BranchToolbar({
   const workspaceControls = (
     <>
       {centeredFooter ? <FooterDeviceControl {...runContextProps} /> : null}
-      {showWorkspacePicker ? (
+      {!centeredFooter && showWorkspacePicker ? (
         <div className="contents @xl/composer-surface:hidden">
-          <RunContextSelector
-            {...runContextProps}
-            availableEnvironments={centeredFooter ? undefined : availableEnvironments}
-            autoEnvironmentLabel={centeredFooter ? undefined : autoEnvironmentLabel}
-            showEnvironmentPicker={!centeredFooter && showEnvironmentPicker}
-            showEnvironmentIndicator={!centeredFooter && showEnvironmentIndicator}
-          />
+          <RunContextSelector {...runContextProps} />
         </div>
       ) : null}
       {showWorkspacePicker || (!centeredFooter && showEnvironmentIndicator) ? (
         <div
           className={cn(
-            "min-h-7 min-w-10 items-center gap-1 sm:min-h-6",
-            showGitControls ? "hidden @xl/composer-surface:flex" : "flex",
-            envModeLocked ? "shrink-0" : "flex-1",
+            "min-h-7 items-center gap-1 sm:min-h-6",
+            centeredFooter
+              ? "flex shrink-0"
+              : [
+                  "min-w-10",
+                  showGitControls ? "hidden @xl/composer-surface:flex" : "flex",
+                  envModeLocked ? "shrink-0" : "flex-1",
+                ],
           )}
         >
           {!centeredFooter && showEnvironmentIndicator && availableEnvironments && (
@@ -963,6 +963,7 @@ export const BranchToolbar = memo(function BranchToolbar({
           )}
           {showGitControls && !envModeLocked ? (
             <BranchToolbarEnvModeSelector
+              iconOnly={centeredFooter}
               forceNewWorktree={forceNewWorktree}
               envLocked={envModeLocked}
               effectiveEnvMode={effectiveEnvMode}

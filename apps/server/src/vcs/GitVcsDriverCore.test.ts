@@ -10307,4 +10307,45 @@ it.layer(layerTest)("branch change totals after a failed read", (it) => {
       assert.deepStrictEqual(status.branchChanges, { baseRef: null, insertions: 2, deletions: 0 });
     }),
   );
+
+  it.effect(
+    "discardFile reverts modified/staged/renamed files, removes untracked files, and rejects traversal",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const pathService = yield* Path.Path;
+        const cwd = yield* makeTmpDir();
+        yield* initRepoWithCommit(cwd);
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+
+        // 1. Modified + staged tracked file
+        const trackedPath = pathService.join(cwd, "README.md");
+        const originalContent = yield* fs.readFileString(trackedPath);
+        yield* fs.writeFileString(trackedPath, "staged edit\n");
+        yield* git(cwd, ["add", "README.md"]);
+        yield* fs.writeFileString(trackedPath, "unstaged edit\n");
+        yield* driver.discardFile({ cwd, path: "README.md" });
+        assert.equal(yield* fs.readFileString(trackedPath), originalContent);
+        assert.equal(yield* git(cwd, ["status", "--porcelain", "--", "README.md"]), "");
+
+        // 2. Untracked file
+        const untrackedPath = pathService.join(cwd, "scratch.txt");
+        yield* fs.writeFileString(untrackedPath, "temp\n");
+        yield* driver.discardFile({ cwd, path: "scratch.txt" });
+        assert.equal(yield* fs.exists(untrackedPath), false);
+
+        // 3. Staged rename restores original and removes target
+        yield* git(cwd, ["mv", "README.md", "RENAMED.md"]);
+        yield* driver.discardFile({ cwd, path: "RENAMED.md", previousPath: "README.md" });
+        assert.equal(yield* fs.exists(pathService.join(cwd, "RENAMED.md")), false);
+        assert.equal(yield* fs.readFileString(trackedPath), originalContent);
+        assert.equal(yield* git(cwd, ["status", "--porcelain"]), "");
+
+        // 4. Rejects traversal and .git paths
+        const traversal = yield* Effect.exit(driver.discardFile({ cwd, path: "../outside.txt" }));
+        assert.equal(traversal._tag, "Failure");
+        const gitDir = yield* Effect.exit(driver.discardFile({ cwd, path: ".git/config" }));
+        assert.equal(gitDir._tag, "Failure");
+      }),
+  );
 });

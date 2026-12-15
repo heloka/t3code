@@ -102,7 +102,7 @@ export interface CheckpointRollbackServiceV2Shape {
     readonly providerThreadId: ProviderThreadId;
     readonly checkpointId: CheckpointId;
     readonly scopeId: CheckpointScopeId;
-    readonly restoreFiles?: boolean;
+    readonly restoreFiles?: boolean | "only";
     /** The rewind command: names the request when repositories are reported as left unrestored. */
     readonly requestId?: CommandId;
   }) => Effect.Effect<void, CheckpointRollbackExecutionError>;
@@ -173,7 +173,7 @@ export const layer: Layer.Layer<
       readonly providerThreadId: ProviderThreadId;
       readonly checkpointId: CheckpointId;
       readonly scopeId: CheckpointScopeId;
-      readonly restoreFiles?: boolean;
+      readonly restoreFiles?: boolean | "only";
       readonly requestId?: CommandId;
     }) {
       // A leftover folder set aside for a new checkout, kept until the session opens: the
@@ -206,6 +206,7 @@ export const layer: Layer.Layer<
       }
       const { providerThread, checkpoint, scope, targetAttempt, runsToRollback, staleCheckpoints } =
         context;
+      const filesOnly = input.restoreFiles === "only";
       const restoreFiles = input.restoreFiles !== false;
       const { worktreePath, branch } = context.thread;
       const taskFolder = worktreePath === null ? null : yield* taskFolders.find(worktreePath);
@@ -440,22 +441,25 @@ export const layer: Layer.Layer<
         modelSelection,
       });
       const existingSession = context.providerSession;
-      const session = yield* sessions.open({
-        threadId: input.threadId,
-        providerSessionId: providerThread.providerSessionId,
-        modelSelection,
-        runtimePolicy: resolvedRuntimePolicy,
-        expectedDriver,
-        ...(existingSession === undefined ? {} : { resumeFromSession: existingSession }),
-        ...(providerThread.nativeThreadRef?.nativeId == null
-          ? {}
-          : { initialNativeThreadId: providerThread.nativeThreadRef.nativeId }),
-        ...(providerThread.nativeMetadata?.itemIdentityVersion === undefined
-          ? {}
-          : {
-              initialProviderItemIdentityVersion: providerThread.nativeMetadata.itemIdentityVersion,
-            }),
-      });
+      const session = filesOnly
+        ? null
+        : yield* sessions.open({
+            threadId: input.threadId,
+            providerSessionId: providerThread.providerSessionId,
+            modelSelection,
+            runtimePolicy: resolvedRuntimePolicy,
+            expectedDriver,
+            ...(existingSession === undefined ? {} : { resumeFromSession: existingSession }),
+            ...(providerThread.nativeThreadRef?.nativeId == null
+              ? {}
+              : { initialNativeThreadId: providerThread.nativeThreadRef.nativeId }),
+            ...(providerThread.nativeMetadata?.itemIdentityVersion === undefined
+              ? {}
+              : {
+                  initialProviderItemIdentityVersion:
+                    providerThread.nativeMetadata.itemIdentityVersion,
+                }),
+          });
       if (setAside !== undefined) {
         const { aside } = setAside;
         const recreated = setAside.worktreePath;
@@ -486,7 +490,7 @@ export const layer: Layer.Layer<
       const providerNeverStarted =
         providerThread.nativeThreadRef?.nativeId == null && providerThreadTurns.length === 0;
       const snapshot =
-        runsToRollback.length === 0 || providerNeverStarted
+        session === null || runsToRollback.length === 0 || providerNeverStarted
           ? { providerThread }
           : yield* session.rollbackThread({
               providerThread,
@@ -512,7 +516,7 @@ export const layer: Layer.Layer<
             );
           const events: Array<OrchestrationV2DomainEvent> = [];
           // First, so a client that sees the runs rolled back already knows what was left.
-          if (input.requestId !== undefined && unrestorable.length > 0) {
+          if (input.requestId !== undefined && (filesOnly || unrestorable.length > 0)) {
             const thread = yield* projections.getThread(input.threadId);
             events.push(
               yield* makeEvent({
@@ -532,6 +536,10 @@ export const layer: Layer.Layer<
                 },
               }),
             );
+          }
+          if (filesOnly) {
+            if (events.length > 0) yield* eventSink.write({ events });
+            return;
           }
           events.push(
             yield* makeEvent({
@@ -633,6 +641,7 @@ export const layer: Layer.Layer<
         }),
       );
 
+      if (filesOnly) return;
       // After the rewind commits: these wait on the folder's lock, which a turn-end capture can
       // hold until its Git timeout. Still before this effect ends, so the next turn's baseline
       // is taken after them.

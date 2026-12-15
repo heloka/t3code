@@ -76,6 +76,8 @@ import { useScopedModelDisabledReason } from "./useScopedModelAvailability";
 import { useOptionalSettingsScope, useSettingsScope } from "./SettingsScopeContext";
 import { scopedIdleCompaction } from "./scopedSettings";
 import { ProjectDefaultsSettings } from "./ProjectDefaultsSettings";
+import { PromptSnippetsSection } from "./PromptSnippetsSection";
+import { TOOL_CALL_VISIBILITY_LABELS } from "../chat/toolCallVisibilityToggle";
 import { ThreadTitleInstructionsSettings } from "./ThreadTitleInstructionsSettings";
 import { SnoozePresetsRow, sameSnoozePresets } from "./SnoozePresetsSettings";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
@@ -648,6 +650,7 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.sideThreadOpenTarget !== DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget
       ? [gt`Open subagents and side chats in`]
       : []),
+    ...(settings.sessionRecap !== DEFAULT_UNIFIED_SETTINGS.sessionRecap ? [gt`Session recap`] : []),
     ...(settings.toolCallVisibility !== DEFAULT_UNIFIED_SETTINGS.toolCallVisibility
       ? [gt`Tool calls in chat`]
       : []),
@@ -783,6 +786,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sendShortcut: DEFAULT_UNIFIED_SETTINGS.sendShortcut,
       followUpBehavior: DEFAULT_UNIFIED_SETTINGS.followUpBehavior,
       sideThreadOpenTarget: DEFAULT_UNIFIED_SETTINGS.sideThreadOpenTarget,
+      sessionRecap: DEFAULT_UNIFIED_SETTINGS.sessionRecap,
       toolCallVisibility: DEFAULT_UNIFIED_SETTINGS.toolCallVisibility,
       screenReaderAnnouncements: DEFAULT_UNIFIED_SETTINGS.screenReaderAnnouncements,
       screenReaderWindowTitle: DEFAULT_UNIFIED_SETTINGS.screenReaderWindowTitle,
@@ -1565,7 +1569,20 @@ export function ChatSettingsPanel() {
 
       <SettingsSection id="activity" title={gt`Activity`}>
         <ToolCallVisibilityRow />
+        <SettingsRow
+          {...setting("session-recap")}
+          description={gt`Show a one-line update when you return after at least three minutes away.`}
+          control={
+            <Switch
+              checked={settings.sessionRecap}
+              onCheckedChange={(checked) => updateSettings({ sessionRecap: checked })}
+              aria-label={gt`Session recap`}
+            />
+          }
+        />
       </SettingsSection>
+
+      <PromptSnippetsSection />
 
       <SettingsSection id="screen-reader" title={gt`Screen reader`}>
         <ScreenReaderAnnouncementsRow />
@@ -1574,13 +1591,6 @@ export function ChatSettingsPanel() {
     </SettingsPageContainer>
   );
 }
-
-const TOOL_CALL_VISIBILITY_LABELS: Record<ToolCallVisibility, string | Msg> = {
-  showAll: msg("Show all"),
-  hideSuccessful: msg("Hide successful"),
-  hideAll: msg("Hide all"),
-  zen: msg({ context: "tool call visibility" })`Zen`,
-};
 
 const isToolCallVisibility = Schema.is(ToolCallVisibility);
 

@@ -281,7 +281,15 @@ import { onNavigationBlocked } from "../lib/navigationBlockers";
 import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import { SidebarEnvironmentScope } from "./sidebar/SidebarEnvironmentScope";
-import { SidebarNeedsYou } from "./sidebar/SidebarNeedsYou";
+import { liveShellEnvironmentIdsAtom } from "../state/shell";
+import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "./chat/composerFocusRedirect";
+import { nextAttentionThread, SidebarNeedsYou } from "./sidebar/SidebarNeedsYou";
+import {
+  collectOpenDraftIds,
+  draftRecencyKey,
+  recordRecentThreadKey,
+  resolvePreviousThreadTarget,
+} from "./sidebar/recentThreadHistory";
 import {
   composerDraftHasUserContent,
   DraftId,
@@ -3515,6 +3523,45 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       handleThreadContextMenu(threadRef, position, source, true),
   );
 
+  const currentRecencyKey =
+    routeRowThreadKey ??
+    (routeTarget?.kind === "draft" ? draftRecencyKey(routeTarget.draftId) : null);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records committed thread routes into module MRU history so Alt+W survives modal pages
+  useEffect(() => {
+    recordRecentThreadKey(currentRecencyKey);
+  }, [currentRecencyKey]);
+
+  const jumpToAttention = useStableCallback(() => {
+    const next = nextAttentionThread(
+      threads,
+      operableEnvironments,
+      appAtomRegistry.get(liveShellEnvironmentIdsAtom),
+      routeRowKey,
+      useUiStateStore.getState().threadLastVisitedAtById,
+    );
+    if (next) handleNeedsYouThreadActivate(next);
+    else toastManager.add({ type: "info", title: gt`No other pending or unread threads` });
+  });
+
+  const switchToPreviousThread = useStableCallback(() => {
+    const target = resolvePreviousThreadTarget({
+      currentKey: currentRecencyKey,
+      threads,
+      openDraftIds: collectOpenDraftIds(useComposerDraftStore.getState().draftThreadsByThreadKey),
+      threadLastVisitedAtById: useUiStateStore.getState().threadLastVisitedAtById,
+    });
+    if (!target) {
+      toastManager.add({ type: "info", title: gt`No previous thread to switch to` });
+      return;
+    }
+    if (target.kind === "draft") {
+      navigateToDraft(target.draftId);
+      return;
+    }
+    void navigateToThread(target.threadRef);
+  });
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for thread navigation shortcuts using the current thread list
   useEffect(() => {
     const onWindowKeyDown = (event: KeyboardEvent, capture: boolean) => {
@@ -3526,10 +3573,25 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         platform: navigator.platform,
         matchCommand: (candidate) =>
           capture
-            ? threadTraversalDirectionFromCommand(candidate) !== null
+            ? candidate === "thread.nextAttention" ||
+              candidate === "thread.switchPrevious" ||
+              threadTraversalDirectionFromCommand(candidate) !== null
             : threadJumpIndexFromCommand(candidate) !== null,
         readContext: () => threadShortcutContext(routeThreadRef),
       });
+      if (command === "thread.nextAttention" || command === "thread.switchPrevious") {
+        if (
+          event.isComposing ||
+          event.keyCode === 229 ||
+          document.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (command === "thread.nextAttention") jumpToAttention();
+        else switchToPreviousThread();
+        return;
+      }
       const navigateToRowKey = (targetRowKey: string | null) => {
         if (!targetRowKey) return false;
         const targetDraftId = draftIdByRowKey.get(targetRowKey);
@@ -3571,12 +3633,14 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     };
   }, [
     draftIdByRowKey,
+    jumpToAttention,
     keybindings,
     navigateToDraft,
     navigateToThread,
     orderedRowKeys,
     routeRowKey,
     routeThreadRef,
+    switchToPreviousThread,
     threadByKey,
   ]);
 

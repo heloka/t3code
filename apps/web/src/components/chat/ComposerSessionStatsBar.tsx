@@ -181,10 +181,10 @@ export function ComposerSessionStatsBar({
     ms != null && ms >= 60_000 ? formatDuration(ms, m) : formatSeconds(ms);
   const formatFirstTokenLatency = (ms: number | null | undefined) =>
     ms != null && ms < 1_000 ? gt`${{ milliseconds: integer.format(ms) }} ms` : formatElapsed(ms);
-  const withCoverage = (value: string | null, samples = 0, turns = 0) =>
-    value !== null && samples < turns
-      ? gt`${{ value }} · ${{ sampled: integer.format(samples) }}/${{ total: integer.format(turns) }} turns`
-      : value;
+  const coverageHint = (hint: string, samples: number, turns = session.completedTurnCount) =>
+    samples > 0 && samples < turns
+      ? gt`${{ hint }} Based on ${{ sampled: integer.format(samples) }} of ${{ total: integer.format(turns) }} turns.`
+      : hint;
   const formatTurnsAndSteps = (turns: number, steps: number) => {
     const turnCount = integer.format(turns);
     const stepCount = integer.format(steps);
@@ -223,8 +223,12 @@ export function ComposerSessionStatsBar({
     ],
     [
       gt`Cache hit rate`,
-      withCoverage(cacheHit, session.cacheSamples, session.turnCount),
-      gt`Cache reads divided by input tokens across turns with valid cache counts.`,
+      cacheHit,
+      coverageHint(
+        gt`Cache reads divided by input tokens across turns with valid cache counts.`,
+        session.cacheSamples,
+        session.turnCount,
+      ),
     ],
     [gt`Output tokens`, formatTokens(session.outputTokens)],
     [
@@ -277,30 +281,31 @@ export function ComposerSessionStatsBar({
             rows={[
               [
                 gt`First response (TTFT)`,
-                withCoverage(
-                  formatFirstTokenLatency(session.firstTokenLatencyMs),
+                formatFirstTokenLatency(session.firstTokenLatencyMs) ?? gt`N/A`,
+                coverageHint(
+                  gt`Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.`,
                   session.firstTokenSamples,
-                  session.completedTurnCount,
-                ) ?? gt`N/A`,
-                gt`Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.`,
+                ),
               ],
               [
                 gt`First activity (estimate)`,
-                withCoverage(
-                  formatFirstTokenLatency(session.firstActivityLatencyMs),
+                formatFirstTokenLatency(session.firstActivityLatencyMs),
+                coverageHint(
+                  gt`Uses timeline timestamps when a turn has no recorded TTFT.`,
                   session.firstActivitySamples,
-                  session.completedTurnCount,
                 ),
-                gt`Uses timeline timestamps when a turn has no recorded TTFT.`,
               ],
               [
                 gt`Streaming output rate`,
-                withCoverage(speed, session.decodeSamples, session.completedTurnCount) ?? gt`N/A`,
-                speed === null
-                  ? gt`No completed turn has enough timing and token data to calculate speed.`
-                  : session.hasEstimatedSpeed
-                    ? gt`Includes estimates for turns without streaming time. We subtract tools, waits and any reported first response time from the turn duration.`
-                    : gt`Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.`,
+                speed ?? gt`N/A`,
+                coverageHint(
+                  speed === null
+                    ? gt`No completed turn has enough timing and token data to calculate speed.`
+                    : session.hasEstimatedSpeed
+                      ? gt`Includes estimates for turns without streaming time. When output includes reasoning tokens, the estimate keeps the time before the first response.`
+                      : gt`Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.`,
+                  session.decodeSamples,
+                ),
               ],
               [
                 gt`Time outside tools`,

@@ -236,6 +236,7 @@ export interface StartThreadTurnInput extends ThreadCommandInput {
   readonly dispatchMode?: "auto" | "queue" | "steer" | "restart" | "start";
   /** Start a new provider session; needs the server's `freshContext` capability. */
   readonly freshContext?: boolean;
+  readonly compactRange?: import("@t3tools/contracts").ContextCompactionRange;
   /** Defaults to true. Callers with their own retry queue opt out so a dead socket fails fast. */
   readonly resendAfterSocketLoss?: boolean;
   /**
@@ -268,7 +269,7 @@ export interface DismissThreadUserInputInput extends ThreadCommandInput {
 }
 
 export interface RevertThreadCheckpointInput extends ThreadCommandInput {
-  readonly restoreFiles?: boolean;
+  readonly restoreFiles?: boolean | "only";
   readonly checkpointId?: string;
   readonly scopeId?: string;
   readonly turnCount?: number;
@@ -976,6 +977,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
           ? {}
           : { sourcePlanRef: input.sourceProposedPlan }),
         ...(input.freshContext ? { freshContext: true } : {}),
+        ...(input.compactRange ? { compactRange: input.compactRange } : {}),
         dispatchMode: { type: "start_immediately" },
       },
       resend,
@@ -1007,6 +1009,7 @@ export const startThreadTurn = Effect.fn("EnvironmentCommands.startThreadTurn")(
         ? {}
         : { sourcePlanRef: input.sourceProposedPlan }),
       ...(input.freshContext ? { freshContext: true } : {}),
+      ...(input.compactRange ? { compactRange: input.compactRange } : {}),
       ...(requestedMode !== "queue" ? { deliveryIntent: requestedMode } : {}),
       dispatchMode,
     },

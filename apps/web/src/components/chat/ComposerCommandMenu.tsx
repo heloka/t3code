@@ -14,9 +14,11 @@ import {
   type ScopedThreadRef,
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
+  type PromptSnippet,
 } from "@t3tools/contracts";
 import {
   BlocksIcon,
+  BookmarkIcon,
   FolderIcon,
   MessagesSquareIcon,
   PackageIcon,
@@ -69,6 +71,13 @@ export type ComposerCommandItem =
       type: "skill";
       provider: ProviderDriverKind;
       skill: ServerProviderSkill;
+      label: string;
+      description: string;
+    }
+  | {
+      id: string;
+      type: "prompt-snippet";
+      snippet: PromptSnippet;
       label: string;
       description: string;
     }
@@ -350,6 +359,9 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
       {props.item.type === "thread" ? (
         <MessagesSquareIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
       ) : null}
+      {props.item.type === "prompt-snippet" ? (
+        <BookmarkIcon aria-hidden="true" className="size-4 shrink-0 text-secondary-label" />
+      ) : null}
       {props.item.type === "environment" ? (
         <EnvironmentMachineIcon
           kind={props.item.machine}
@@ -404,6 +416,11 @@ const ComposerCommandMenuItem = memo(function ComposerCommandMenuItem(props: {
             kind={skillSourceKind}
             showSkillSuffix={props.triggerKind === "skill"}
           />
+        ) : null}
+        {props.item.type === "prompt-snippet" ? (
+          <Badge variant="outline" size="sm">
+            {m(msg({ context: "prompt snippet badge" })`Snippet`)}
+          </Badge>
         ) : null}
       </span>
     </CommandItem>

@@ -14,6 +14,8 @@ Open the Diff pane in the right panel (web and desktop) and choose a source from
 In [multi-repo projects](./multi-repo-projects.md), use the repository picker beside the source picker to filter by repository.
 
 - **Find in diff**: Click into a diff and press `mod+f` to search across all loaded files (automatically unfolds matching files; `Enter` / `Shift+Enter` navigates matches).
+- **Mark files as viewed**: Check **Viewed** on any file header to collapse it and track review progress (`X/Y viewed`). If a file changes again later, the indicator switches to **Changed**.
+- **Discard uncommitted file changes**: In **Uncommitted**, use the discard button in a file header (with confirmation) to revert staged/unstaged changes or delete an untracked file.
 
 ## Workspace files
 

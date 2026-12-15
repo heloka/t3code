@@ -9,7 +9,7 @@ import { scoreProviderSkill } from "../../providerSkillSearch";
 
 type SlashSearchItem = Extract<
   ComposerCommandItem,
-  { type: "slash-command" | "provider-slash-command" | "skill" }
+  { type: "slash-command" | "provider-slash-command" | "skill" | "prompt-snippet" }
 >;
 
 /** Provider commands, `/side`, `/btw` and `/clear` work only at the message start. */
@@ -23,6 +23,7 @@ export function slashCommandItemsForPromptPosition(
   return items.filter(
     (item) =>
       item.type === "skill" ||
+      item.type === "prompt-snippet" ||
       (item.type === "slash-command" &&
         item.command !== "side" &&
         item.command !== "btw" &&
@@ -41,6 +42,39 @@ function scoreSlashCommandItem(item: SlashSearchItem, query: string): number | n
       return skillScore;
     }
     return "skill".startsWith(query) ? Number.MAX_SAFE_INTEGER : null;
+  }
+
+  if (item.type === "prompt-snippet") {
+    if (query === "snippet" || query === "snippets") {
+      return 0;
+    }
+    const titleValue = item.snippet.title.normalize("NFC").toLowerCase();
+    const contentValue = item.snippet.content.normalize("NFC").toLowerCase();
+    const snippetQuery = query.normalize("NFC");
+    const scores = [
+      scoreQueryMatch({
+        value: titleValue,
+        query: snippetQuery,
+        exactBase: 0,
+        prefixBase: 2,
+        boundaryBase: 4,
+        includesBase: 6,
+        fuzzyBase: 100,
+        boundaryMarkers: [" ", "-", "_", "/"],
+      }),
+      scoreQueryMatch({
+        value: contentValue,
+        query: snippetQuery,
+        exactBase: 20,
+        prefixBase: 22,
+        boundaryBase: 24,
+        includesBase: 26,
+      }),
+    ].filter((score): score is number => score !== null);
+    if (scores.length > 0) {
+      return Math.min(...scores);
+    }
+    return "snippet".startsWith(query) ? Number.MAX_SAFE_INTEGER : null;
   }
 
   const primaryValue =
@@ -109,7 +143,9 @@ export function searchSlashCommandItems(
             ? `0\u0000${item.command}`
             : item.type === "provider-slash-command"
               ? `1\u0000${item.command.name}\u0000${item.provider}`
-              : `2\u0000${item.skill.name}\u0000${item.provider}`,
+              : item.type === "prompt-snippet"
+                ? `2\u0000${item.snippet.title}\u0000${item.snippet.id}`
+                : `3\u0000${item.skill.name}\u0000${item.provider}`,
       },
       Number.POSITIVE_INFINITY,
     );

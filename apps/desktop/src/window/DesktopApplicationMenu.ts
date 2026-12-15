@@ -366,7 +366,6 @@ export const make = Effect.gen(function* () {
           /* Native reload/DevTools/zoom roles target focused guests; these commands must target the app. */
           {
             label: m(msg("Reload")),
-            accelerator: "CmdOrCtrl+R",
             click: mainContentsClick("reload"),
           },
           {

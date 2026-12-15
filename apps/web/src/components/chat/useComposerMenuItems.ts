@@ -37,6 +37,7 @@ import {
 } from "@t3tools/client-runtime/providerSkills";
 import { searchProviderSkills } from "../../providerSkillSearch";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
+import { useClientSettings } from "../../hooks/useSettings";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
 import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
 import {
@@ -113,6 +114,7 @@ export function useComposerMenuItems({
 }) {
   const gt = useGT();
   const messages = useMessages();
+  const promptSnippets = useClientSettings((settings) => settings.promptSnippets);
   // Thread mentions rank by recency as of when the composer mounted.
   const [now] = useState(() => Date.now());
   const composerTriggerKind = composerTrigger?.kind ?? null;
@@ -335,6 +337,13 @@ export function useComposerMenuItems({
           skill.description ??
           (skill.scope ? gt`${{ scope: skill.scope }} skill` : ""),
       }));
+      const snippetItems = promptSnippets.map((snippet) => ({
+        id: `prompt-snippet:${snippet.id}`,
+        type: "prompt-snippet" as const,
+        snippet,
+        label: snippet.title,
+        description: snippet.content.replace(/\s+/g, " ").trim(),
+      }));
       // T3's `/clear` replaces the provider's, which would clear a session T3 still treats as live.
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
         (item) =>
@@ -342,7 +351,12 @@ export function useComposerMenuItems({
           (item.command.name !== "clear" || !freshSessionAvailable),
       );
       const slashCommandItems = slashCommandItemsForPromptPosition(
-        [...builtInSlashCommandItems, ...visibleProviderSlashCommandItems, ...skillItems],
+        [
+          ...builtInSlashCommandItems,
+          ...visibleProviderSlashCommandItems,
+          ...snippetItems,
+          ...skillItems,
+        ],
         slashCommandAtPromptStart,
       );
       return dedupeSlashMenuItems(searchSlashCommandItems(slashCommandItems, query));

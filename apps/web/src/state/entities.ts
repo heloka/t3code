@@ -365,6 +365,13 @@ export function readThreadCheckpointSummaries(ref: ScopedThreadRef) {
   return appAtomRegistry.get(environmentThreadDetails.checkpointSummariesAtom(ref));
 }
 
+/** The thread's loaded timeline including assistant message text, for one-shot exports. */
+export function readThreadTimelineTurnItems(
+  ref: ScopedThreadRef,
+): ReadonlyArray<OrchestrationV2ProjectedTurnItem> {
+  return appAtomRegistry.get(environmentThreadDetails.timelineVisibleTurnItemsAtom(ref));
+}
+
 export function readThreadShell(ref: ScopedThreadRef): EnvironmentThreadShell | null {
   return appAtomRegistry.get(environmentThreadShells.threadShellAtom(ref));
 }

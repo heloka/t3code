@@ -1,3 +1,5 @@
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
+import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -70,28 +72,27 @@ function compareAttentionItems(left: AttentionItem, right: AttentionItem) {
   return age || (left.key < right.key ? -1 : left.key > right.key ? 1 : 0);
 }
 
-export function SidebarNeedsYou({
-  threads,
-  operableEnvironments,
-  environmentLabelById,
-  onThreadActivate,
-}: {
-  threads: ReadonlyArray<EnvironmentThreadShell>;
-  operableEnvironments: ReadonlySet<EnvironmentId>;
-  environmentLabelById: ReadonlyMap<EnvironmentId, string>;
-  onThreadActivate: (ref: ScopedThreadRef) => void;
-}) {
-  const liveEnvironmentIds = useAtomValue(liveShellEnvironmentIdsAtom);
-  const items = threads
+function canVisit(
+  thread: EnvironmentThreadShell,
+  operable: ReadonlySet<EnvironmentId>,
+  live: ReadonlySet<EnvironmentId>,
+) {
+  return (
+    operable.has(thread.environmentId) &&
+    live.has(thread.environmentId) &&
+    thread.archivedAt === null &&
+    thread.handoff?.state !== "departed"
+  );
+}
+
+function pendingAttentionItems(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  operableEnvironments: ReadonlySet<EnvironmentId>,
+  liveEnvironmentIds: ReadonlySet<EnvironmentId>,
+) {
+  return threads
     .flatMap((thread): AttentionItem[] => {
-      if (
-        !operableEnvironments.has(thread.environmentId) ||
-        !liveEnvironmentIds.has(thread.environmentId) ||
-        thread.archivedAt !== null ||
-        thread.handoff?.state === "departed"
-      ) {
-        return [];
-      }
+      if (!canVisit(thread, operableEnvironments, liveEnvironmentIds)) return [];
       const request = oldestRequest(thread);
       if (request === null) return [];
       const ref = scopeThreadRef(thread.environmentId, thread.id);
@@ -105,6 +106,64 @@ export function SidebarNeedsYou({
       ];
     })
     .sort(compareAttentionItems);
+}
+
+export function nextAttentionThread(
+  threads: ReadonlyArray<EnvironmentThreadShell>,
+  operable: ReadonlySet<EnvironmentId>,
+  live: ReadonlySet<EnvironmentId>,
+  currentKey: string | null,
+  localVisits: Readonly<Record<string, string | undefined>>,
+) {
+  const pending = pendingAttentionItems(threads, operable, live);
+  const current = pending.findIndex((item) => item.key === currentKey);
+  const next = pending[current + 1];
+  if (next) return next.ref;
+  let unread: ScopedThreadRef | null = null;
+  let oldest = Infinity;
+  for (const thread of threads) {
+    if (
+      !canVisit(thread, operable, live) ||
+      thread.hasPendingApprovals ||
+      thread.hasPendingUserInput ||
+      isProviderNativeSubagentThread(thread.source) ||
+      isDelegatedAppThread(thread.source) ||
+      thread.latestRun?.status !== "completed" ||
+      !thread.latestRun.completedAt
+    )
+      continue;
+    const ref = scopeThreadRef(thread.environmentId, thread.id);
+    const key = scopedThreadKey(ref);
+    if (
+      key === currentKey ||
+      !hasUnseenCompletion({
+        latestRun: thread.latestRun,
+        lastVisitedAt: resolveThreadLastVisitedAt(thread.lastVisitedAt, localVisits[key]),
+      })
+    )
+      continue;
+    const at = Date.parse(thread.latestRun.completedAt);
+    if (at < oldest) {
+      unread = ref;
+      oldest = at;
+    }
+  }
+  return unread ?? pending.find((item) => item.key !== currentKey)?.ref ?? null;
+}
+
+export function SidebarNeedsYou({
+  threads,
+  operableEnvironments,
+  environmentLabelById,
+  onThreadActivate,
+}: {
+  threads: ReadonlyArray<EnvironmentThreadShell>;
+  operableEnvironments: ReadonlySet<EnvironmentId>;
+  environmentLabelById: ReadonlyMap<EnvironmentId, string>;
+  onThreadActivate: (ref: ScopedThreadRef) => void;
+}) {
+  const liveEnvironmentIds = useAtomValue(liveShellEnvironmentIdsAtom);
+  const items = pendingAttentionItems(threads, operableEnvironments, liveEnvironmentIds);
   const next = items[0];
   if (next === undefined) return null;
   return (

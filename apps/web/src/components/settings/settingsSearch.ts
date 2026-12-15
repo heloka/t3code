@@ -593,6 +593,17 @@ const SETTINGS_SEARCH_ITEMS = [
   },
 
   {
+    id: "session-recap",
+    title: msg("Session recap"),
+    to: "/settings/chat",
+  },
+  {
+    id: "prompt-snippets",
+    title: msg("Prompt snippets"),
+    to: "/settings/chat",
+    searchTerms: [msg("reusable templates quick prompts saved snippets slash")],
+  },
+  {
     id: "tool-call-visibility",
     title: msg("Tool calls in chat"),
     to: "/settings/chat",

@@ -215,6 +215,13 @@ export const VcsInitInput = Schema.Struct({
 });
 export type VcsInitInput = typeof VcsInitInput.Type;
 
+export const GitDiscardFileInput = Schema.Struct({
+  cwd: NonBlankString,
+  path: GitFilePath,
+  previousPath: Schema.optional(GitFilePath),
+});
+export type GitDiscardFileInput = typeof GitDiscardFileInput.Type;
+
 const VcsStatusChangeRequest = Schema.Struct({
   number: PositiveInt,
   title: TrimmedNonEmptyStringSchema,

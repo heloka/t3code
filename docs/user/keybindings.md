@@ -8,19 +8,23 @@ To free a default shortcut, choose **Unassign** from its row menu (**Reset to de
 
 ## Common composer shortcuts
 
-| Action                      | Default         | Notes                                                                                                                                    |
-| --------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Start / finish dictation    | `mod+shift+d`   | `Esc` discards. See [Voice input](./voice-input.md).                                                                                     |
-| Opposite queue/steer action | `mod+Enter`     | Uses the non-default follow-up behavior while a turn runs.                                                                               |
-| Start thread in background  | `mod+Alt+Enter` | Also `mod+Enter` in a new thread; opens a fresh draft immediately.                                                                       |
-| Send and go to next thread  | `mod+Enter`     | In an idle thread. Add `Shift` if sending needs `mod+Enter`.                                                                             |
-| Send first queued message   | `Ctrl+Enter`    | Empty or unfocused composer on Windows/Linux; `mod+Shift+Enter` also works while typing. Steers if running, or starts a turn if stopped. |
-| Pick model                  | `mod+shift+m`   | `mod+shift+up/down` switches providers inside the picker.                                                                                |
-| Pick host / environment     | `mod+shift+h`   | Bind **Composer: Cycle Host** to step without a menu.                                                                                    |
-| Pick effort                 | `mod+shift+e`   | Bind **Increase/Decrease Effort** to step without a menu.                                                                                |
-| Pick permissions            | `mod+shift+a`   |                                                                                                                                          |
-| Pick workspace mode         | `mod+shift+x`   | `mod+shift+l` reuses the previous worktree directly.                                                                                     |
-| Pick Git branch             | `mod+shift+g`   |                                                                                                                                          |
+| Action                      | Default           | Notes                                                                                                                                    |
+| --------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Open rewind                 | `Esc` twice       | With an empty composer in an idle thread, opens [rewind](./composer.md#edit-an-earlier-prompt).                                          |
+| Toggle execution details    | `Alt+V`           | Switches between Zen view and your last detailed tool-call visibility mode.                                                              |
+| Jump to previous/next turn  | `Alt+[` / `Alt+]` | Moves between user turns in the active conversation timeline.                                                                            |
+| Switch to previous thread   | `Alt+W`           | Toggles back and forth between the current thread and the most recently visited thread.                                                  |
+| Start / finish dictation    | `mod+shift+d`     | `Esc` discards. See [Voice input](./voice-input.md).                                                                                     |
+| Opposite queue/steer action | `mod+Enter`       | Uses the non-default follow-up behavior while a turn runs.                                                                               |
+| Start thread in background  | `mod+Alt+Enter`   | Also `mod+Enter` in a new thread; opens a fresh draft immediately.                                                                       |
+| Send and go to next thread  | `mod+Enter`       | In an idle thread. Add `Shift` if sending needs `mod+Enter`.                                                                             |
+| Send first queued message   | `Ctrl+Enter`      | Empty or unfocused composer on Windows/Linux; `mod+Shift+Enter` also works while typing. Steers if running, or starts a turn if stopped. |
+| Pick model                  | `mod+shift+m`     | `mod+shift+up/down` switches providers inside the picker.                                                                                |
+| Pick host / environment     | `mod+shift+h`     | Bind **Composer: Cycle Host** to step without a menu.                                                                                    |
+| Pick effort                 | `mod+shift+e`     | Bind **Increase/Decrease Effort** to step without a menu.                                                                                |
+| Pick permissions            | `mod+shift+a`     |                                                                                                                                          |
+| Pick workspace mode         | `mod+shift+x`     | `mod+shift+l` reuses the previous worktree directly.                                                                                     |
+| Pick Git branch             | `mod+shift+g`     |                                                                                                                                          |
 
 Configure whether `Enter` sends or requires `mod+Enter` in **Settings → Chat → Send shortcut** (`Shift+Enter` always inserts a newline).
 
@@ -35,6 +39,7 @@ Remap under **Copy Link or Thread** and **Copy Number** in **Settings → Keybin
 
 ## Find
 
+- **Prompt history** (`chat.promptHistory`, default `mod+r` outside terminals and previews) lets you search and reuse earlier prompts. Use `mod+shift+r` to force reload the desktop app.
 - **Current thread** (`chat.find`, default `mod+f` outside terminals/previews): Searches all messages and plans in the thread (requires an up-to-date server). Use `Enter` / `Shift+Enter` to step through matches and `Esc` to close.
 - **Diffs** (`mod+f` inside a diff or PR Code tab): Searches all loaded files in the diff, unfolding matching files. Not configurable. Very large uncommitted diffs only search files loaded so far.
 - **PDF** (`preview.find`, default `mod+f`): Search the loaded document with the PDF pane focused. Press Esc to close Find.

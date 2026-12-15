@@ -15,6 +15,7 @@ import { ChildProcessSpawner } from "effect/process";
 
 import {
   GitCommandError,
+  type GitDiscardFileInput,
   VcsCheckpointStorageError,
   VcsProcessExitError,
   VcsRepositoryDetectionError,
@@ -610,6 +611,7 @@ export class GitVcsDriver extends Context.Service<
       input: VcsSwitchRefInput,
     ) => Effect.Effect<VcsSwitchRefResult, GitCommandError>;
     readonly initRepo: (input: VcsInitInput) => Effect.Effect<void, GitCommandError>;
+    readonly discardFile: (input: GitDiscardFileInput) => Effect.Effect<void, GitCommandError>;
     /** Drops cached refs after something outside this driver changed them, such as a clone into `cwd`. */
     readonly invalidateRefs: (cwd: string) => Effect.Effect<void>;
     readonly listLocalBranchNames: (cwd: string) => Effect.Effect<string[], GitCommandError>;

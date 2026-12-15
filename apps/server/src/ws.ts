@@ -4382,6 +4382,10 @@ export const layerWsRpc = (
           ),
         [WS_METHODS.vcsInit]: (input) =>
           vcsProvisioning.initRepository(input).pipe(Effect.tap(() => refreshGitStatus(input.cwd))),
+        [WS_METHODS.gitDiscardFile]: (input) =>
+          gitWorkflow
+            .discardFile(input)
+            .pipe(Effect.tap(() => refreshGitStatus(input.cwd).pipe(Effect.ignore({ log: true })))),
         [WS_METHODS.reviewGetBranchCommits]: (input) => review.getBranchCommits(input),
         [WS_METHODS.reviewGetDiffPreview]: (input) => review.getDiffPreview(input),
         [WS_METHODS.reviewGetDiffFileContents]: (input) => review.getDiffFileContents(input),

@@ -6,6 +6,7 @@ import * as FileSystem from "effect/FileSystem";
 import {
   GitManagerError,
   GitCommandError,
+  type GitDiscardFileInput,
   type VcsSwitchRefInput,
   type VcsSwitchRefResult,
   type VcsCreateRefInput,
@@ -165,6 +166,7 @@ export class GitWorkflowService extends Context.Service<
       readonly oldBranch: string;
       readonly newBranch: string;
     }) => Effect.Effect<{ readonly branch: string }, GitManagerServiceError>;
+    readonly discardFile: (input: GitDiscardFileInput) => Effect.Effect<void, GitCommandError>;
   }
 >()("t3/git/GitWorkflowService") {}
 
@@ -630,6 +632,15 @@ const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(fu
     renameBranch: Effect.fn("GitWorkflowService.renameBranch")(function (input) {
       return ensureGit("GitWorkflowService.renameBranch", input.cwd).pipe(
         Effect.andThen(git.renameBranch(input)),
+      );
+    }),
+    discardFile: Effect.fn("GitWorkflowService.discardFile")(function (input) {
+      return ensureGitCommand("GitWorkflowService.discardFile", input.cwd).pipe(
+        Effect.flatMap((handle) =>
+          withCheckoutLease(handle.repository.rootPath, git.discardFile(input)).pipe(
+            Effect.tap(() => gitManager.invalidateLocalStatus(input.cwd)),
+          ),
+        ),
       );
     }),
   });

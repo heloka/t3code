@@ -39,6 +39,11 @@ import { copyThreadReference } from "../lib/copyThreadReference";
 import { popOutThread } from "../threadPopoutActions";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import { buildThreadRouteParams } from "../threadRoutes";
+import {
+  buildThreadExportFilename,
+  downloadMarkdownFile,
+  formatThreadAsMarkdown,
+} from "../components/chat/threadMarkdownExport";
 import { m } from "../i18n/messages";
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
 import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
@@ -50,7 +55,9 @@ import { readEnvironmentScope } from "../state/session";
 import {
   readEnvironmentServerConfigLoaded,
   readEnvironmentSupportsAutoSettleOptOut,
+  readProject,
   readThreadShell,
+  readThreadTimelineTurnItems,
   useProjects,
 } from "../state/entities";
 import { usePrimaryEnvironmentId } from "../state/environments";
@@ -134,6 +141,17 @@ export function useThreadActionMenu(input: {
   });
   const { copyToClipboard: copyThreadIdToClipboard } = useCopyToClipboard<{ threadId: ThreadId }>({
     onError: (error) => failureToast(m(msg("Failed to copy thread ID")), error),
+  });
+  const { copyToClipboard: copyMarkdownToClipboard } = useCopyToClipboard<{ threadId: ThreadId }>({
+    onCopy: () => {
+      toastManager.add(
+        stackedThreadToast({
+          type: "success",
+          title: m(msg("Copied conversation as Markdown")),
+        }),
+      );
+    },
+    onError: (error) => failureToast(m(msg("Failed to copy Markdown")), error),
   });
 
   /** The thread's menu as of now, and a runner for its actions. Null until the thread loads. */
@@ -381,6 +399,43 @@ export function useThreadActionMenu(input: {
         case "copy-thread-id":
           copyThreadIdToClipboard(thread.id, { threadId: thread.id });
           return;
+        case "copy-markdown":
+        case "export-markdown:dialogue":
+        case "export-markdown:with-tools": {
+          const items = readThreadTimelineTurnItems(threadRef);
+          if (items.length === 0) {
+            toastManager.add(
+              stackedThreadToast({
+                type: "info",
+                title: m(msg("Open this thread first to export its conversation")),
+              }),
+            );
+            return;
+          }
+          const project = thread.projectId
+            ? readProject(scopeProjectRef(threadRef.environmentId, thread.projectId))
+            : null;
+          const markdown = formatThreadAsMarkdown({
+            title: thread.title,
+            projectTitle: project?.title ?? null,
+            branch: thread.branch ?? null,
+            items,
+            includeToolSummary: action === "export-markdown:with-tools",
+          });
+          if (action === "copy-markdown") {
+            copyMarkdownToClipboard(markdown, { threadId: thread.id });
+            return;
+          }
+          const filename = buildThreadExportFilename(thread.title);
+          downloadMarkdownFile(filename, markdown);
+          toastManager.add(
+            stackedThreadToast({
+              type: "success",
+              title: m(msg`Exported ${{ filename }}`),
+            }),
+          );
+          return;
+        }
         case "archive": {
           if (confirmThreadArchive) {
             const confirmed = await settlePromise(() =>

@@ -28,6 +28,7 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 const PREVIOUS_WORKTREE_SELECT_VALUE = "previous-worktree";
 
 interface BranchToolbarEnvModeSelectorProps {
+  iconOnly?: boolean;
   forceNewWorktree?: boolean;
   envLocked: boolean;
   effectiveEnvMode: EnvMode;
@@ -39,6 +40,7 @@ interface BranchToolbarEnvModeSelectorProps {
 }
 
 export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSelector({
+  iconOnly = false,
   forceNewWorktree = false,
   envLocked,
   effectiveEnvMode,
@@ -147,9 +149,11 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         ) : (
           <FolderIcon className="size-3" />
         )}
-        <ComposerContextLabel>
-          <SelectValue />
-        </ComposerContextLabel>
+        {!iconOnly && (
+          <ComposerContextLabel>
+            <SelectValue />
+          </ComposerContextLabel>
+        )}
       </SharedTooltipTrigger>
       <SelectPopup
         alignItemWithTrigger={false}

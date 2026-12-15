@@ -16,6 +16,7 @@ import * as Struct from "effect/Struct";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 import {
   EnvironmentId,
+  ForwardCompatibleArray,
   ForwardCompatibleNullable,
   CliArgsString,
   ForwardCompatibleOptional,
@@ -380,6 +381,25 @@ export type EffortDisplay = typeof EffortDisplay.Type;
 export const ToolCallVisibility = Schema.Literals(["showAll", "hideSuccessful", "hideAll", "zen"]);
 export type ToolCallVisibility = typeof ToolCallVisibility.Type;
 
+export const MAX_PROMPT_SNIPPETS = 50;
+export const MAX_PROMPT_SNIPPET_TITLE_LENGTH = 80;
+export const MAX_PROMPT_SNIPPET_CONTENT_LENGTH = 8_000;
+
+export const PromptSnippet = Schema.Struct({
+  id: TrimmedNonEmptyString,
+  title: TrimmedNonEmptyString.check(Schema.isMaxLength(MAX_PROMPT_SNIPPET_TITLE_LENGTH)),
+  content: Schema.String.check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(MAX_PROMPT_SNIPPET_CONTENT_LENGTH),
+  ),
+});
+export type PromptSnippet = typeof PromptSnippet.Type;
+
+export const PromptSnippets = ForwardCompatibleArray(PromptSnippet).check(
+  Schema.isMaxLength(MAX_PROMPT_SNIPPETS),
+);
+export type PromptSnippets = typeof PromptSnippets.Type;
+
 /** What the open thread reads to a screen reader: turn status, the agent's in-between messages too, or every step. */
 export const ScreenReaderAnnouncements = Schema.Literals(["status", "messages", "everything"]);
 export type ScreenReaderAnnouncements = typeof ScreenReaderAnnouncements.Type;
@@ -573,6 +593,8 @@ export const ClientSettingsSchema = Schema.Struct({
   threadPopoutWindowsEnabled: Schema.Boolean.pipe(
     Schema.withDecodingDefault(Effect.succeed(false)),
   ),
+  sessionRecap: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  promptSnippets: PromptSnippets.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   toolCallVisibility: ToolCallVisibility.pipe(
     Schema.withDecodingDefault(Effect.succeed("showAll" as const)),
   ),

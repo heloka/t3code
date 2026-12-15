@@ -44,6 +44,7 @@ const state = vi.hoisted(() => ({
   config: null as unknown as Atom.Atom<null>,
   status: null as unknown as ResultAtom<VcsStatusResult>,
   statusByCwd: new Map<string, ResultAtom<VcsStatusResult>>(),
+  discardPermission: null as unknown as Atom.Atom<boolean>,
   taskFolder: null as ResultAtom<unknown> | null,
   localRefs: null as unknown as ResultAtom<VcsListRefsResult>,
   remoteRefs: null as unknown as ResultAtom<VcsListRefsResult>,
@@ -73,6 +74,9 @@ vi.mock("~/state/vcs", () => ({
       state.statusByCwd.get(input.cwd) ?? state.status,
     listRefs: ({ input }: { input: { refKind: "local" | "remote" } }) =>
       input.refKind === "local" ? state.localRefs : state.remoteRefs,
+    discardFile: {
+      permissionAtom: () => state.discardPermission,
+    },
   },
 }));
 vi.mock("~/state/entities", () => ({
@@ -245,6 +249,7 @@ function setup(failedBaseRef: string | null) {
   state.previews.set("main", Atom.make(AsyncResult.success(preview())));
   state.previews.set(failedBaseRef, Atom.make(AsyncResult.fail(new Error(errorMessage))));
   state.config = Atom.make(null);
+  state.discardPermission = Atom.make(true);
   state.status = Atom.make(
     AsyncResult.success({
       isRepo: true,

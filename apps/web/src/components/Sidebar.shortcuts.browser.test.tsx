@@ -8,6 +8,7 @@ import { AppRoot } from "~/AppRoot";
 // The thread route loads ChatView lazily; its first transform would eat the test's timeout.
 import "~/components/ChatView";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
+import { resetRecentThreadHistory } from "./sidebar/recentThreadHistory";
 import { getRouter } from "~/router";
 import {
   ENVIRONMENT_ID,
@@ -36,6 +37,7 @@ vi.mock(import("~/state/server"), async (original) => {
     { key: "mod+1", command: "thread.jump.1", when: "!previewFocus" },
     { key: "ctrl+e", command: "thread.next", when: "!terminalFocus" },
     { key: "ctrl+q", command: "thread.previous", when: "!terminalFocus" },
+    { key: "alt+w", command: "thread.switchPrevious", when: "!terminalFocus && !previewFocus" },
   ]);
   return { ...actual, primaryServerKeybindingsAtom: Atom.make(keybindings) };
 });
@@ -86,4 +88,43 @@ it("keeps custom thread shortcuts working after the composer takes focus", async
   input.focus();
   await userEvent.keyboard("{Meta>}1{/Meta}");
   expect(router.history.location.pathname).toBe(path(second.id));
+});
+
+it("toggles back and forth between the two most recently visited threads with Alt+W", async () => {
+  resetRecentThreadHistory();
+  const first = threadWithHistory("thread-a", 1);
+  const second = threadWithHistory("thread-b", 1);
+  const third = threadWithHistory("thread-c", 1);
+  using _environment = installFakeEnvironment([first, second, third]);
+  using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  await page.viewport(1400, 900);
+  const path = (id: string) => `/${ENVIRONMENT_ID}/${id}`;
+  const router = getRouter(createMemoryHistory({ initialEntries: [path(first.id)] }));
+  await router.load();
+  await using _app = await render(<AppRoot router={router} />, {
+    router: false,
+  });
+
+  // Visit thread-c directly from thread-a (skipping thread-b), then ping-pong with Alt+W.
+  await router.navigate({ href: path(third.id) });
+  await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(third.id)));
+
+  await userEvent.keyboard("{Alt>}w{/Alt}");
+  await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(first.id)));
+
+  await userEvent.keyboard("{Alt>}w{/Alt}");
+  await vi.waitFor(() => expect(router.history.location.pathname).toBe(path(third.id)));
+
+  // Terminal focus suppresses Alt+W so terminal shortcuts remain intact.
+  const input = document.createElement("input");
+  input.setAttribute("data-terminal-owner", "drawer");
+  document.body.append(input);
+  using _input = { [Symbol.dispose]: () => input.remove() };
+  input.focus();
+  await userEvent.keyboard("{Alt>}w{/Alt}");
+  expect(router.history.location.pathname).toBe(path(third.id));
 });

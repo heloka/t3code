@@ -1,3 +1,7 @@
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
+import { makeThreadFixture } from "../test-fixtures";
+import { nextAttentionThread } from "./sidebar/SidebarNeedsYou";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../test/render";
@@ -30,4 +34,44 @@ describe("useSnoozeWakeClock", () => {
     const lastWakeMs = MOUNTED_AT_MS + 1 + 39 * 60_000;
     await expect.element(screen.getByRole("status")).toHaveTextContent(String(lastWakeMs));
   });
+});
+
+it("visits pending requests before unread completions and respects the server read watermark", () => {
+  const environmentId = EnvironmentId.make("local");
+  const live = new Set([environmentId]);
+  const pending = makeThreadFixture({
+    environmentId,
+    id: ThreadId.make("pending"),
+    hasPendingApprovals: true,
+  });
+  const unread = makeThreadFixture({
+    environmentId,
+    id: ThreadId.make("done"),
+    lastVisitedAt: "2026-06-01T11:00:00Z",
+    latestRun: {
+      runId: RunId.make("run"),
+      status: "completed",
+      assistantMessageId: null,
+      requestedAt: "2026-06-01T11:01:00Z",
+      startedAt: "2026-06-01T11:01:00Z",
+      completedAt: "2026-06-01T11:02:00Z",
+    },
+  });
+  const done = scopeThreadRef(environmentId, unread.id);
+  const request = scopeThreadRef(environmentId, pending.id);
+  const visits = { [scopedThreadKey(done)]: "2026-06-01T12:00:00Z" };
+  expect(nextAttentionThread([unread, pending], live, live, null, visits)).toEqual(request);
+  expect(
+    nextAttentionThread([unread, pending], live, live, scopedThreadKey(request), visits),
+  ).toEqual(done);
+  expect(nextAttentionThread([unread], live, live, scopedThreadKey(done), visits)).toBeNull();
+  expect(
+    nextAttentionThread(
+      [{ ...unread, lastVisitedAt: visits[scopedThreadKey(done)]! }],
+      live,
+      live,
+      null,
+      visits,
+    ),
+  ).toBeNull();
 });

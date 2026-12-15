@@ -294,6 +294,8 @@ export const make = Effect.gen(function* () {
       triage: true,
       oneTimeSchedules: true,
       freshContext: true,
+      rewindActions: true,
+      gitDiscardFile: true,
       scheduledTaskThreadModes: true,
       scheduledTaskGateScripts: true,
       npmReleaseLookup: true,

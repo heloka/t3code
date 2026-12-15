@@ -276,6 +276,10 @@ interface DiffPanelSessionStoreState {
   // Null follows the diffIgnoreWhitespace setting until the panel toggle is used.
   ignoreWhitespace: boolean | null;
   setIgnoreWhitespace: (ignoreWhitespace: boolean) => void;
+  /** File path -> diff fingerprint when marked reviewed within a scope. */
+  reviewedFingerprintsByScopeKey: Record<string, Readonly<Record<string, string>>>;
+  setFileReviewed: (scopeKey: string, filePath: string, fingerprint: string | null) => void;
+  clearScopeReviewed: (scopeKey: string) => void;
 }
 
 // Session-only so folds and the whitespace toggle survive right-panel switches without
@@ -303,6 +307,34 @@ export const useDiffPanelSessionStore = create<DiffPanelSessionStoreState>()((se
     }),
   ignoreWhitespace: null,
   setIgnoreWhitespace: (ignoreWhitespace) => set({ ignoreWhitespace }),
+  reviewedFingerprintsByScopeKey: {},
+  setFileReviewed: (scopeKey, filePath, fingerprint) =>
+    set((state) => {
+      const current = state.reviewedFingerprintsByScopeKey[scopeKey] ?? {};
+      if (fingerprint === null) {
+        if (!(filePath in current)) return state;
+        const { [filePath]: _removed, ...rest } = current;
+        return {
+          reviewedFingerprintsByScopeKey: {
+            ...state.reviewedFingerprintsByScopeKey,
+            [scopeKey]: rest,
+          },
+        };
+      }
+      if (current[filePath] === fingerprint) return state;
+      return {
+        reviewedFingerprintsByScopeKey: {
+          ...state.reviewedFingerprintsByScopeKey,
+          [scopeKey]: { ...current, [filePath]: fingerprint },
+        },
+      };
+    }),
+  clearScopeReviewed: (scopeKey) =>
+    set((state) => {
+      if (!(scopeKey in state.reviewedFingerprintsByScopeKey)) return state;
+      const { [scopeKey]: _removed, ...rest } = state.reviewedFingerprintsByScopeKey;
+      return { reviewedFingerprintsByScopeKey: rest };
+    }),
 }));
 
 export function selectThreadDiffPanelSelection(

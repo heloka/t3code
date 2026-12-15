@@ -87,6 +87,7 @@ export interface ContextHandoffServiceV2Shape {
       "delta_since_target_last_seen" | "full_thread_summary"
     >;
     readonly items: ReadonlyArray<ProviderSwitchHistoryItem>;
+    readonly compactRunIds?: ReadonlySet<RunId>;
     readonly createdAt: DateTime.Utc;
   }) => Effect.Effect<OrchestrationV2ContextHandoff, ContextHandoffServiceV2Error>;
   /** Parent activity after the fork point, prepended to a side chat's first provider turn. */
@@ -117,6 +118,29 @@ function compactText(text: string, maxLength = 240): string {
   const end = maxLength - 3;
   const last = compacted.charCodeAt(end - 1);
   return `${compacted.slice(0, last >= 0xd800 && last <= 0xdbff ? end - 1 : end)}...`;
+}
+
+// Keep prompts and final replies in their original roles. Intermediate updates and tool output
+// give way to a short record of the affected files and failed operations.
+function summarizeRuns(items: readonly ProviderSwitchHistoryItem[], runIds: ReadonlySet<RunId>) {
+  type Digest = { final?: OrchestrationV2TurnItem["id"]; files: Set<string>; failures: number };
+  const digests = new Map<RunId, Digest>();
+  for (const item of items) {
+    if ("skipped" in item || !item.runId || !runIds.has(item.runId)) continue;
+    const digest: Digest = digests.get(item.runId) ?? { files: new Set(), failures: 0 };
+    if (item.type === "assistant_message" && item.text.trim()) digest.final = item.id;
+    if (item.type === "file_change") {
+      for (const file of item.changes ?? []) digest.files.add(file.path);
+      if (item.fileName) digest.files.add(item.fileName);
+    }
+    if (
+      item.type === "error" ||
+      (item.type === "command_execution" && item.exitCode != null && item.exitCode !== 0)
+    )
+      digest.failures++;
+    digests.set(item.runId, digest);
+  }
+  return digests;
 }
 
 export function visibleDeltaRunOrdinals(
@@ -526,6 +550,7 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
         "delta_since_target_last_seen" | "full_thread_summary"
       >;
       readonly items: ReadonlyArray<ProviderSwitchHistoryItem>;
+      readonly compactRunIds?: ReadonlySet<RunId>;
       readonly createdAt: DateTime.Utc;
     }) {
       const handoffId = yield* idAllocator.allocate
@@ -551,18 +576,36 @@ const makeContextHandoffService = Effect.fn("orchestrationV2.ContextHandoffServi
         ...input,
         threadId: input.sourceThreadId ?? input.threadId,
       });
+      const digests = input.compactRunIds && summarizeRuns(input.items, input.compactRunIds);
       const selected = selectHistory({
         messages: input.items.flatMap((item) => {
           if ("skipped" in item) return [];
+          const digest = item.runId === null ? undefined : digests?.get(item.runId);
+          if (digest && item.type !== "user_message" && item.id !== digest.final) return [];
           const message = historicalMessage(limitCommandOutput(item));
-          return message === null
-            ? []
+          if (!message) return [];
+          const text = !digest
+            ? message.text
             : [
-                {
-                  ...message,
-                  ...(item.runId === null ? {} : { runStatus: runStatuses.get(item.runId) }),
-                },
-              ];
+                compactText(message.text, item.type === "user_message" ? 320 : 700),
+                ...(item.id === digest.final || !digest.final
+                  ? [
+                      digest.files.size
+                        ? compactText(Array.from(digest.files).join(", "), 300)
+                        : null,
+                      digest.failures ? `${digest.failures} failed operations` : null,
+                    ]
+                  : []),
+              ]
+                .filter(Boolean)
+                .join("\n");
+          return [
+            {
+              ...message,
+              text,
+              ...(item.runId === null ? {} : { runStatus: runStatuses.get(item.runId) }),
+            },
+          ];
         }),
         coverage,
         budget: historyBudget,

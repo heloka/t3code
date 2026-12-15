@@ -83,6 +83,8 @@ Quoted text and comments count toward the message length limit and are preserved
 
 On web and desktop, press `ArrowUp` in an empty composer to recall earlier prompts in the thread. Older prompts load as you reach them. Press `ArrowDown` to move forward. Recall restores prompt text along with thread and machine mentions. Editing a recalled prompt turns it into a normal draft.
 
+Press `Ctrl+R` (`Cmd+R` on macOS) to search your prompts. The list starts with recent prompts from this thread. Typing a search also looks for matching prompts in other threads on the same environment. Use the arrow keys and press `Enter` to append a prompt to your draft without sending it. Press `Esc` to cancel.
+
 ## Suggested next prompt
 
 After a Claude or Codex turn completes, the empty composer shows a predicted next message (tab complete). This is on by default. Turn it off in **Settings → Threads → Suggest next prompt** (web and desktop). Each environment keeps its own setting.
@@ -93,10 +95,17 @@ After a Claude or Codex turn completes, the empty composer shows a predicted nex
 
 ## Edit an earlier prompt
 
-On web and desktop, select **Edit from here** under a sent message to rewind the conversation to before that message and return it to the composer:
+On web and desktop, press `Esc` twice in an idle chat. If the agent is running, press `Esc` once to stop it first. Stopping alone doesn’t undo anything. The composer must be empty, but it doesn’t need focus. Terminals, previews, and open menus or dialogs keep their own Escape shortcuts. The most recent prompt is selected. Use `↑` and `↓` to choose a turn, then press `Enter` to see the restore options. Press `Esc` to go back to the list or press it again to close. You can also select **Edit from here** under a sent message.
 
-- **Revert and keep changes**: Rewinds the conversation only.
-- **Revert files too**: Restores workspace files to the checkpoint before that message (including your own edits). Only available for worktree threads when no other thread or active session shares that directory.
+Choose an action with the arrow keys and press `Enter` to confirm. Restoring the conversation takes you back to **before** the selected message and returns its prompt and attachments to the composer.
+
+- **Restore conversation only** leaves your files alone.
+- **Restore conversation and code** also restores files to the checkpoint before that message.
+- **Restore code only** keeps the conversation and restores files to that checkpoint.
+- **Fork from here** creates a thread that includes the selected turn.
+- **Compact from here** shortens the selected turn and everything after it in the current context. **Compact earlier context** shortens only the preceding turns. Your next message starts a new provider session with a condensed history built from excerpts, file paths and tool results. Dismiss the notice before sending to cancel. The original transcript and files stay intact.
+
+Both file restore options undo your own edits too. They require a snapshot and an isolated worktree that no other thread or active session shares.
 
 Rewinding removes later messages from the active thread and provider history (requires provider rewind support), but cannot undo external actions or separate provider memory.
 
@@ -106,6 +115,10 @@ On web and desktop, press `Cmd+S` (macOS) or `Ctrl+S` (Windows/Linux) to stash t
 
 - Holds up to 100 prompts in browser storage; stashes are never auto-deleted.
 - Stashes with uploaded files must be restored in their original environment. Uploads expire after 24 hours; use **Attach again** or remove expired files before sending.
+
+## Prompt snippets
+
+Save reusable prompts in **Settings → Chat → Prompt snippets** (or choose **Save draft as prompt snippet** in the command palette). Type `/` anywhere in the composer to search and insert a snippet without sending it, or choose **Insert prompt snippet** from the command palette.
 
 ## Read replies aloud
 

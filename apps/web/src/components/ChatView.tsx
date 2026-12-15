@@ -75,7 +75,7 @@ import type { UsageLimitSourceSnapshots } from "@t3tools/contracts";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
-import { armFreshSession, disarmFreshSession, useFreshSessionArmed } from "./chat/freshSessionArms";
+import { armFreshSession, disarmFreshSession, useFreshSessionArm } from "./chat/freshSessionArms";
 import {
   cancelHeldComposerSend,
   countPreparingComposerImages,
@@ -169,6 +169,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "./chat/composerFocusRedirect";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { WorkspaceMutationIdContext } from "./chat/ChatMarkdownMedia";
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -357,6 +358,10 @@ import {
   BranchRestoreConfirmHost,
   DeviceSetupDialogHost,
   openBranchRestoreConfirm,
+  openPromptHistory,
+  PromptHistoryHost,
+  openRewindPicker,
+  RewindPickerHost,
   PullRequestThreadDialogHost,
   RevertConfirmHost,
 } from "./chat/ChatOverlayHosts";
@@ -452,6 +457,8 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { observeResize } from "~/lib/observeResize";
+import { SessionRecap } from "./chat/SessionRecap";
+import { toggleToolCallVisibility } from "./chat/toolCallVisibilityToggle";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
@@ -946,6 +953,7 @@ export default function ChatView(props: ChatViewProps) {
     setPendingServerThreadStartFromOriginByThreadId,
   ] = useState<Record<string, boolean>>({});
   const legendListRef = useRef<LegendListRef | null>(null);
+  const turnNavigationRef = useRef<((direction: "previous" | "next") => boolean) | null>(null);
   const conversationArea = workspaceAreaProps("conversation", 1, gt`Conversation`);
   const [composerOverlayElement, setComposerOverlayElement] = useState<HTMLDivElement | null>(null);
   const [composerTimelineInset, setComposerTimelineInset] = useState(0);
@@ -2187,8 +2195,9 @@ export default function ChatView(props: ChatViewProps) {
       showEnvironmentIndicator: showComposerEnvironmentIndicator || themeUsesCenteredFooter,
       showSessionStats: themeUsesCenteredFooter || hasComposerSessionStats,
     });
-  const centeredComposerFooter =
-    isServerThread && showComposerContextStrip && themeUsesCenteredFooter;
+  const centeredComposerFooter = showComposerContextStrip && themeUsesCenteredFooter;
+  const permissionsShownInStrip =
+    showComposerContextStrip && !isServerThread && !centeredComposerFooter;
   const terminalShortcutLabelOptions = {
     context: {
       terminalFocus: true,
@@ -2975,7 +2984,8 @@ export default function ChatView(props: ChatViewProps) {
   });
   const freshSessionAvailable =
     activeMessageCount > 0 && serverConfig?.environment.capabilities.freshContext === true;
-  const freshSessionArmed = useFreshSessionArmed(routeThreadKey);
+  const freshArm = useFreshSessionArm(routeThreadKey);
+  const freshSessionArmed = freshArm !== undefined;
   const freshSessionPending = freshSessionAvailable && freshSessionArmed;
   const pendingHandoffSelection =
     (composerModelSelectionApplies ? composerSelectedModelSelection : null) ??
@@ -3033,7 +3043,7 @@ export default function ChatView(props: ChatViewProps) {
       ? activeContextWindow.usedTokens
       : null;
   const footerContextWindow =
-    centeredComposerFooter && pendingHandoff === null && !freshSessionArmed
+    isServerThread && centeredComposerFooter && pendingHandoff === null && !freshSessionArmed
       ? activeContextWindow
       : null;
   const [fullHistoryThreadKeys, setFullHistoryThreadKeys] = useState<ReadonlySet<string>>(
@@ -3175,7 +3185,13 @@ export default function ChatView(props: ChatViewProps) {
     // An approval's feedback goes to that approval; the armed session waits for the next message.
     const freshSessionItems =
       freshSessionPending && activePendingApproval === null
-        ? [freshSessionBannerItem(() => disarmFreshSession(routeThreadKey), messages)]
+        ? [
+            freshSessionBannerItem(
+              () => disarmFreshSession(routeThreadKey),
+              messages,
+              freshArm?.range !== undefined,
+            ),
+          ]
         : [];
     const heldSendItems = composerSendHeld
       ? [
@@ -3290,7 +3306,22 @@ export default function ChatView(props: ChatViewProps) {
     if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
   });
 
+  const canRewind =
+    isServerThread &&
+    activeThreadKey === routeThreadKey &&
+    !isWorking &&
+    supportsConversationRollback &&
+    !isRevertingCheckpoint &&
+    !activeEnvironmentUnavailable &&
+    !composerSendHeld &&
+    activePendingApproval === null;
   useChatShortcuts({
+    rewind: canRewind
+      ? {
+          threadKey: routeThreadKey,
+          open: openRewindPicker,
+        }
+      : undefined,
     enabled: activeThreadId !== null && !backgroundThread,
     embedded,
     composerElement: composerOverlayElement,
@@ -3314,6 +3345,46 @@ export default function ChatView(props: ChatViewProps) {
       },
       "thread.copyReference": ({ event }) => {
         if (!event.repeat) copyActiveThreadReference();
+      },
+      "chat.promptHistory": ({ event }) => {
+        if (
+          event.repeat ||
+          event.isComposing ||
+          event.keyCode === 229 ||
+          ownerDocument.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)
+        )
+          return;
+        openPromptHistory(routeThreadKey);
+      },
+      "chat.toggleToolCallVisibility": ({ event }) => {
+        if (
+          event.repeat ||
+          event.isComposing ||
+          event.keyCode === 229 ||
+          ownerDocument.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)
+        )
+          return;
+        toggleToolCallVisibility();
+      },
+      "chat.previousTurn": ({ event }) => {
+        if (
+          event.repeat ||
+          event.isComposing ||
+          event.keyCode === 229 ||
+          ownerDocument.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)
+        )
+          return;
+        turnNavigationRef.current?.("previous");
+      },
+      "chat.nextTurn": ({ event }) => {
+        if (
+          event.repeat ||
+          event.isComposing ||
+          event.keyCode === 229 ||
+          ownerDocument.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)
+        )
+          return;
+        turnNavigationRef.current?.("next");
       },
       "chat.find": () => {
         if (!isServerThread || serverConfig?.threadFind !== true || activeThreadKey === null)
@@ -4101,6 +4172,18 @@ export default function ChatView(props: ChatViewProps) {
           </header>
         )}
 
+        {settings.sessionRecap && isServerThread && !backgroundThread && (
+          <SessionRecap
+            key={routeThreadKey}
+            thread={routeThreadRef}
+            approvalAt={activePendingApproval?.createdAt}
+            questionAt={activePendingUserInput?.createdAt}
+            completedAt={
+              activeLatestRun?.status === "completed" ? activeLatestRun.completedAt : null
+            }
+            onJump={() => scrollToEnd(true)}
+          />
+        )}
         <div className="relative flex min-h-0 min-w-0 flex-1">
           <ThreadFindCanvas
             findOptions={{
@@ -4214,6 +4297,7 @@ export default function ChatView(props: ChatViewProps) {
                     )
                   }
                   listRef={legendListRef}
+                  turnNavigationRef={turnNavigationRef}
                   runs={serverProjection?.runs ?? []}
                   latestRun={activeActivityRun}
                   announcedRun={announcedRun(activeActivityRun, serverProjection?.runs ?? [])}
@@ -4386,9 +4470,7 @@ export default function ChatView(props: ChatViewProps) {
                                 readPromptHistory={readPromptHistory}
                                 contextWindow={pendingHandoff === null ? activeContextWindow : null}
                                 contextBreakdownSource={contextBreakdownSource}
-                                contextMeterInStrip={
-                                  themeUsesCenteredFooter && showComposerContextStrip
-                                }
+                                contextMeterInStrip={centeredComposerFooter}
                                 forceExpandedOnMobile={
                                   forceExpandedMobileComposer && isDraftHeroState
                                 }
@@ -4485,9 +4567,7 @@ export default function ChatView(props: ChatViewProps) {
                                   (activeThreadShell ?? activeThread)?.pullRequests
                                 }
                                 onComposerOverlayHeightChange={publishComposerOverlayHeightStable}
-                                permissionsShownInStrip={
-                                  showComposerContextStrip && !isServerThread
-                                }
+                                permissionsShownInStrip={permissionsShownInStrip}
                                 promptRef={promptRef}
                                 composerImagesRef={composerImagesRef}
                                 composerFilesRef={composerFilesRef}
@@ -4591,7 +4671,7 @@ export default function ChatView(props: ChatViewProps) {
                                   availableEnvironments={logicalProjectEnvironments}
                                   trailing={
                                     <>
-                                      {!isServerThread ? (
+                                      {permissionsShownInStrip ? (
                                         <ComposerContextPermissions
                                           environmentId={environmentId}
                                           runtimeMode={runtimeMode}
@@ -4856,12 +4936,57 @@ export default function ChatView(props: ChatViewProps) {
         </ChatRightPanel>
       ) : null}
 
+      <PromptHistoryHost
+        threadKey={routeThreadKey}
+        thread={routeThreadRef}
+        read={readPromptHistory}
+        insert={({ prompt, mentions }) => {
+          if (pendingUserInputs.length || activePendingApproval || backgroundThread) return false;
+          const store = useComposerDraftStore.getState();
+          const current = store.getComposerDraft(composerDraftTarget)?.prompt;
+          if (!composerRef.current?.insertTextAtEnd(current ? "\n\n" + prompt : prompt))
+            return false;
+          store.addThreadContexts(composerDraftTarget, mentions.threadContexts, {
+            appendReference: false,
+          });
+          store.addEnvironmentContexts(composerDraftTarget, mentions.environmentContexts, {
+            appendReference: false,
+          });
+          return true;
+        }}
+      />
+      <RewindPickerHost
+        threadKey={routeThreadKey}
+        timelineEntries={timelineEntries}
+        checkpoints={turnDiffSummaries}
+        history={threadHistoryControls}
+        threadStartCheckpointAvailable={threadStartCheckpointAvailable}
+        availableRevertTurnCounts={availableRevertTurnCounts}
+        latestRun={activeActivityRun}
+        runningRunId={activeRunningTurnId}
+        timestampFormat={timestampFormat}
+        onSelect={onRevertTimelineTurnStable}
+      />
       <RevertConfirmHost
         threadKey={routeThreadKey}
         environmentId={environmentId}
         taskFolderPath={activeThreadWorktreePath}
         projection={serverProjection}
         worktreePath={activeThread?.worktreePath ?? null}
+        expanded={serverConfig?.environment.capabilities.rewindActions === true}
+        onFork={
+          embedded
+            ? undefined
+            : (runId) => void onForkFromRunStable({ sourceThreadId: threadId, runId })
+        }
+        onCompact={
+          freshSessionAvailable
+            ? (range) => {
+                armFreshSession(routeThreadKey, range);
+                focusComposerStable();
+              }
+            : undefined
+        }
         onConfirm={onConfirmRevertStable}
       />
       {embedded ? null : <LinkPullRequestDialogHost />}

@@ -34,6 +34,10 @@ export type ThreadActionMenuId =
   | "copy-branch"
   | "copy-thread"
   | "copy-thread-id"
+  | "copy-markdown"
+  | "export-markdown"
+  | "export-markdown:dialogue"
+  | "export-markdown:with-tools"
   | "archive"
   | "delete";
 
@@ -176,6 +180,10 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "copy-branch",
     "copy-thread",
     "copy-thread-id",
+    "copy-markdown",
+    "export-markdown",
+    "export-markdown:dialogue",
+    "export-markdown:with-tools",
   ].includes(action);
 }
 
@@ -684,7 +692,27 @@ export function buildThreadActionMenuItems(
       id: "copy",
       label: resolve(msg({ context: "submenu of other things to copy" })`Copy other`),
       icon: "copy",
-      children: copyChildren(state.branch, resolve),
+      children: [
+        ...copyChildren(state.branch, resolve),
+        { id: "copy-markdown", label: resolve(msg("Markdown")), icon: "file-text" },
+      ],
+    },
+    {
+      id: "export-markdown",
+      label: resolve(msg("Export Markdown")),
+      icon: "download",
+      children: [
+        {
+          id: "export-markdown:dialogue",
+          label: resolve(msg("Conversation only")),
+          icon: "file-text",
+        },
+        {
+          id: "export-markdown:with-tools",
+          label: resolve(msg("Include tool summary")),
+          icon: "file-text",
+        },
+      ],
     },
     { id: "project-settings", label: resolve(msg("Project settings")), icon: "settings" },
     {

@@ -64,6 +64,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
   type SyntheticEvent,
 } from "react";
 import {
@@ -374,6 +375,7 @@ interface MessagesTimelineProps {
   findQuery?: string;
   activeFindMatch?: ThreadFindMatch | null;
   findNavigationId?: number;
+  turnNavigationRef?: RefObject<((direction: "previous" | "next") => boolean) | null>;
 }
 
 export function MessagesTimeline(props: MessagesTimelineProps) {
@@ -481,6 +483,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   emptyPlaceholderInset,
   topFadeEnabled = false,
   historyControls,
+  turnNavigationRef,
 }: MessagesTimelineProps) {
   const windowsHost =
     useAtomValue(serverEnvironment.configValueAtom(activeThreadEnvironmentId))?.environment.platform
@@ -1048,6 +1051,49 @@ const ConversationTimeline = memo(function ConversationTimeline({
         viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1,
     );
   });
+
+  const scrollToTurnItem = useStableCallback((item: { readonly rowIndex: number }) => {
+    navigateTimeline();
+    void listRef.current?.scrollToIndex({
+      index: item.rowIndex,
+      animated: !prefersReducedMotion,
+      viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
+    });
+  });
+
+  const jumpToAdjacentTurn = useStableCallback((direction: "previous" | "next"): boolean => {
+    if (minimapItems.length === 0) return false;
+    const resolvedCurrent =
+      minimapCurrentIndex !== null &&
+      minimapCurrentIndex >= 0 &&
+      minimapCurrentIndex < minimapItems.length
+        ? minimapCurrentIndex
+        : null;
+    const target =
+      direction === "previous"
+        ? resolvedCurrent !== null
+          ? minimapItems[resolvedCurrent - 1]
+          : minimapItems[minimapItems.length - 1]
+        : resolvedCurrent !== null
+          ? minimapAtEnd
+            ? undefined
+            : minimapItems[resolvedCurrent + 1]
+          : minimapItems[0];
+    if (!target) return false;
+    scrollToTurnItem(target);
+    return true;
+  });
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- exposes turn navigation handler to ChatView shortcut listener
+  useEffect(() => {
+    if (!turnNavigationRef) return;
+    turnNavigationRef.current = jumpToAdjacentTurn;
+    return () => {
+      if (turnNavigationRef.current === jumpToAdjacentTurn) {
+        turnNavigationRef.current = null;
+      }
+    };
+  }, [turnNavigationRef, jumpToAdjacentTurn]);
 
   const minimapRefreshFrameRef = useRef<number | null>(null);
   const scheduleMinimapRefresh = useStableCallback(() => {
@@ -1901,14 +1947,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
               atEnd={minimapAtEnd}
               stripMap={minimapStripMap}
               onWheel={forwardMinimapWheel}
-              onSelect={(item) => {
-                navigateTimeline();
-                void listRef.current?.scrollToIndex({
-                  index: item.rowIndex,
-                  animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-                  viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
-                });
-              }}
+              onSelect={scrollToTurnItem}
             />
           </TooltipScrollDismissArea>
         </TimelineRowActivityCtx>

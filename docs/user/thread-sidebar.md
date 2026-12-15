@@ -43,6 +43,12 @@ If a turn fails because its workspace folder is missing, T3 pauses sending and s
 
 On web and desktop, **Needs you** appears above the thread list when a connected environment has a thread waiting for your approval or answer. Select **Handle next** to open the thread that has been waiting longest, even when the list is collapsed or the sidebar is filtered to another project or environment. To choose a different thread, expand the list to see the request, its machine, and how long it has been waiting. Opening a thread keeps its request pending until you answer it. When you handle the last request, the section disappears. The next batch starts collapsed.
 
+Press `Alt+A` (`thread.nextAttention`) to visit another pending request. After the last request, the shortcut opens the oldest unread completed thread. It skips the current thread.
+
+Press `Alt+W` (`thread.switchPrevious`) to toggle back and forth between the current thread and the most recently visited thread across projects and machines.
+
+When you return to a chat after at least three minutes away, a short recap shows new requests or the latest reply. Select it to jump to the end. Turn off **Settings → Chat → Session recap** to hide it.
+
 ### Working section (beta)
 
 Enabled by default (**Settings → General → Working section**, per device). Unpinned threads that are actively running—or waiting on subagents, watched PRs, or monitors—collapse into a **Working** section below Active, and return to the top of Active when they finish, fail, or need input. Threads in a group (beta) stay with their group in Active or Pinned.
@@ -110,7 +116,7 @@ The server automatically links open PRs matching an unsettled thread's branch. O
 ## Find and reference work
 
 - **Command palette** (`Cmd/Ctrl+K`): Searches threads across connected environments by title, branch, PR, project, and message contents (use `"exact phrase"` for exact matches). On mobile, use the thread list search (or `Cmd+K` on iPad with a keyboard).
-- **Copy reference**: Copies the linked PR URL if one exists, otherwise a thread link that pastes into any composer as a thread chip. Use **Copy link** in the thread menu (or **Copy thread** on mobile) to force a thread link, or **Copy other → Thread ID** for scripts and the `t3` CLI.
+- **Copy reference**: Copies the linked PR URL if one exists, otherwise a thread link that pastes into any composer as a thread chip. Use **Copy link** (or **Copy thread** on mobile) to force a thread link, **Copy other → Markdown** to copy the conversation as Markdown, **Export Markdown** to download a `.md` file (dialogue only or with tool summaries), or **Thread ID** for scripts and the `t3` CLI.
 
 ## Usage limits, subagents, and thread details
 
