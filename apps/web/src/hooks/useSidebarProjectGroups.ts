@@ -4,7 +4,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import {
   filterSidebarEnvironmentItems,
   orderItemsByPreferredIds,
-  sortSidebarV2ProjectGroups,
+  sortSidebarProjectGroups,
 } from "../components/Sidebar.logic";
 import {
   getProjectOrderKey,
@@ -50,5 +50,5 @@ export function useSidebarProjectGroups(environmentScopeId: EnvironmentId | null
     },
     resolve,
   );
-  return sortSidebarV2ProjectGroups(unsortedGroups, threads, sortOrder, delegatedUnderParent);
+  return sortSidebarProjectGroups(unsortedGroups, threads, sortOrder, delegatedUnderParent);
 }

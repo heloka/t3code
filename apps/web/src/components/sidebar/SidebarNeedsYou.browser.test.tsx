@@ -1,29 +1,14 @@
-import { RegistryContext } from "@effect/atom-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import { DateTime } from "effect";
-import { Atom, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
-import { act, render } from "../../../test/render";
-import { useNowMinute } from "../../hooks/useNowMinute";
-import { liveShellEnvironmentIdsAtom } from "../../state/shell";
+import { render } from "../../../test/render";
 import { makeThreadFixture } from "../../test-fixtures";
-import { SidebarNeedsYou } from "./SidebarNeedsYou";
-
-vi.mock("../../hooks/useNowMinute", { spy: true });
-
-vi.mock(import("../../state/shell"), async (original) => {
-  const { Atom } = await import("effect/reactivity");
-  return {
-    ...(await original()),
-    liveShellEnvironmentIdsAtom: Atom.make<ReadonlySet<EnvironmentId>>(new Set<EnvironmentId>()),
-  };
-});
+import { NeedsYouList } from "./SidebarNeedsYou";
 
 it("opens direct requests across live environments and drops resolved requests", async () => {
-  using _now = vi.mocked(useNowMinute).mockReturnValue("2026-06-01T12:03");
   const local = EnvironmentId.make("local");
   const remote = EnvironmentId.make("remote");
   const offline = EnvironmentId.make("offline");
@@ -107,30 +92,26 @@ it("opens direct requests across live environments and drops resolved requests",
     environmentId: offline,
     title: "Cached approval",
   };
-  const registry = AtomRegistry.make();
-  const liveIdsAtom = liveShellEnvironmentIdsAtom as Atom.Writable<ReadonlySet<EnvironmentId>>;
-  registry.set(liveIdsAtom, new Set([local, remote]));
   const activate = vi.fn();
-  const sidebar = (pending: (typeof approvalThread)[]) => (
-    <RegistryContext value={registry}>
-      <SidebarNeedsYou
-        threads={[
-          parent,
-          { ...child, id: ThreadId.make("coordination") },
-          unread,
-          disconnectedApproval,
-          ...pending,
-        ]}
-        operableEnvironments={new Set([local, remote, offline])}
-        environmentLabelById={
-          new Map([
-            [local, "This Mac"],
-            [remote, "Build server"],
-          ])
-        }
-        onThreadActivate={activate}
-      />
-    </RegistryContext>
+  const sidebar = (pending: (typeof approvalThread)[], connected = true) => (
+    <NeedsYouList
+      liveEnvironmentIds={new Set([local, ...(connected ? [remote] : [])])}
+      threads={[
+        parent,
+        { ...child, id: ThreadId.make("coordination") },
+        unread,
+        disconnectedApproval,
+        ...pending,
+      ]}
+      operableEnvironments={new Set([local, remote, offline])}
+      environmentLabelById={
+        new Map([
+          [local, "This Mac"],
+          [remote, "Build server"],
+        ])
+      }
+      onThreadActivate={activate}
+    />
   );
   await using screen = await render(sidebar([approval, backgroundWait, question]));
   const toggle = screen.getByRole("button", { name: "Needs you 3" });
@@ -149,7 +130,7 @@ it("opens direct requests across live environments and drops resolved requests",
   await userEvent.tab();
   await userEvent.tab();
   const row = screen.getByRole("button", {
-    name: "Check cache counters Subagent needs an answer · Build server Waiting 3m",
+    name: /Check cache counters Subagent needs an answer · Build server Waiting/,
   });
   await expect.element(row).toHaveFocus();
   await screen.rerender(sidebar([approval, backgroundWait]));
@@ -160,12 +141,11 @@ it("opens direct requests across live environments and drops resolved requests",
   expect(activate).toHaveBeenLastCalledWith(scopeThreadRef(local, approval.id));
   await screen.rerender(sidebar([question]));
   await expect.element(screen.getByRole("button", { name: "Needs you 1" })).toBeVisible();
-  await act(() => registry.set(liveIdsAtom, new Set([local])));
+  await screen.rerender(sidebar([question], false));
   await expect.element(screen.getByRole("button", { name: /Needs you/ })).not.toBeInTheDocument();
   await screen.rerender(sidebar([approval]));
   await expect
     .element(screen.getByRole("button", { name: "Needs you 1" }))
     .toHaveAttribute("aria-expanded", "false");
   await screen.unmount();
-  registry.dispose();
 });

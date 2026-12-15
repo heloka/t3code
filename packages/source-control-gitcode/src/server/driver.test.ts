@@ -1,7 +1,7 @@
 import { assert, it } from "@effect/vitest";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { SourceControlRateLimit } from "@t3tools/source-control-core/server/SourceControlRateLimit";
+import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import { recognizeRemoteWith } from "@t3tools/source-control-core/shared/definition";
 import * as TestHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import * as Context from "effect/Context";
@@ -142,8 +142,8 @@ it.effect("uses the Git credential helper and browses paged GitCode requests and
         Layer.succeed(HttpClient.HttpClient, http),
         Layer.succeed(HostProcess.Environment, {}),
         Layer.succeed(HostProcess.HomeDirectory, "/server-home"),
-        Layer.mock(Digest.Digest)({}),
-        Layer.mock(SourceControlRateLimit)({}),
+        Digest.layerWebCrypto,
+        SourceControlRateLimit.layer,
         FileSystem.layerNoop({}),
         FeatureFlags.layerTest(),
       ),

@@ -38,7 +38,7 @@ const SIDE_CHAT_PANE_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "rightPanel.close",
   "rightPanel.toggleMaximized",
 ]);
-/** A side chat's own commands, run from anywhere in its pane: its find, copy, and queue. */
+/** A side chat's own commands, run from anywhere in its pane. */
 const SIDE_CHAT_OWN_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "chat.find",
   "thread.copyReference",
@@ -46,6 +46,7 @@ const SIDE_CHAT_OWN_COMMANDS: ReadonlySet<KeybindingCommand> = new Set([
   "chat.toggleToolCallVisibility",
   "chat.previousTurn",
   "chat.nextTurn",
+  "thread.toggleRead",
   "thread.steerQueuedMessage",
   "thread.editQueuedMessage",
 ]);
@@ -64,6 +65,15 @@ const embeddedPanes = new Set<Element>();
 
 function isInsidePortalledPopup(target: Element): boolean {
   return isInsideComposerFloatingLayer(target) || target.closest(PORTALLED_POPUP) !== null;
+}
+
+// ProseMirror calls preventDefault on every Escape its editor receives, acting on it or not, so
+// there it says nothing; the composer stops propagation when Escape dismisses something.
+function isEscapeHandled(event: KeyboardEvent): boolean {
+  return (
+    event.defaultPrevented &&
+    !(isElementOfAnyWindow(event.target) && event.target.classList.contains("ProseMirror"))
+  );
 }
 
 function trackPopupOwner(target: EventTarget | null) {
@@ -255,7 +265,7 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
     if (
       event.key !== "Escape" ||
       (!embedded && !input.enabled) ||
-      event.defaultPrevented ||
+      isEscapeHandled(event) ||
       event.isComposing ||
       event.keyCode === 229 ||
       isCommandPaletteOpen(view) ||

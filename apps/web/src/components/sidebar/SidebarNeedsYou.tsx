@@ -151,18 +151,25 @@ export function nextAttentionThread(
   return unread ?? pending.find((item) => item.key !== currentKey)?.ref ?? null;
 }
 
-export function SidebarNeedsYou({
-  threads,
-  operableEnvironments,
-  environmentLabelById,
-  onThreadActivate,
-}: {
+interface NeedsYouProps {
   threads: ReadonlyArray<EnvironmentThreadShell>;
   operableEnvironments: ReadonlySet<EnvironmentId>;
   environmentLabelById: ReadonlyMap<EnvironmentId, string>;
   onThreadActivate: (ref: ScopedThreadRef) => void;
-}) {
+}
+
+export function SidebarNeedsYou(props: NeedsYouProps) {
   const liveEnvironmentIds = useAtomValue(liveShellEnvironmentIdsAtom);
+  return <NeedsYouList {...props} liveEnvironmentIds={liveEnvironmentIds} />;
+}
+
+export function NeedsYouList({
+  threads,
+  operableEnvironments,
+  environmentLabelById,
+  onThreadActivate,
+  liveEnvironmentIds,
+}: NeedsYouProps & { liveEnvironmentIds: ReadonlySet<EnvironmentId> }) {
   const items = pendingAttentionItems(threads, operableEnvironments, liveEnvironmentIds);
   const next = items[0];
   if (next === undefined) return null;

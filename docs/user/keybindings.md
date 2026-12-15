@@ -10,10 +10,6 @@ To free a default shortcut, choose **Unassign** from its row menu (**Reset to de
 
 | Action                      | Default           | Notes                                                                                                                                    |
 | --------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Open rewind                 | `Esc` twice       | With an empty composer in an idle thread, opens [rewind](./composer.md#edit-an-earlier-prompt).                                          |
-| Toggle execution details    | `Alt+V`           | Switches between Zen view and your last detailed tool-call visibility mode.                                                              |
-| Jump to previous/next turn  | `Alt+[` / `Alt+]` | Moves between user turns in the active conversation timeline.                                                                            |
-| Switch to previous thread   | `Alt+W`           | Toggles back and forth between the current thread and the most recently visited thread.                                                  |
 | Start / finish dictation    | `mod+shift+d`     | `Esc` discards. See [Voice input](./voice-input.md).                                                                                     |
 | Opposite queue/steer action | `mod+Enter`       | Uses the non-default follow-up behavior while a turn runs.                                                                               |
 | Start thread in background  | `mod+Alt+Enter`   | Also `mod+Enter` in a new thread; opens a fresh draft immediately.                                                                       |
@@ -21,10 +17,14 @@ To free a default shortcut, choose **Unassign** from its row menu (**Reset to de
 | Send first queued message   | `Ctrl+Enter`      | Empty or unfocused composer on Windows/Linux; `mod+Shift+Enter` also works while typing. Steers if running, or starts a turn if stopped. |
 | Pick model                  | `mod+shift+m`     | `mod+shift+up/down` switches providers inside the picker.                                                                                |
 | Pick host / environment     | `mod+shift+h`     | Bind **Composer: Cycle Host** to step without a menu.                                                                                    |
-| Pick effort                 | `mod+shift+e`     | Bind **Increase/Decrease Effort** to step without a menu.                                                                                |
+| Pick effort                 | `mod+shift+e`     | Use `ctrl+shift+,` to decrease effort or `ctrl+shift+.` to increase it without opening the picker. Use Control on Mac too.               |
 | Pick permissions            | `mod+shift+a`     |                                                                                                                                          |
 | Pick workspace mode         | `mod+shift+x`     | `mod+shift+l` reuses the previous worktree directly.                                                                                     |
 | Pick Git branch             | `mod+shift+g`     |                                                                                                                                          |
+| Open rewind                 | `Esc` twice       | With an empty composer in an idle thread, opens [rewind](./composer.md#edit-an-earlier-prompt).                                          |
+| Toggle execution details    | `Alt+V`           | Switches between Zen view and your last detailed tool-call visibility mode.                                                              |
+| Jump to previous/next turn  | `Alt+[` / `Alt+]` | Moves between user turns in the active conversation timeline.                                                                            |
+| Switch to previous thread   | `Alt+W`           | Toggles back and forth between the current thread and the most recently visited thread.                                                  |
 
 Configure whether `Enter` sends or requires `mod+Enter` in **Settings → Chat → Send shortcut** (`Shift+Enter` always inserts a newline).
 
@@ -90,9 +90,11 @@ The last matching rule in `keybindings.json` wins, even across different command
 - `thread.stop` (`Escape`): Interrupts the running turn when no dialog, menu, Find bar, or text input (except an empty composer) has focus.
 - `thread.popout` (desktop only) opens the thread in its own window or returns it to the main window. Enable **Settings → Labs → Thread pop-out windows** and assign a shortcut to use it.
 - `thread.regenerateTitle`: Regenerates the focused thread's title (unbound by default).
+- `thread.toggleRead` (unbound by default): Marks the focused thread's latest result read or unread.
 - `chat.citeSelection`: Cites the text selected in an assistant message, like clicking **Cite** (unbound by default).
 - `thread.undo` (`mod+z`): Undoes recent sidebar actions (unpin, settle, snooze, archive, discard draft) within 5 seconds, including consecutive actions of the same kind.
 - `navigation.back` (`mod+[`) / `navigation.forward` (`mod+]`): Moves through visited pages.
+- `thread.recent.next` (`ctrl+tab`) / `thread.recent.previous` (`ctrl+shift+tab`): Switches between recently used threads in this window. A quick press returns to the previous thread; hold Ctrl to see the list, press Tab to move, and release to open (Escape cancels). On by default in the desktop app only, because browsers reserve `Ctrl+Tab`; in a browser, bind another Ctrl shortcut. A binding without Ctrl switches straight to the previous thread.
 - `chat.new` / `chat.newLocal` / `chat.newWithoutProject` (`mod+alt+n`): Start new threads using your [new-thread defaults](./thread-sidebar.md#start-a-thread) or [without a project](./thread-sidebar.md#start-without-a-project).
 
 ## Reserved and platform shortcuts

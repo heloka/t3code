@@ -98,7 +98,7 @@ import { LIVE_REFRESH_MIN_INTERVAL_MS, useLiveRefresh } from "../hooks/useLiveRe
 import {
   useProject,
   useThreadCheckpointSummaries,
-  useQuietThreadShell,
+  useThreadWorkspace,
   useQuietThreadVisibleTurnItems,
   useQuietThreadProjection,
 } from "../state/entities";
@@ -117,7 +117,6 @@ import { Button, InlineButton } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { toastManager } from "./ui/toast";
 import { requestConfirmDialog } from "~/confirmDialog";
-import { m } from "~/i18n/messages";
 import { ToggleGroup, Toggle } from "./ui/toggle-group";
 import { Switch } from "./ui/switch";
 import {
@@ -440,14 +439,21 @@ export default function DiffPanel({
   const [openCommitMenu, setOpenCommitMenu] = useState<ReviewBranchCommitsResult | null>(null);
 
   const activeThreadId = threadRef?.threadId ?? null;
-  const serverThread = useQuietThreadShell(threadRef);
+  const serverThreadWorkspace = useThreadWorkspace(threadRef);
   // A new thread has no server thread yet; its draft names the checkout to diff.
   const draftThread = useComposerDraftStore((store) =>
     threadRef === null && typeof composerDraftTarget === "string"
       ? store.getDraftSession(composerDraftTarget)
       : null,
   );
-  const activeThread = serverThread ?? draftThread;
+  const activeThread =
+    threadRef !== null && serverThreadWorkspace !== null
+      ? {
+          environmentId: threadRef.environmentId,
+          projectId: serverThreadWorkspace.projectId,
+          worktreePath: serverThreadWorkspace.worktreePath,
+        }
+      : draftThread;
   const panelThreadRef =
     threadRef ??
     (draftThread ? scopeThreadRef(draftThread.environmentId, draftThread.threadId) : null);
@@ -951,7 +957,12 @@ export default function DiffPanel({
       : null;
   const renderablePatch =
     shownSections.length > 0
-      ? getRenderablePatchSections(shownSections, `diff-panel:${resolvedTheme}`)
+      ? getRenderablePatchSections(
+          shownSections,
+          `diff-panel:${resolvedTheme}`,
+          undefined,
+          messages,
+        )
       : getRenderablePatch(
           lazySource ? undefined : selectedPatch,
           `diff-panel:${resolvedTheme}`,
@@ -1401,7 +1412,7 @@ export default function DiffPanel({
       void (async () => {
         const confirmed =
           (await requestConfirmDialog(
-            m(
+            messages(
               msg`Discard all uncommitted changes in ${{ path: filePath }}? Staged and unstaged edits will be reverted, and an untracked file will be deleted.`,
             ),
             {
@@ -1423,10 +1434,10 @@ export default function DiffPanel({
           if (isAtomCommandInterrupted(result)) return;
           toastManager.add({
             type: "error",
-            title: m(msg("Failed to discard file changes")),
+            title: messages(msg("Failed to discard file changes")),
             description:
-              thrownErrorMessage(squashAtomCommandFailure(result), m) ??
-              m(msg("An error occurred.")),
+              thrownErrorMessage(squashAtomCommandFailure(result), messages) ??
+              messages(msg("An error occurred.")),
           });
           return;
         }
@@ -1436,7 +1447,7 @@ export default function DiffPanel({
         refreshDiffFromUserAction();
         toastManager.add({
           type: "success",
-          title: m(msg`Discarded changes in ${{ path: filePath }}`),
+          title: messages(msg`Discarded changes in ${{ path: filePath }}`),
         });
       })();
     },
