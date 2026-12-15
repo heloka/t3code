@@ -109,6 +109,7 @@ function makeTestWorkflowService(
     remoteExists: () => unimplemented("remoteExists"),
     remoteBranchExists: () => unimplemented("remoteBranchExists"),
     resolvePrimaryRemoteName: () => unimplemented("resolvePrimaryRemoteName"),
+    discardFile: () => unimplemented("discardFile"),
     resolvePublishedBranchRef: () => unimplemented("resolvePublishedBranchRef"),
     resolveRemoteTrackingCommit: () => unimplemented("resolveRemoteTrackingCommit"),
     resolveWorktreeBaseRemote: () => unimplemented("resolveWorktreeBaseRemote"),
