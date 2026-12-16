@@ -25,7 +25,7 @@ if [[ "$1" != mac ]]; then
   cp "native/resource-monitor/target/$triple/release/t3-resource-monitor$ext" "../monitor/$key/"
   export T3CODE_DESKTOP_REUSE_RESOURCE_MONITOR=true
 fi
-node "${hook[@]}" scripts/build-desktop-artifact.ts --platform "$1" --arch "$arch" --target "$kind" \
+node ${hook[@]+"${hook[@]}"} scripts/build-desktop-artifact.ts --platform "$1" --arch "$arch" --target "$kind" \
   --build-version "$APP_VERSION" --output-dir ../desktop --verbose
 case "$1" in
   mac)
