@@ -3,6 +3,30 @@
     "sha": "137ee10bbe82ada1f9af9b0d325742682f0e4226",
     "version": "0.1.16-preview.20261216.1"
   },
+  "packages": {
+    "0.1.16-preview.20261216.1": {
+      "linux-x64.AppImage": {
+        "sha256": "d8be38eaca6802ee36b255dba6a403c10c9a93336e7bc6fd8c73b869a6cbc6e9",
+        "size": 269054768
+      },
+      "linux-x64.tar.gz": {
+        "sha256": "ca4af07c27363caf6452bc2f5322fb6aca1c697f529cc1bde49f21585f5768d0",
+        "size": 199699899
+      },
+      "mac-arm64.tar.gz": {
+        "sha256": "cb837d2748017f4b829e72d4c7c57ecf7d96e9f0aa9b166adae0fde29bbb7eec",
+        "size": 260449843
+      },
+      "win-x64-desktop.zip": {
+        "sha256": "e8495760a28a38906b1ce4c07dc21a3a38c4f06decf3a608665bdc0f5b8ac5b0",
+        "size": 325102355
+      },
+      "win-x64-server.zip": {
+        "sha256": "50c722675ea7fede6c26a839bfc03af9a363a1d582b8c6ec7a6121f6289020b4",
+        "size": 199234465
+      }
+    }
+  },
   "previous": null,
   "releases": [
     {
@@ -10,5 +34,5 @@
       "version": "0.1.16-preview.20261216.1"
     }
   ],
-  "serial": 1
+  "serial": 2
 }
