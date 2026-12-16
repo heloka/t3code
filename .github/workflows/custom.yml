@@ -34,3 +34,110 @@ jobs:
           test "$(git ls-remote --exit-code origin refs/heads/custom | cut -f1)" = "$source"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "source=$source" >> "$GITHUB_OUTPUT"
+  draft:
+    needs: request
+    if: needs.request.outputs.version != ''
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    outputs:
+      release: ${{ steps.draft.outputs.id }}
+    steps:
+      - id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.request.outputs.version }}
+          SOURCE: ${{ needs.request.outputs.source }}
+        run: |
+          set -euo pipefail
+          tag="custom-v$VERSION"
+          id=$(gh api "repos/$GH_REPO/releases?per_page=100" | jq -r --arg tag "$tag" '.[] | select(.tag_name==$tag) | .id')
+          if [[ -n "$id" ]]; then
+            gh api "repos/$GH_REPO/releases/$id" | jq -e --arg sha "$SOURCE" '.draft and .target_commitish==$sha'
+          else
+            id=$(gh api -X POST "repos/$GH_REPO/releases" -f tag_name="$tag" -f target_commitish="$SOURCE" \
+              -f name="Custom $VERSION" -f body="Unofficial personal build of $SOURCE. These binaries are not notarized or publisher-signed." \
+              -F draft=true -F prerelease=true --jq .id)
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+  build:
+    needs: [request, draft]
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-24.04, platform: linux}
+          - {runner: windows-2025, platform: win}
+          - {runner: macos-15, platform: mac}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          path: control
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.request.outputs.source }}
+          persist-credentials: false
+          path: src
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: src/package.json
+          package-manager-cache: false
+      - name: Install dependencies
+        working-directory: src
+        run: |
+          set -euo pipefail
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            sudo apt-get update
+            sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 imagemagick patchelf
+          fi
+          if [[ "$RUNNER_OS" == Windows ]]; then git config --global core.longpaths true; fi
+          npm install -g "$(node -p 'require("./package.json").packageManager')"
+          pnpm install --frozen-lockfile
+          git diff --exit-code
+      - name: Build custom desktop and server
+        working-directory: src
+        env:
+          APP_VERSION: ${{ needs.request.outputs.version }}
+          SOURCE: ${{ needs.request.outputs.source }}
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: bash ../control/package.sh "${{ matrix.platform }}"
+      - name: Upload only the platform packages to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.request.outputs.version }}
+          RELEASE: ${{ needs.draft.outputs.release }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/releases/$RELEASE" --jq .draft | grep -qx true
+          gh release upload "custom-v$VERSION" packages/* --clobber
+  publish:
+    needs: [request, draft, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Require all five packages and their SHA-256 digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE: ${{ needs.draft.outputs.release }}
+          SOURCE: ${{ needs.request.outputs.source }}
+          VERSION: ${{ needs.request.outputs.version }}
+        run: |
+          set -euo pipefail
+          path="repos/$GH_REPO/releases/$RELEASE"
+          gh api "$path" | jq -e --arg sha "$SOURCE" --arg tag "custom-v$VERSION" '
+             .draft and .prerelease and .target_commitish==$sha and .tag_name==$tag and
+             ([.assets[].name]|sort)==["linux-x64.AppImage","linux-x64.tar.gz","mac-arm64.tar.gz","win-x64-desktop.zip","win-x64-server.zip"] and
+             all(.assets[]; .state=="uploaded" and .size>0 and .size<2147483648 and (.digest|test("^sha256:[0-9a-f]{64}$")))'
+          gh api -X PATCH "$path" -F draft=false -F prerelease=true -f make_latest=false --jq .html_url
