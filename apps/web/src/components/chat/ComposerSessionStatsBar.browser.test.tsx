@@ -208,11 +208,11 @@ it("keeps token and cache stats accessible as the centered footer narrows", asyn
       />
     </ComposerSurface.Shell>,
   );
-  const estimated = screen.getByRole("button", { name: "11.1 tok/s" });
-  await expect.element(estimated).toHaveTextContent("11.1 tok/s");
+  const estimated = screen.getByRole("button", { name: "11 tok/s" });
+  await expect.element(estimated).toHaveTextContent("11 tok/s");
   await estimated.click();
   await expect
-    .element(overview.getByRole("row", { name: "Streaming output rate 11.1 tok/s" }))
+    .element(overview.getByRole("row", { name: "Streaming output rate 11 tok/s" }))
     .toBeVisible();
   await overview.getByText("Streaming output rate").hover();
   await expect.element(page.getByText(/Includes estimates for turns/).first()).toBeVisible();

@@ -174,7 +174,7 @@ export function ComposerSessionStatsBar({
     return wholePercent.format(clamped / 100);
   };
   const formatRate = (value: number | null | undefined) =>
-    value == null ? null : gt`${{ speed: decimal.format(value) }} tok/s`;
+    value == null ? null : gt`${{ speed: integer.format(Math.round(value)) }} tok/s`;
   const formatSeconds = (ms: number | null | undefined) =>
     ms == null ? null : gt`${{ seconds: decimal.format(ms / 1_000) }} s`;
   const formatElapsed = (ms: number | null | undefined) =>
