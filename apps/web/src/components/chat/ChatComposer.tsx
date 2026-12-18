@@ -486,6 +486,7 @@ export interface ChatComposerProps {
   contextWindow: ContextWindowSnapshot | null;
   contextBreakdownSource?: ContextBreakdownSource | null | undefined;
   contextMeterInStrip?: boolean;
+  footerControlsHost?: HTMLDivElement | null;
   forceExpandedOnMobile: boolean;
   projectSelectionRequired: boolean;
 
@@ -3215,7 +3216,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         compatibleRuntimeModeOptions={compatibleRuntimeModeOptions}
         handleRuntimeModeChange={handleRuntimeModeChange}
         composerControlsCollapsed={composerControlsCollapsed}
-        effortDisplay={settings.effortDisplay}
+        effortDisplay={props.footerControlsHost ? "bars" : settings.effortDisplay}
         contextWindow={freshSessionArmed || props.contextMeterInStrip ? null : props.contextWindow}
         contextBreakdownSource={props.contextBreakdownSource}
         permissionsShownInStrip={props.permissionsShownInStrip}
@@ -4515,6 +4516,36 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : shortcutLabelForCommand(keybindings, "thread.stop", {
         context: { composerEmpty: true, turnRunning: true },
       });
+  const footerControlsHost = isComposerCollapsedMobile ? null : props.footerControlsHost;
+  const inlineComposer = footerControlsHost != null;
+  const expandedControls = (
+    <div
+      ref={attachExpandedComposerControls}
+      data-chat-composer-controls="footer"
+      data-chat-composer-footer-controls="true"
+      className="relative flex min-w-0 flex-1 items-center justify-end gap-0.5"
+    >
+      {composerControls}
+    </div>
+  );
+  const attachmentRows = (
+    <div
+      data-chat-composer-attachments
+      className="contents"
+      inert={speechInput.freezesEditor || undefined}
+    >
+      {!isComposerCollapsedMobile && queuedTiles && queuedTiles.length > 0 && (
+        <ComposerQueuedAttachmentRow
+          attachments={queuedTiles}
+          environmentId={environmentId}
+          onOpen={onFileOpen}
+          onRemove={onRemoveEditingQueuedAttachment}
+        />
+      )}
+      {composerAttachmentMediaRow}
+      {composerAttachmentFileList}
+    </div>
+  );
   const composerForm = (
     <form
       ref={composerFormRef}
@@ -4638,6 +4669,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
           <div
             ref={composerSurfaceRef}
             data-chat-composer-surface="true"
+            data-composer-inline={inlineComposer || undefined}
             data-chat-composer-mobile-collapsed={isComposerCollapsedMobile ? "true" : "false"}
             className={cn(
               "rounded-2xl transition-[background-color] duration-200",
@@ -4730,6 +4762,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               </div>
             ) : null}
 
+            {inlineComposer ? attachmentRows : null}
             <div
               ref={(node) => {
                 setComposerMenuAnchor(node);
@@ -4794,19 +4827,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                 />
               </DeferredComposerCommandMenuLayer>
 
-              <div className="contents" inert={speechInput.freezesEditor || undefined}>
-                {!isComposerCollapsedMobile && queuedTiles && queuedTiles.length > 0 && (
-                  <ComposerQueuedAttachmentRow
-                    attachments={queuedTiles}
-                    environmentId={environmentId}
-                    onOpen={onFileOpen}
-                    onRemove={onRemoveEditingQueuedAttachment}
-                  />
-                )}
-                {composerAttachmentMediaRow}
-                {composerAttachmentFileList}
-              </div>
-
+              {inlineComposer ? null : attachmentRows}
               <div
                 className={cn(
                   "relative transition-opacity duration-150",
@@ -4960,23 +4981,23 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     "hidden sm:flex",
                 )}
               >
-                {composerAttachButton ? <div className="me-2">{composerAttachButton}</div> : null}
+                {composerAttachButton ? (
+                  <div data-chat-composer-attach className="me-2">
+                    {composerAttachButton}
+                  </div>
+                ) : null}
                 <div
                   data-chat-composer-actions="right"
+                  data-pending-question={pendingPrimaryAction ? true : undefined}
                   data-chat-composer-transition-actions="true"
                   data-chat-composer-primary-actions-compact={
                     isComposerPrimaryActionsCompact ? "true" : "false"
                   }
                   className="relative flex min-w-0 flex-1 flex-nowrap items-center justify-end gap-2"
                 >
-                  <div
-                    ref={attachExpandedComposerControls}
-                    data-chat-composer-controls="footer"
-                    data-chat-composer-footer-controls="true"
-                    className={cn("relative flex min-w-0 flex-1 items-center justify-end gap-0.5")}
-                  >
-                    {composerControls}
-                  </div>
+                  {inlineComposer
+                    ? createPortal(expandedControls, footerControlsHost)
+                    : expandedControls}
                   <ComposerFooterPrimaryActions
                     // Stop state belongs to one thread; the composer stays mounted across threads.
                     key={`${environmentId}:${activeThreadId ?? "new"}`}

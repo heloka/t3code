@@ -8,6 +8,7 @@ import { defineProject, type TestProjectInlineConfiguration } from "vite-plus/te
 import "vite-plus/test/config";
 import { defineConfig, type Connect, type Plugin } from "vite-plus";
 import * as Hash from "effect/Hash";
+import studioTheme from "./public/themes/t3-neutral-studio-28-b.json" with { type: "json" };
 import pkg from "./package.json" with { type: "json" };
 import pdfjsPkg from "pdfjs-dist/package.json" with { type: "json" };
 
@@ -451,6 +452,7 @@ export default defineConfig(({ command, mode }) => {
       ],
     },
     define: {
+      "import.meta.env.T3CODE_STUDIO_CSS": JSON.stringify(studioTheme.css),
       "import.meta.env.VITE_WS_URL": JSON.stringify(configuredWsUrl ?? ""),
       // Override .env URLs with empty values in single-origin dev so clients use window.location.origin.
       "import.meta.env.VITE_HTTP_URL": JSON.stringify(configuredHttpUrl ?? ""),

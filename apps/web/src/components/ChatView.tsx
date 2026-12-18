@@ -2193,13 +2193,18 @@ export default function ChatView(props: ChatViewProps) {
         );
   const themeUsesCenteredFooter =
     footerTheme?.css?.includes("[data-composer-centered-footer]") === true;
+  const inlineComposer =
+    themeUsesCenteredFooter &&
+    !isMobileViewport &&
+    footerTheme?.css?.includes("[data-composer-inline]") === true;
+  const [footerControlsHost, setFooterControlsHost] = useState<HTMLDivElement | null>(null);
   const hasComposerSessionStats =
     isServerThread &&
     settings.showComposerSessionStats &&
     serverProjection !== null &&
     serverProjection.providerTurns.length > 0;
   const showComposerContextStrip =
-    !embedded &&
+    (!embedded || inlineComposer) &&
     shouldShowComposerContextStrip({
       isDraftHeroState,
       persistInActiveThreads: settings.persistComposerContextStrip,
@@ -4124,6 +4129,14 @@ export default function ChatView(props: ChatViewProps) {
   } = activeThread;
   const detailsTaskList = embedded ? null : findLatestTaskList(serverProjection);
 
+  const footerControls = inlineComposer ? (
+    <div
+      ref={setFooterControlsHost}
+      data-composer-footer-controls-anchor
+      inert={queuedRunEdit.isSaving}
+    />
+  ) : null;
+
   const content = (
     <div
       ref={setWorkspaceLayoutElement}
@@ -4496,6 +4509,7 @@ export default function ChatView(props: ChatViewProps) {
                                 contextWindow={pendingHandoff === null ? activeContextWindow : null}
                                 contextBreakdownSource={contextBreakdownSource}
                                 contextMeterInStrip={centeredComposerFooter}
+                                footerControlsHost={inlineComposer ? footerControlsHost : null}
                                 forceExpandedOnMobile={
                                   forceExpandedMobileComposer && isDraftHeroState
                                 }
@@ -4655,14 +4669,15 @@ export default function ChatView(props: ChatViewProps) {
                                 <BranchToolbar
                                   forceNewWorktree={multipleModelSelections !== null}
                                   centeredFooter={centeredComposerFooter}
+                                  footerControls={footerControls}
                                   ref={branchToolbarRef}
                                   environmentId={activeThread.environmentId}
                                   threadId={activeThread.id}
                                   projectId={activeThread.projectId}
                                   worktreePath={activeThread.worktreePath}
                                   isServerThread={isServerThread}
-                                  showGitControls={workspaceModesOffered}
-                                  showBranchControls={isGitRepo}
+                                  showGitControls={!embedded && workspaceModesOffered}
+                                  showBranchControls={!embedded && isGitRepo}
                                   {...(routeKind === "draft" && draftId ? { draftId } : {})}
                                   onEnvModeChange={onEnvModeChangeStable}
                                   startFromOrigin={startFromOrigin}

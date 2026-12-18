@@ -171,6 +171,7 @@ interface BranchToolbarProps {
   /** Shown at the end of the composer strip, such as the new thread's permissions. */
   trailing?: ReactNode;
   centeredFooter?: boolean;
+  footerControls?: ReactNode;
   availableEnvironments?: readonly EnvironmentOption[];
   onEnvironmentChange?: (environmentId: EnvironmentId) => void;
 }
@@ -372,12 +373,17 @@ const RunContextSelector = memo(function RunContextSelector({
     </>
   );
 
-  const deviceIcon = device ? (
-    autoEnvironmentLabel ? (
-      <ScaleIcon aria-hidden="true" />
-    ) : (
-      <EnvironmentMachineIcon kind={device.machine} aria-hidden="true" />
-    )
+  const deviceContent = device ? (
+    <>
+      {autoEnvironmentLabel ? (
+        <ScaleIcon aria-hidden="true" />
+      ) : (
+        <EnvironmentMachineIcon kind={device.machine} aria-hidden="true" />
+      )}
+      <span data-composer-footer-device-label dir="auto" className="hidden truncate">
+        {autoEnvironmentLabel ?? device.label}
+      </span>
+    </>
   ) : null;
 
   if (device && !canUseDeviceMenu) {
@@ -389,7 +395,7 @@ const RunContextSelector = memo(function RunContextSelector({
           data-composer-footer-device
           data-composer-context-control
         >
-          {deviceIcon}
+          {deviceContent}
         </PopoverTrigger>
         <PopoverPopup
           {...composerFloatingLayerProps}
@@ -443,7 +449,7 @@ const RunContextSelector = memo(function RunContextSelector({
           showWorkspaceMenu && !envModeLocked ? "composer.workspace" : "",
         ].join(" ")}
       >
-        {device ? deviceIcon : triggerContent}
+        {device ? deviceContent : triggerContent}
       </MenuTrigger>
       <MenuPopup
         align="start"
@@ -824,6 +830,7 @@ export const BranchToolbar = memo(function BranchToolbar({
   onEnvironmentChange,
   trailing,
   centeredFooter = false,
+  footerControls,
 }: BranchToolbarProps) {
   const m = useMessages();
   const branchSelectorRef = useRef<BranchToolbarBranchSelectorHandle>(null);
@@ -1083,14 +1090,14 @@ export const BranchToolbar = memo(function BranchToolbar({
       {centeredFooter ? (
         <>
           <div
-            ref={attachStrip}
+            ref={footerControls ? undefined : attachStrip}
             data-compact={labelsOverflow ? "" : undefined}
             data-composer-footer-workspace
           >
             {workspaceControls}
           </div>
           <div data-composer-footer-metrics>{trailing}</div>
-          <div data-composer-footer-controls-anchor aria-hidden="true" />
+          {footerControls ?? <div data-composer-footer-controls-anchor aria-hidden="true" />}
         </>
       ) : (
         <>

@@ -199,7 +199,7 @@ it("keeps token and cache stats accessible as the centered footer narrows", asyn
             id: first,
             status: "completed",
             startedAt: DateTime.makeUnsafe(0),
-            completedAt: DateTime.makeUnsafe(2000),
+            completedAt: DateTime.makeUnsafe(1900),
             firstTokenLatencyMs: 200,
             turnTokenUsage: usage,
           },

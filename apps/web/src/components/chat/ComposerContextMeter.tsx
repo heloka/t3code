@@ -68,6 +68,9 @@ export function ComposerContextMeter({
           <button
             type="button"
             data-composer-context-meter
+            data-context-level={
+              used != null && used >= 80 ? (used >= 90 ? "error" : "warning") : undefined
+            }
             aria-label={label}
             className={cn(
               "inline-flex h-6 shrink-0 cursor-pointer items-center justify-center rounded-md outline-none transition-colors hover:bg-muted-foreground/15 hover:shadow-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",

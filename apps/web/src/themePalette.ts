@@ -252,12 +252,21 @@ function parseStoredTheme(value: unknown): ThemeDefinition | null {
   };
 }
 
+// The composer markup and Studio CSS ship together. Resolve saved copies once
+// at load time, preserving their colors and the separate stacked layout.
+function withStudioLayout(theme: ThemeDefinition): ThemeDefinition {
+  if (theme.id !== "t3-neutral-studio-28-b" && theme.id !== "t3-neutral-studio-28-b-inline") {
+    return theme;
+  }
+  return { ...theme, css: import.meta.env.T3CODE_STUDIO_CSS };
+}
+
 function parseStoredThemes(storedThemes: ReadonlyArray<unknown>): ReadonlyArray<ThemeDefinition> {
   const themes: ThemeDefinition[] = [];
   for (const value of storedThemes) {
     const theme = parseStoredTheme(value);
     if (theme && !themes.some((existing) => existing.id === theme.id)) {
-      themes.push(theme);
+      themes.push(withStudioLayout(theme));
     }
   }
   return themes;
@@ -375,7 +384,8 @@ export function publishedThemeDefinitions(
           colors !== undefined && Object.keys(lenientThemeColorOverrides(colors)).length > 0,
       );
     })
-    .map(environmentThemeDefinition);
+    .map(environmentThemeDefinition)
+    .map(withStudioLayout);
 }
 
 // Every reconnect snapshot delivers a fresh but usually identical array; keeping the
@@ -1399,7 +1409,11 @@ function saveCustomThemes(
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(CUSTOM_THEMES_STORAGE_KEY, JSON.stringify(storedThemes));
-    customThemeLibrarySnapshot = { status: "ready", storedThemes, themes };
+    customThemeLibrarySnapshot = {
+      status: "ready",
+      storedThemes,
+      themes: themes.map(withStudioLayout),
+    };
   } catch (cause) {
     throw new ThemeLibraryStorageError({
       storageKey: CUSTOM_THEMES_STORAGE_KEY,
