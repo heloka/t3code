@@ -43,6 +43,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       release: ${{ steps.draft.outputs.id }}
+      platforms: ${{ steps.draft.outputs.platforms }}
     steps:
       - id: draft
         env:
@@ -54,14 +55,23 @@ jobs:
           set -euo pipefail
           tag="custom-v$VERSION"
           id=$(gh api "repos/$GH_REPO/releases?per_page=100" | jq -r --arg tag "$tag" '.[] | select(.tag_name==$tag) | .id')
+          platforms='[{"runner":"ubuntu-24.04","platform":"linux"},{"runner":"windows-2025","platform":"win"},{"runner":"macos-26","platform":"mac"}]'
           if [[ -n "$id" ]]; then
-            gh api "repos/$GH_REPO/releases/$id" | jq -e --arg sha "$SOURCE" '.draft and .target_commitish==$sha'
+            info=$(gh api "repos/$GH_REPO/releases/$id")
+            jq -e --arg sha "$SOURCE" '.draft and .target_commitish==$sha and .author.login=="github-actions[bot]"' <<<"$info"
+            # When only the Mac package is missing, retry on another hosted image.
+            if jq -e '
+              ([.assets[].name]|sort)==["linux-x64.AppImage","linux-x64.tar.gz","win-x64-desktop.zip","win-x64-server.zip"] and
+              all(.assets[]; .state=="uploaded" and .uploader.login=="github-actions[bot]" and (.digest|test("^sha256:[0-9a-f]{64}$")))' <<<"$info" >/dev/null; then
+              platforms='[{"runner":"macos-15","platform":"mac"}]'
+            fi
           else
             id=$(gh api -X POST "repos/$GH_REPO/releases" -f tag_name="$tag" -f target_commitish="$SOURCE" \
               -f name="Custom $VERSION" -f body="Unofficial personal build of $SOURCE. These binaries are not notarized or publisher-signed." \
               -F draft=true -F prerelease=true --jq .id)
           fi
           echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
   build:
     needs: [request, draft]
     permissions:
@@ -69,10 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - {runner: ubuntu-24.04, platform: linux}
-          - {runner: windows-2025, platform: win}
-          - {runner: macos-26, platform: mac}
+        include: ${{ fromJSON(needs.draft.outputs.platforms) }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     defaults:
@@ -94,6 +101,17 @@ jobs:
         with:
           node-version-file: src/package.json
           package-manager-cache: false
+      - if: matrix.runner == 'macos-15'
+        name: Use Xcode with the macOS 26 SDK
+        run: |
+          set -euo pipefail
+          for dir in /Applications/Xcode_26*.app/Contents/Developer; do
+            if [[ -d "$dir" ]]; then
+              echo "DEVELOPER_DIR=$dir" >> "$GITHUB_ENV"
+              exit 0
+            fi
+          done
+          exit 1
       - name: Install dependencies
         working-directory: src
         run: |
@@ -141,5 +159,5 @@ jobs:
           gh api "$path" | jq -e --arg sha "$SOURCE" --arg tag "custom-v$VERSION" '
              .draft and .prerelease and .target_commitish==$sha and .tag_name==$tag and
              ([.assets[].name]|sort)==["linux-x64.AppImage","linux-x64.tar.gz","mac-arm64.tar.gz","win-x64-desktop.zip","win-x64-server.zip"] and
-             all(.assets[]; .state=="uploaded" and .size>0 and .size<2147483648 and (.digest|test("^sha256:[0-9a-f]{64}$")))'
+             all(.assets[]; .state=="uploaded" and .uploader.login=="github-actions[bot]" and .size>0 and .size<2147483648 and (.digest|test("^sha256:[0-9a-f]{64}$")))'
           gh api -X PATCH "$path" -F draft=false -F prerelease=true -f make_latest=false --jq .html_url
