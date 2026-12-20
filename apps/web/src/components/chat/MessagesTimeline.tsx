@@ -1,3 +1,4 @@
+import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
 import { readAloudSourceAt } from "../../speech/readAloudHighlight";
@@ -33,7 +34,6 @@ import {
   type MessageId,
   type OrchestrationV2TurnItem,
   type RunAttemptId,
-  type ServerProviderSkill,
   type RunId,
   ThreadId,
 } from "@t3tools/contracts";
@@ -61,11 +61,12 @@ import {
   useEffect,
   useEffectEvent,
   useId,
+  useImperativeHandle,
   useRef,
   useState,
   type ComponentRef,
   type ReactNode,
-  type RefObject,
+  type Ref,
   type SyntheticEvent,
 } from "react";
 import {
@@ -104,9 +105,11 @@ import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setu
 import { resolveCitationPhase, type CitedHistory } from "./citationProcedure";
 import {
   resolveTimelineIsAtEnd,
+  resolveTimelineMinimapHasPersistentGutter,
   resolveTimelineMinimapCurrentIndex,
   isTimelineMinimapTurnVisible,
   resolveTimelineMinimapVisibleRange,
+  resolveTimelineMinimapHitStrip,
   TIMELINE_MINIMAP_TARGET_OFFSET,
   timelineTurnFoldRunIdsByEntryId,
   timelineRowHistoryEndOrdinal,
@@ -125,7 +128,6 @@ import { type TimestampFormat } from "@t3tools/contracts/settings";
 import { type HandoffTimelineRun } from "./V2LifecycleRow";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 
-import { forwardWheelToTimeline } from "./timelineMinimapWheel";
 import { TimelineMinimap } from "./TimelineMinimap";
 import {
   type TimelineRowSharedState,
@@ -234,7 +236,7 @@ function TimelineListFooter({
   );
 }
 
-const EMPTY_TIMELINE_SKILLS: ReadonlyArray<ServerProviderSkill> = [];
+const EMPTY_TIMELINE_SKILLS: ReadonlyArray<ProviderMentionSkill> = [];
 const TIMELINE_MAINTAIN_SCROLL_AT_END = {
   animated: false,
   on: {
@@ -358,7 +360,7 @@ interface MessagesTimelineProps {
   resolvedTheme: "light" | "dark";
   timestampFormat: TimestampFormat;
   workspaceRoot: string | undefined;
-  skills?: ReadonlyArray<ServerProviderSkill>;
+  skills?: ReadonlyArray<ProviderMentionSkill>;
   runs: ReadonlyArray<HandoffTimelineRun>;
   anchorMessageId: MessageId | null;
   onAnchorReady: (messageId: MessageId, anchorIndex: number) => void;
@@ -381,7 +383,12 @@ interface MessagesTimelineProps {
   findQuery?: string;
   activeFindMatch?: ThreadFindMatch | null;
   findNavigationId?: number;
-  turnNavigationRef?: RefObject<((direction: "previous" | "next") => boolean) | null>;
+  turnNavigationRef?: Ref<TimelineTurnNavigation>;
+}
+
+export interface TimelineTurnNavigation {
+  /** Jumps like the minimap arrows; false when there is no turn that way. */
+  step(direction: "previous" | "next"): boolean;
 }
 
 export function MessagesTimeline(props: MessagesTimelineProps) {
@@ -492,9 +499,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
   turnNavigationRef,
 }: MessagesTimelineProps) {
   const m = useMessages();
-  const windowsHost =
-    useAtomValue(serverEnvironment.configValueAtom(activeThreadEnvironmentId))?.environment.platform
-      .os === "windows";
+  const windowsHost = useAtomValue(
+    serverEnvironment.configValueAtom(activeThreadEnvironmentId),
+    (config) => config?.environment.platform.os === "windows",
+  );
   const gt = useGT();
   const canvas = use(ChatCanvasTimelineContext);
   const previewEndInset = canvas?.previewEndInset;
@@ -568,6 +576,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const citationThreadRef = parseScopedThreadKey(routeThreadKey);
   const openPullRequest = useOpenPrLink(citationThreadRef ?? undefined);
   const [minimapStripMap] = useState(() => new Map<string, HTMLSpanElement>());
+  const visibleMinimapStrips = useRef(new Set<HTMLSpanElement>());
   const normalizedFindQuery = findQuery.trim();
   const findActive = findExpanded;
 
@@ -963,6 +972,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const [timelineViewportElement, setTimelineViewportElement] = useState<HTMLDivElement | null>(
     null,
   );
+  const [timelineScrollNode, setTimelineScrollNode] = useState<HTMLElement | null>(null);
   const {
     target: readyCitationRequest,
     positioning: citationPositioning,
@@ -986,6 +996,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     onCitationListLoad();
     setFindListReady(true);
   };
+  const [minimapHasPersistentGutter, setMinimapHasPersistentGutter] = useState(false);
   // Every full-screen viewer reports false when it unmounts, so a row that leaves the list
   // while full screen releases its pin too.
   const onAppFullscreenChange = (rowId: string, fullscreen: boolean) => {
@@ -1016,8 +1027,11 @@ const ConversationTimeline = memo(function ConversationTimeline({
           ...(alwaysRenderIndices.length === 0 ? {} : { indices: alwaysRenderIndices }),
           ...(alwaysRenderKeys.length === 0 ? {} : { keys: alwaysRenderKeys }),
         };
-  const [minimapGutter, setMinimapGutter] = useState(0);
+  const [minimapHitStrip, setMinimapHitStrip] = useState({ left: 0, width: 0 });
   const minimapRef = useRef<ComponentRef<typeof TimelineMinimap>>(null);
+  useImperativeHandle(turnNavigationRef, () => ({
+    step: (direction) => minimapRef.current?.step(direction) ?? false,
+  }));
   const handleAnchorReady = (info: { anchorIndex: number | undefined }) => {
     if (anchorMessageId !== null && info.anchorIndex !== undefined) {
       onAnchorReady(anchorMessageId, info.anchorIndex);
@@ -1068,25 +1082,25 @@ const ConversationTimeline = memo(function ConversationTimeline({
         : state.scroll;
     const visibleRange = resolveTimelineMinimapVisibleRange({ ...state, scroll });
     // Long threads share a strip between items; it is in view if any of them is.
-    const stripsInView = new Map<HTMLSpanElement, boolean>();
+    const stripsInView = new Set<HTMLSpanElement>();
     for (const [index, item] of minimapItems.entries()) {
-      const strip = minimapStripMap.get(item.id);
-      if (!strip) continue;
       const inView = isTimelineMinimapTurnVisible(
         item.rowIndex,
         minimapItems[index + 1]?.rowIndex,
         visibleRange.start,
         visibleRange.end,
       );
-      stripsInView.set(strip, inView || stripsInView.get(strip) === true);
+      if (!inView) continue;
+      const strip = minimapStripMap.get(item.id);
+      if (strip) stripsInView.add(strip);
     }
-    for (const [strip, inView] of stripsInView) {
-      const next = inView ? "true" : "false";
-      // Avoid dirtying style state on every scroll tick for unchanged strips.
-      if (strip.dataset.inView !== next) {
-        strip.dataset.inView = next;
-      }
+    for (const strip of visibleMinimapStrips.current) {
+      if (!stripsInView.has(strip)) strip.dataset.inView = "false";
     }
+    for (const strip of stripsInView) {
+      if (strip.dataset.inView !== "true") strip.dataset.inView = "true";
+    }
+    visibleMinimapStrips.current = stripsInView;
     // Ignore rows ending within the offset minimap navigation leaves above its target, or
     // Next turn keeps retargeting the same row. 1px absorbs device-pixel scroll rounding.
     const currentInset = TIMELINE_MINIMAP_TARGET_OFFSET + 1;
@@ -1107,51 +1121,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
         viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1,
     );
   });
-
-  const scrollToTurnItem = useStableCallback((item: { readonly rowIndex: number }) => {
-    navigateTimeline();
-    void listRef.current?.scrollToIndex({
-      index: item.rowIndex,
-      animated: !prefersReducedMotion,
-      viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
-    });
-  });
-
-  const jumpToAdjacentTurn = useStableCallback((direction: "previous" | "next"): boolean => {
-    if (minimapItems.length === 0) return false;
-    const minimapCurrentIndex = minimapRef.current?.currentIndex ?? null;
-    const minimapAtEnd = minimapRef.current?.atEnd;
-    const resolvedCurrent =
-      minimapCurrentIndex !== null &&
-      minimapCurrentIndex >= 0 &&
-      minimapCurrentIndex < minimapItems.length
-        ? minimapCurrentIndex
-        : null;
-    const target =
-      direction === "previous"
-        ? resolvedCurrent !== null
-          ? minimapItems[resolvedCurrent - 1]
-          : minimapItems[minimapItems.length - 1]
-        : resolvedCurrent !== null
-          ? minimapAtEnd
-            ? undefined
-            : minimapItems[resolvedCurrent + 1]
-          : minimapItems[0];
-    if (!target) return false;
-    scrollToTurnItem(target);
-    return true;
-  });
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- exposes turn navigation handler to ChatView shortcut listener
-  useEffect(() => {
-    if (!turnNavigationRef) return;
-    turnNavigationRef.current = jumpToAdjacentTurn;
-    return () => {
-      if (turnNavigationRef.current === jumpToAdjacentTurn) {
-        turnNavigationRef.current = null;
-      }
-    };
-  }, [turnNavigationRef, jumpToAdjacentTurn]);
 
   const minimapRefreshFrameRef = useRef<number | null>(null);
   const scheduleMinimapRefresh = useStableCallback(() => {
@@ -1395,7 +1364,16 @@ const ConversationTimeline = memo(function ConversationTimeline({
     const sideGutter = lane
       ? lane.getBoundingClientRect().left - viewportElement.getBoundingClientRect().left
       : 0;
-    setMinimapGutter(Math.max(0, sideGutter));
+    const nextHasPersistentGutter = resolveTimelineMinimapHasPersistentGutter(sideGutter);
+    setMinimapHasPersistentGutter((current) =>
+      current === nextHasPersistentGutter ? current : nextHasPersistentGutter,
+    );
+    const nextHitStrip = resolveTimelineMinimapHitStrip(sideGutter);
+    setMinimapHitStrip((current) =>
+      current.left === nextHitStrip.left && current.width === nextHitStrip.width
+        ? current
+        : nextHitStrip,
+    );
   };
   // Rows added, removed or rewrapped (chat width) change the content size,
   // which moves the scroll position, the overflow, and the content lane width.
@@ -1534,6 +1512,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     timestampFormat,
     routeThreadKey,
     threadRef: citationThreadRef,
+    readAloudEnabled: readAloudSettings.provider !== "off",
     markdownCwd,
     resolvedTheme,
     workspaceRoot,
@@ -1671,6 +1650,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     listRef.current = list;
     const scrollNode: HTMLElement | null = list?.getScrollableNode() ?? null;
     registerTimeline?.(scrollNode);
+    setTimelineScrollNode(scrollNode);
     const viewport = scrollNode
       ? attachTimelineViewport(scrollNode, (frame) => {
           const rowId = frame.closest<HTMLElement>("[data-timeline-row-id]")?.dataset.timelineRowId;
@@ -1746,6 +1726,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       layoutResizedRef.current = false;
       listRef.current = null;
       registerTimeline?.(null);
+      setTimelineScrollNode(null);
     };
   });
 
@@ -1883,11 +1864,6 @@ const ConversationTimeline = memo(function ConversationTimeline({
     </TimelineListFooter>
   );
 
-  const forwardMinimapWheel = (event: WheelEvent) => {
-    const scrollNode = listRef.current?.getScrollableNode();
-    if (scrollNode) forwardWheelToTimeline(event, scrollNode);
-  };
-
   if (showsEmptyState) {
     return (
       <>
@@ -1930,8 +1906,9 @@ const ConversationTimeline = memo(function ConversationTimeline({
         <TimelineRowActivityCtx value={activityState}>
           <TooltipScrollDismissArea
             ref={attachTimelineViewportElement}
-            className="relative h-full min-h-0"
+            className="relative h-full min-h-0 @container-size"
             data-assistant-citation-viewport="true"
+            data-thread-find-key={listIdentityKey}
             data-timeline-loading={loading ? "true" : undefined}
             // Scopes the find ::highlight rules in index.css to a timeline that is searching.
             data-thread-find-highlights={findActive ? "" : undefined}
@@ -1996,14 +1973,24 @@ const ConversationTimeline = memo(function ConversationTimeline({
               ListHeaderComponent={listHeader}
               ListFooterComponent={timelineListFooter}
             />
-            <TimelineMinimap
-              ref={minimapRef}
-              items={minimapItems}
-              gutter={minimapGutter}
-              stripMap={minimapStripMap}
-              onWheel={forwardMinimapWheel}
-              onSelect={scrollToTurnItem}
-            />
+            {timelineScrollNode ? (
+              <TimelineMinimap
+                ref={minimapRef}
+                scrollNode={timelineScrollNode}
+                items={minimapItems}
+                hasPersistentGutter={minimapHasPersistentGutter}
+                hitStrip={minimapHitStrip}
+                stripMap={minimapStripMap}
+                onSelect={(item) => {
+                  navigateTimeline();
+                  void listRef.current?.scrollToIndex({
+                    index: item.rowIndex,
+                    animated: !window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+                    viewOffset: TIMELINE_MINIMAP_TARGET_OFFSET,
+                  });
+                }}
+              />
+            ) : null}
           </TooltipScrollDismissArea>
         </TimelineRowActivityCtx>
       </MarkdownFindContext>
@@ -2293,19 +2280,17 @@ function ContextCompactionTimelineRow({
     <>
       {row.tokenCounts ? (
         <>
-          {row.title ? (
+          {row.title ?? <T>Context compacted</T>}{" "}
+          <span className="ml-1 text-muted-foreground text-xs tabular-nums">
             <T>
-              <Var>{row.title}</Var> <Var>{row.tokenCounts.before}</Var>
-              <ArrowRightIcon aria-hidden="true" className="mx-1 inline size-3" />
-              <Var>{row.tokenCounts.after}</Var> tokens
+              (<Var>{row.tokenCounts.before}</Var>
+              <ArrowRightIcon
+                aria-hidden="true"
+                className="mx-0.5 inline size-3 align-[-0.125em]"
+              />
+              <Var>{row.tokenCounts.after}</Var> tokens)
             </T>
-          ) : (
-            <T>
-              Context compacted <Var>{row.tokenCounts.before}</Var>
-              <ArrowRightIcon aria-hidden="true" className="mx-1 inline size-3" />
-              <Var>{row.tokenCounts.after}</Var> tokens
-            </T>
-          )}
+          </span>
         </>
       ) : (
         label
