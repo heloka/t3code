@@ -1,7 +1,7 @@
 {
   "current": {
-    "sha": "1467e75842d252e710971ad66aafa1319f0bbf3c",
-    "version": "0.1.16-preview.20261218.2"
+    "sha": "92e2bcb1557e83b562d305221f15424e5c9a253c",
+    "version": "0.1.18-preview.20261221.1"
   },
   "packages": {
     "0.1.16-preview.20261216.1": {
@@ -47,11 +47,33 @@
         "sha256": "6e04d3eb647c8e1bc0368528a752f1a1690d110b5afebd0ac6e9db3263b33560",
         "size": 199262015
       }
+    },
+    "0.1.18-preview.20261221.1": {
+      "linux-x64.AppImage": {
+        "sha256": "89cba4476d02ff37ada755a713be972801bfaf09edb0806b7f9fd7c5eddcb431",
+        "size": 268342245
+      },
+      "linux-x64.tar.gz": {
+        "sha256": "143b6a462a82ea58dc5bd681d3417d841b121f668db7d7b04029d8368abd0056",
+        "size": 200145202
+      },
+      "mac-arm64.tar.gz": {
+        "sha256": "1fc4dcd0ac19f67ffb651d60ed5b72aab8b895c35ff222bb601aae01532570ec",
+        "size": 246878803
+      },
+      "win-x64-desktop.zip": {
+        "sha256": "97b0d05326340f4da044090e46b7906e188c3de059a6ffe4846f4773c316a4ea",
+        "size": 325582510
+      },
+      "win-x64-server.zip": {
+        "sha256": "c22450e4da8ec3a8a9577b68322b31f03f5baf32d1fc84fefbfa6fce67577b3e",
+        "size": 199657973
+      }
     }
   },
   "previous": {
-    "sha": "137ee10bbe82ada1f9af9b0d325742682f0e4226",
-    "version": "0.1.16-preview.20261216.1"
+    "sha": "1467e75842d252e710971ad66aafa1319f0bbf3c",
+    "version": "0.1.16-preview.20261218.2"
   },
   "releases": [
     {
@@ -61,7 +83,11 @@
     {
       "sha": "1467e75842d252e710971ad66aafa1319f0bbf3c",
       "version": "0.1.16-preview.20261218.2"
+    },
+    {
+      "sha": "92e2bcb1557e83b562d305221f15424e5c9a253c",
+      "version": "0.1.18-preview.20261221.1"
     }
   ],
-  "serial": 3
+  "serial": 4
 }
