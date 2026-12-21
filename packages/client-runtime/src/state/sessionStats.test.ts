@@ -67,7 +67,9 @@ describe("deriveSessionStats", () => {
       cacheHitRate: 40,
       cacheSamples: 1,
       invalidCacheTurnCount: 0,
-      tokensPerSecond: 100 / 8,
+      tokensPerSecond: 100 / 10,
+      effectiveTokensPerSecond: 10,
+      effectiveSamples: 1,
       decodeSamples: 1,
       hasEstimatedSpeed: true,
       firstTokenLatencyMs: 250,
@@ -111,6 +113,8 @@ describe("deriveSessionStats", () => {
       cacheHitRate: 30,
       firstTokenLatencyMs: 500,
       tokensPerSecond: 180 / 6,
+      effectiveTokensPerSecond: 180 / 30,
+      effectiveSamples: 2,
       decodeSamples: 2,
       hasEstimatedSpeed: false,
       toolExecutionPercent: (8 / 30) * 100,
@@ -317,7 +321,7 @@ describe("deriveSessionStats", () => {
     });
   });
 
-  it("skips estimates when the first response took all remaining model time", () => {
+  it("does not deduct tools twice when they run before the first response", () => {
     const nonReasoningUsage = { ...usage, reasoningTokens: 0 };
     const session = deriveSessionStats(
       [
@@ -330,13 +334,13 @@ describe("deriveSessionStats", () => {
     expect(session).toMatchObject({
       turnCount: 2,
       outputTokens: 200,
-      tokensPerSecond: null,
-      decodeSamples: 0,
-      hasEstimatedSpeed: false,
+      tokensPerSecond: 100 / 2,
+      decodeSamples: 1,
+      hasEstimatedSpeed: true,
     });
   });
 
-  it("prefers measured time per turn and weights estimates by duration for complete usage", () => {
+  it("keeps estimates out of measured speed while counting both for effective throughput", () => {
     const session = deriveSessionStats(
       [
         turn("multi-step", {
@@ -363,9 +367,11 @@ describe("deriveSessionStats", () => {
       [item("multi-step", "command_execution", 5, 10)],
     );
     expect(session).toMatchObject({
-      tokensPerSecond: 350 / 12.5,
-      decodeSamples: 2,
-      hasEstimatedSpeed: true,
+      tokensPerSecond: 250 / 2.5,
+      decodeSamples: 1,
+      hasEstimatedSpeed: false,
+      effectiveTokensPerSecond: 350 / 30,
+      effectiveSamples: 2,
       modelTimeMs: 25_000,
       toolTimeMs: 5_000,
     });
@@ -385,7 +391,7 @@ describe("deriveSessionStats", () => {
       [turn("two", { firstTokenLatencyMs: 2_000, turnTokenUsage: usage })],
       [item("two", "command_execution", 0, 2)],
     );
-    expect(nonReasoning.tokensPerSecond).toBe(100 / 6);
+    expect(nonReasoning.tokensPerSecond).toBe(100 / 8);
     expect(reasoning.tokensPerSecond).toBe(100 / 8);
   });
 

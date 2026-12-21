@@ -8370,6 +8370,7 @@
   "5986a583df122852": "Zugriff ansehen",
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "599062398fd343a8": "Für keine abgeschlossene Runde liegen genügend Zeit- und Tokendaten zur Geschwindigkeitsberechnung vor.",
+  "cf72bebf829f1bc6": "Aus dem zeitlichen Ablauf der Durchgänge geschätzt. Wartezeiten auf eine Antwort können die Rate senken.",
   "599230b637e5b1a8": "Warte auf den Server, bevor Dateianhänge gesendet werden können",
   "5993714e544d48c6": "Kein Rechner mit diesem Namen",
   "599453e38fabc528": "Lokal wird vorbereitet...",
@@ -14581,7 +14582,6 @@
   "9c44d877725e13a7": "Verbinde dich von deinem Smartphone oder Tablet mit deinem Server.",
   "9c5012ffad51f359": "Keine Pull Requests",
   "9c53bd6985434b6b": "Build",
-  "9c5b73120b24037a": "Bei fehlender Streamingdauer wird die Geschwindigkeit geschätzt. Enthält die Ausgabe Denktokens, zählt die Zeit bis zur ersten Antwort mit.",
   "9c5f184018ed82ab": [
     "Läuft · ",
     {
@@ -22659,6 +22659,8 @@
   ],
   "eecfcadd76f5b188": "Mit den Pfeiltasten wechselst du zwischen Rechnern. Die Eingabetaste öffnet die Details eines Rechners mit seinen Routen und Verknüpfungen. Die Leertaste wählt einen Rechner aus, um mehrere auf einmal zu verknüpfen. Tab führt von einer Umgebung zu ihrer Verknüpfen-Schaltfläche. Plus und Minus zoomen, Null passt die Karte ein.",
   "eed1b732c12c248a": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+  "d8fadd2365fd1c5d": "Effektive Ausgaberate",
+  "dad4492165f22e19": "Ausgabetokens geteilt durch die Gesamtdauer der Durchgänge einschließlich Wartezeiten und Werkzeugausführung.",
   "eed34bc76fe74838": "Gib eine http://- oder https://-URL ein.",
   "eedb7bc9a1420a6e": "Erhöhte Oberfläche",
   "eee9cceb562f819c": "Diese Einstellung konnte nicht geändert werden.",

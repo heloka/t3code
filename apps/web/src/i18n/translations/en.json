@@ -8260,6 +8260,7 @@
   "5986a583df122852": "View access",
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "599062398fd343a8": "No completed turn has enough timing and token data to calculate speed.",
+  "cf72bebf829f1bc6": "Estimated from turn timelines. Waiting for a response can lower this rate.",
   "599230b637e5b1a8": "Waiting for the server before file attachments can send",
   "5993714e544d48c6": "No machine by that name",
   "599453e38fabc528": "Preparing local...",
@@ -14386,7 +14387,6 @@
   "9c44d877725e13a7": "Connect to your server from your phone or tablet.",
   "9c5012ffad51f359": "No pull requests",
   "9c53bd6985434b6b": "Build",
-  "9c5b73120b24037a": "Includes estimates for turns without streaming time. When output includes reasoning tokens, the estimate keeps the time before the first response.",
   "9c5f184018ed82ab": [
     "Running · ",
     {
@@ -22323,6 +22323,8 @@
   ],
   "eecfcadd76f5b188": "Arrow keys move between machines. Enter opens a machine's details, with its routes and links. Space selects a machine for linking several at once. Tab from an environment reaches its link button. Plus and minus zoom, zero fits the map.",
   "eed1b732c12c248a": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+  "d8fadd2365fd1c5d": "Effective output rate",
+  "dad4492165f22e19": "Output tokens divided by total turn time, including waits and tools.",
   "eed34bc76fe74838": "Enter an http:// or https:// URL.",
   "eedb7bc9a1420a6e": "Raised surface",
   "eee9cceb562f819c": "Couldn't change this setting.",

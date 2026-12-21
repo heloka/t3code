@@ -104,7 +104,7 @@ export function accumulateCodexTurnTokenUsage(
   state: CodexTurnTokenUsageState,
   turnId: string,
   usage: EffectCodexSchema.V2ThreadTokenUsageUpdatedNotification["tokenUsage"],
-): void {
+): number {
   const current = codexTokenUsageBreakdown(usage.total);
   if (state.activeTurnId !== turnId) {
     // A resumed thread can seed its baseline from a finished turn. Once the current turn has
@@ -115,10 +115,10 @@ export function accumulateCodexTurnTokenUsage(
       state.baseline !== undefined &&
       codexCountersRegressed(state.baseline, current)
     ) {
-      return;
+      return 0;
     }
     state.baseline = current;
-    return;
+    return 0;
   }
 
   const accumulator = getCodexTurnAccumulator(state, turnId);
@@ -146,6 +146,7 @@ export function accumulateCodexTurnTokenUsage(
   } else if (accumulator.cacheCreationTokens !== undefined) {
     accumulator.cacheCreationTokens += delta.cacheCreationTokens;
   }
+  return delta.outputTokens;
 }
 
 /** `model` is the thread model Codex last reported, which a reroute replaces. */

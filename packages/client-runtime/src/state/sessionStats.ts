@@ -37,6 +37,8 @@ export type SessionStats = Readonly<Record<TokenField, number | null>> & {
   readonly invalidCacheTurnCount: number;
   readonly tokensPerSecond: number | null;
   readonly decodeSamples: number;
+  readonly effectiveTokensPerSecond: number | null;
+  readonly effectiveSamples: number;
   readonly hasEstimatedSpeed: boolean;
   readonly firstTokenLatencyMs: number | null;
   readonly firstTokenSamples: number;
@@ -47,6 +49,18 @@ export type SessionStats = Readonly<Record<TokenField, number | null>> & {
   readonly modelThinkingPercent: number | null;
   readonly toolExecutionPercent: number | null;
 };
+
+type Rate = { tokens: number; ms: number; samples: number };
+
+function addRate(total: Rate, sample: Rate) {
+  total.tokens += sample.tokens;
+  total.ms += sample.ms;
+  total.samples += sample.samples;
+}
+
+function rate(total: Rate) {
+  return total.ms > 0 ? total.tokens / (total.ms / 1_000) : null;
+}
 
 type StatsTotals = Record<TokenField, number | null> & {
   turnCount: number;
@@ -65,10 +79,9 @@ type StatsTotals = Record<TokenField, number | null> & {
   firstActivitySamples: number;
   wallMs: number;
   toolMs: number;
-  decodeElapsedMs: number;
-  decodeOutputTokens: number;
-  decodeSamples: number;
-  hasEstimatedSpeed: boolean;
+  measured: Rate;
+  estimated: Rate;
+  effective: Rate;
 };
 
 function emptyTotals(): StatsTotals {
@@ -94,10 +107,9 @@ function emptyTotals(): StatsTotals {
     firstActivitySamples: 0,
     wallMs: 0,
     toolMs: 0,
-    decodeElapsedMs: 0,
-    decodeOutputTokens: 0,
-    decodeSamples: 0,
-    hasEstimatedSpeed: false,
+    measured: { tokens: 0, ms: 0, samples: 0 },
+    estimated: { tokens: 0, ms: 0, samples: 0 },
+    effective: { tokens: 0, ms: 0, samples: 0 },
   };
 }
 
@@ -105,8 +117,9 @@ function summarize(totals: StatsTotals): SessionStats {
   const {
     wallMs,
     toolMs,
-    decodeElapsedMs,
-    decodeOutputTokens,
+    measured,
+    estimated,
+    effective,
     uncachedInputTokens,
     hasUnknownUncachedInput,
     cacheRateReads,
@@ -117,6 +130,7 @@ function summarize(totals: StatsTotals): SessionStats {
     firstActivitySamples,
     ...stats
   } = totals;
+  const decode = measured.samples > 0 ? measured : estimated;
   const toolExecutionPercent = wallMs > 0 ? (toolMs / wallMs) * 100 : null;
   return {
     ...stats,
@@ -127,7 +141,11 @@ function summarize(totals: StatsTotals): SessionStats {
     uncachedInputTokens:
       stats.inputTokens === null || hasUnknownUncachedInput ? null : uncachedInputTokens,
     cacheHitRate: cacheRateInput > 0 ? (cacheRateReads / cacheRateInput) * 100 : null,
-    tokensPerSecond: decodeElapsedMs > 0 ? decodeOutputTokens / (decodeElapsedMs / 1_000) : null,
+    tokensPerSecond: rate(decode),
+    decodeSamples: decode.samples,
+    hasEstimatedSpeed: measured.samples === 0 && estimated.samples > 0,
+    effectiveTokensPerSecond: rate(effective),
+    effectiveSamples: effective.samples,
     firstTokenLatencyMs: firstTokenSamples > 0 ? firstTokenLatencyMs / firstTokenSamples : null,
     firstTokenSamples,
     firstActivityLatencyMs:
@@ -180,6 +198,7 @@ type Interval = readonly [start: number, end: number];
 type TurnActivity = {
   stepCount: number;
   execution: Interval[];
+  output: Interval[];
   wait: Interval[];
   overhead: Interval[];
   firstOutputAt: number | null;
@@ -199,6 +218,21 @@ function mergedDuration(intervals: readonly Interval[], start: number, end: numb
     }
   }
   return duration;
+}
+
+function estimatedStreamingMs(activity: TurnActivity | undefined, start: number, end: number) {
+  if (!activity) return end - start;
+  const { execution, output, wait, overhead } = activity;
+  const blocked = overhead.length ? [...wait, ...overhead] : wait;
+  if (!execution.length || !output.length) {
+    return end - start - mergedDuration([...blocked, ...execution], start, end);
+  }
+  // A background tool can span the reply. Keep the overlapping output, excluding waits.
+  const outsideTools =
+    end - start - mergedDuration([...blocked, ...execution, ...output], start, end);
+  const streamed =
+    mergedDuration([...blocked, ...output], start, end) - mergedDuration(blocked, start, end);
+  return outsideTools + streamed;
 }
 
 function addTurn(totals: StatsTotals, turn: StatsTotals) {
@@ -222,10 +256,9 @@ function addTurn(totals: StatsTotals, turn: StatsTotals) {
   totals.firstTokenSamples += turn.firstTokenSamples;
   totals.firstActivityLatencyMs += turn.firstActivityLatencyMs;
   totals.firstActivitySamples += turn.firstActivitySamples;
-  totals.decodeElapsedMs += turn.decodeElapsedMs;
-  totals.decodeOutputTokens += turn.decodeOutputTokens;
-  totals.decodeSamples += turn.decodeSamples;
-  totals.hasEstimatedSpeed ||= turn.hasEstimatedSpeed;
+  addRate(totals.measured, turn.measured);
+  addRate(totals.estimated, turn.estimated);
+  addRate(totals.effective, turn.effective);
 }
 
 function reportedTokens(tokens: number | undefined): number | null {
@@ -252,15 +285,19 @@ export function deriveSessionStats(
 
     let activity = activityByTurn.get(item.providerTurnId);
     if (activity === undefined) {
-      activity = { stepCount: 0, execution: [], wait: [], overhead: [], firstOutputAt: null };
+      activity = {
+        stepCount: 0,
+        execution: [],
+        output: [],
+        wait: [],
+        overhead: [],
+        firstOutputAt: null,
+      };
       activityByTurn.set(item.providerTurnId, activity);
     }
     if (step) activity.stepCount += 1;
-    if (
-      item.type === "reasoning" ||
-      item.type === "assistant_message" ||
-      (execution && item.toolNonExecutionKind === undefined)
-    ) {
+    const output = item.type === "reasoning" || item.type === "assistant_message";
+    if (output || (execution && item.toolNonExecutionKind === undefined)) {
       const outputStart = epochMillis(item.startedAt);
       if (outputStart !== null) {
         activity.firstOutputAt =
@@ -269,11 +306,12 @@ export function deriveSessionStats(
             : Math.min(activity.firstOutputAt, outputStart);
       }
     }
-    if ((execution && item.toolNonExecutionKind === undefined) || wait || overhead) {
+    if (output || (execution && item.toolNonExecutionKind === undefined) || wait || overhead) {
       const start = epochMillis(item.startedAt);
       const end = epochMillis(item.completedAt);
       if (start !== null && end !== null && end > start) {
-        if (wait) activity.wait.push([start, end]);
+        if (output) activity.output.push([start, end]);
+        else if (wait) activity.wait.push([start, end]);
         else if (overhead) activity.overhead.push([start, end]);
         else activity.execution.push([start, end]);
       }
@@ -352,17 +390,18 @@ export function deriveSessionStats(
         stats.toolMs = nonModelMs - overheadMs;
       }
       if (completeUsage && stats.outputTokens !== null && stats.outputTokens > 0) {
+        const tokens = stats.outputTokens;
+        if (start !== null && end !== null && end > start) {
+          stats.effective = { tokens, ms: end - start, samples: 1 };
+        }
         const measuredMs = reportedTokens(turn.decodeDurationMs);
-        const estimated = measuredMs === null || measuredMs === 0;
-        const hasReasoning = stats.reasoningTokens !== null && stats.reasoningTokens > 0;
-        const elapsedMs = estimated
-          ? stats.wallMs - stats.toolMs - (hasReasoning ? 0 : (firstTokenLatency ?? 0))
-          : measuredMs;
-        if (elapsedMs > 0) {
-          stats.decodeElapsedMs = elapsedMs;
-          stats.decodeOutputTokens = stats.outputTokens;
-          stats.decodeSamples = 1;
-          stats.hasEstimatedSpeed = estimated;
+        if (measuredMs !== null && measuredMs > 0) {
+          stats.measured = { tokens, ms: measuredMs, samples: 1 };
+        } else if (stats.wallMs > 0 && start !== null && end !== null) {
+          const hasReasoning = stats.reasoningTokens !== null && stats.reasoningTokens > 0;
+          const after = start + (hasReasoning ? 0 : (firstTokenLatency ?? 0));
+          const ms = estimatedStreamingMs(activity, after, end);
+          if (ms > 0) stats.estimated = { tokens, ms, samples: 1 };
         }
       }
     }

@@ -8397,6 +8397,7 @@
   "5986a583df122852": "Voir les accès",
   "59872434619c8cae": [["tooltip"], " : ", ["detail"]],
   "599062398fd343a8": "Aucun tour terminé ne fournit assez de données de durée et de jetons pour calculer la vitesse.",
+  "cf72bebf829f1bc6": "Estimation basée sur la chronologie des tours. L’attente d’une réponse peut réduire ce débit.",
   "599230b637e5b1a8": "En attente du serveur avant de pouvoir envoyer les pièces jointes",
   "5993714e544d48c6": "Aucune machine de ce nom",
   "599453e38fabc528": "Préparation en local...",
@@ -14628,7 +14629,6 @@
   "9c44d877725e13a7": "Connectez-vous à votre serveur depuis votre téléphone ou votre tablette.",
   "9c5012ffad51f359": "Aucune pull request",
   "9c53bd6985434b6b": "Build",
-  "9c5b73120b24037a": "La vitesse est estimée quand la durée de diffusion est inconnue. Si la sortie inclut des jetons de raisonnement, le délai avant la première réponse est pris en compte.",
   "9c5f184018ed82ab": [
     "En cours · ",
     {
@@ -22695,6 +22695,8 @@
   ],
   "eecfcadd76f5b188": "Les flèches déplacent entre les machines. Entrée ouvre les détails d'une machine, avec ses routes et ses liens. Espace sélectionne une machine pour en lier plusieurs à la fois. Tab depuis un environnement atteint son bouton de lien. Plus et moins zooment, zéro ajuste la carte.",
   "eed1b732c12c248a": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+  "d8fadd2365fd1c5d": "Débit de sortie effectif",
+  "dad4492165f22e19": "Nombre de jetons de sortie divisé par la durée totale des tours, temps d’attente et d’exécution des outils inclus.",
   "eed34bc76fe74838": "Saisissez une URL http:// ou https://.",
   "eedb7bc9a1420a6e": "Surface surélevée",
   "eee9cceb562f819c": "Impossible de modifier ce paramètre.",

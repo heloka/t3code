@@ -173,8 +173,8 @@ export function ComposerSessionStatsBar({
     const clamped = value < 100 ? Math.min(99, Math.round(value)) : 100;
     return wholePercent.format(clamped / 100);
   };
-  const formatRate = (value: number | null | undefined) =>
-    value == null ? null : gt`${{ speed: integer.format(Math.trunc(value)) }} tok/s`;
+  const formatRate = (value: number | null, estimated = false) =>
+    value === null ? null : gt`${{ speed: (estimated ? "≈" : "") + decimal.format(value) }} tok/s`;
   const formatSeconds = (ms: number | null | undefined) =>
     ms == null ? null : gt`${{ seconds: decimal.format(ms / 1_000) }} s`;
   const formatElapsed = (ms: number | null | undefined) =>
@@ -193,11 +193,12 @@ export function ComposerSessionStatsBar({
   };
 
   const turnsAndSteps = formatTurnsAndSteps(session.turnCount, session.stepCount);
-  const speed = formatRate(session.tokensPerSecond);
+  const speed = formatRate(session.tokensPerSecond, session.hasEstimatedSpeed);
   const historyHint = hasMoreHistory ? gt`Based on loaded history.` : "";
   const overviewLabel =
     speed ??
-    (session.firstTokenLatencyMs !== null ||
+    (session.effectiveTokensPerSecond !== null ||
+    session.firstTokenLatencyMs !== null ||
     session.firstActivityLatencyMs !== null ||
     session.modelTimeMs !== null
       ? gt`Session overview`
@@ -303,9 +304,17 @@ export function ComposerSessionStatsBar({
                   speed === null
                     ? gt`No completed turn has enough timing and token data to calculate speed.`
                     : session.hasEstimatedSpeed
-                      ? gt`Includes estimates for turns without streaming time. When output includes reasoning tokens, the estimate keeps the time before the first response.`
+                      ? gt`Estimated from turn timelines. Waiting for a response can lower this rate.`
                       : gt`Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.`,
                   session.decodeSamples,
+                ),
+              ],
+              [
+                gt`Effective output rate`,
+                formatRate(session.effectiveTokensPerSecond),
+                coverageHint(
+                  gt`Output tokens divided by total turn time, including waits and tools.`,
+                  session.effectiveSamples,
                 ),
               ],
               [

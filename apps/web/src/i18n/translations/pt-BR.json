@@ -8336,6 +8336,7 @@
   "5986a583df122852": "Ver acesso",
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "599062398fd343a8": "Nenhum turno concluído tem dados suficientes de tempo e tokens para calcular a velocidade.",
+  "cf72bebf829f1bc6": "Estimativa baseada na linha do tempo dos turnos. A espera por uma resposta pode reduzir essa taxa.",
   "599230b637e5b1a8": "Aguardando o servidor para poder enviar anexos de arquivo",
   "5993714e544d48c6": "Nenhuma máquina com esse nome",
   "599453e38fabc528": "Preparando local...",
@@ -14567,7 +14568,6 @@
   "9c44d877725e13a7": "Conecte-se ao seu servidor pelo celular ou tablet.",
   "9c5012ffad51f359": "Nenhum pull request",
   "9c53bd6985434b6b": "Build",
-  "9c5b73120b24037a": "A velocidade é estimada quando a duração da transmissão é desconhecida. Se a saída inclui tokens de raciocínio, a estimativa inclui o tempo até a primeira resposta.",
   "9c5f184018ed82ab": [
     "Executando · ",
     {
@@ -22608,6 +22608,8 @@
   ],
   "eecfcadd76f5b188": "As setas movem entre máquinas. Enter abre os detalhes de uma máquina, com suas rotas e vínculos. Espaço seleciona uma máquina para vincular várias de uma vez. Tab a partir de um ambiente chega ao botão de vincular. Mais e menos dão zoom, zero ajusta o mapa.",
   "eed1b732c12c248a": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+  "d8fadd2365fd1c5d": "Taxa efetiva de saída",
+  "dad4492165f22e19": "Tokens de saída divididos pelo tempo total dos turnos, incluindo esperas e execução de ferramentas.",
   "eed34bc76fe74838": "Digite uma URL http:// ou https://.",
   "eedb7bc9a1420a6e": "Superfície elevada",
   "eee9cceb562f819c": "Não foi possível alterar esta configuração.",

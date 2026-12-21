@@ -1,3 +1,4 @@
+import * as NodeSqlite from "node:sqlite";
 import * as Path from "effect/Path";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import { ServerConfig } from "../../config.ts";
@@ -650,6 +651,7 @@ const deriveCodexTurnId = (nativeTurnId: string) =>
 const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(function* (
   options: {
     readonly scenario?: string;
+    readonly codexHome?: string;
     readonly client?: FakeCodexClientOptions;
     readonly windowsShellThreads?: Effect.Effect<ReadonlyArray<string>>;
     readonly compatibility?: CodexAdapter.CodexAdapterOptions["compatibility"];
@@ -678,7 +680,7 @@ const openCodexHarness = Effect.fn("CodexAdapter.test.openCodexHarness")(functio
   const adapter = yield* CodexAdapter.makeCodexAdapter({
     instanceId: CODEX_DEFAULT_INSTANCE_ID,
     settings: DEFAULT_CODEX_SETTINGS,
-    environment: {},
+    environment: { CODEX_SQLITE_HOME: options.codexHome },
     clientFactory: {
       open: () =>
         Effect.succeed(
@@ -2128,6 +2130,99 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
+  it.effect.each([true, false])(
+    "counts tool arguments and final text only with complete timing (Codex log available: %s)",
+    (available) =>
+      Effect.gen(function* () {
+        const start = 1_782_622_440_000;
+        yield* TestClock.setTime(start);
+        const home = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+        const file = (yield* Path.Path).join(home, "logs_2.sqlite");
+        const { harness, thread } = yield* openCodexHarness({
+          codexHome: home,
+          client: {
+            onTurnStart: ({ threadId, turnId, controller }) =>
+              Effect.gen(function* () {
+                if (available) {
+                  using db = new NodeSqlite.DatabaseSync(file);
+                  db.exec(
+                    "CREATE TABLE logs (id INTEGER PRIMARY KEY, ts, ts_nanos, target, feedback_log_body, thread_id)",
+                  );
+                  const insert = db.prepare("INSERT INTO logs VALUES (NULL, ?, 0, ?, ?, ?)");
+                  insert.run(
+                    start / 1000,
+                    "feedback_tags",
+                    `turn_id=${turnId} endpoint="/responses"`,
+                    threadId,
+                  );
+                  insert.run(
+                    start / 1000 + 1,
+                    "codex_core::stream_events_utils",
+                    `turn_id=${turnId} Output item item_type="function_call"`,
+                    threadId,
+                  );
+                  insert.run(
+                    start / 1000 + 2,
+                    "codex_core::stream_events_utils",
+                    `turn_id=${turnId} from="output_item_done"`,
+                    threadId,
+                  );
+                }
+                const last = {
+                  totalTokens: 15,
+                  inputTokens: 10,
+                  cachedInputTokens: 2,
+                  outputTokens: 5,
+                  reasoningOutputTokens: 1,
+                };
+                const first = {
+                  threadId,
+                  turnId,
+                  tokenUsage: { total: last, last, modelContextWindow: 200000 },
+                };
+                yield* TestClock.setTime(start + 3000);
+                yield* controller.emitNotification("thread/tokenUsage/updated", first);
+                yield* controller.emitNotification("thread/tokenUsage/updated", first);
+                const item = { type: "agentMessage", id: "reply", text: "" };
+                yield* controller.emitItem({
+                  phase: "started",
+                  threadId,
+                  turnId,
+                  item,
+                  atMs: start + 6000,
+                });
+                yield* controller.emitItem({
+                  phase: "completed",
+                  threadId,
+                  turnId,
+                  item: { ...item, text: "Done" },
+                  atMs: start + 6500,
+                });
+                yield* TestClock.setTime(start + 7000);
+                const total = {
+                  totalTokens: 30,
+                  inputTokens: 20,
+                  cachedInputTokens: 4,
+                  outputTokens: 10,
+                  reasoningOutputTokens: 2,
+                };
+                yield* controller.emitNotification("thread/tokenUsage/updated", {
+                  ...first,
+                  tokenUsage: { ...first.tokenUsage, total },
+                });
+                yield* controller.completeTurn({ threadId, turnId, status: "completed" });
+              }),
+          },
+        });
+        yield* thread.turn("go");
+        const completed = harness
+          .eventsOf("provider_turn.updated")
+          .find((e) => e.providerTurn.status === "completed")?.providerTurn;
+        assert.equal(completed?.decodeDurationMs, available ? 1500 : undefined);
+        assert.equal(completed?.turnTokenUsage?.outputTokens, 10);
+      }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
+  );
+
   it.effect(
     "keeps an asynchronous Codex question actionable after completion and reports billed usage",
     () =>
@@ -2193,6 +2288,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           .eventsOf("provider_turn.updated")
           .find((event) => event.providerTurn.status === "completed")?.providerTurn;
         assert.isUndefined(completed?.firstTokenLatencyMs);
+        assert.isUndefined(completed?.decodeDurationMs);
         assert.deepEqual(completed?.turnTokenUsage, {
           usageStatus: "complete",
           usageScope: "main_agent",

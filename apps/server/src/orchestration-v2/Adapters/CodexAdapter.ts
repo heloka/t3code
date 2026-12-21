@@ -1,3 +1,4 @@
+import { CodexDecodeTiming } from "../../provider/CodexDecodeTiming.ts";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import {
   recordCodexSteers,
@@ -1514,6 +1515,7 @@ function failureResetAt(
 interface ActiveCodexTurnContext extends CodexSteerState {
   hostTurnStartedAt?: DateTime.Utc;
   firstTokenLatencyMs?: number;
+  readonly decode: CodexDecodeTiming;
   promptPending?: boolean;
   modelOutputSinceLateInterrupt?: true;
   hookStopReason?: string;
@@ -2345,6 +2347,7 @@ export const createCodexAdapter = Effect.fn("CodexAdapter.createCodexAdapter")(f
     yield* mergeProviderInstanceEnvironment(environment, hostEnvironment),
   );
   return yield* makeCodexAdapter({
+    defaultCodexHome: homeLayout.sharedHomePath,
     instanceId,
     settings,
     // Managed setup runs its private runtime, so only an existing Codex looks on the vendor PATH.
@@ -2366,6 +2369,7 @@ export const createCodexAdapter = Effect.fn("CodexAdapter.createCodexAdapter")(f
 }, Effect.provide(CodexSampleUsage.layer));
 
 export interface CodexAdapterOptions {
+  readonly defaultCodexHome?: string;
   readonly sampleUsage: CodexSampleUsage.CodexSampleUsage["Service"];
   readonly viewedIdlePolicy?: () => ProviderAdapter.ViewedIdlePolicy;
   readonly instanceId: ProviderInstanceId;
@@ -2397,6 +2401,7 @@ export interface CodexAdapterOptions {
 export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
   adapterOptions: CodexAdapterOptions,
 ) {
+  const hostPath = yield* Path.Path;
   const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   // The elicitation handler shows T3 Code's own requests and passes on the person's answer to each.
@@ -2459,16 +2464,24 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                     }),
                 ),
               );
+        const settings = resolvedRuntime?.config ?? adapterOptions.settings;
+        const environment = resolvedRuntime?.environment ?? adapterOptions.environment;
+        const sqliteHome =
+          environment.CODEX_SQLITE_HOME?.trim() ||
+          settings.homePath ||
+          environment.CODEX_HOME?.trim() ||
+          adapterOptions.defaultCodexHome;
+        const codexLogPath = sqliteHome ? hostPath.join(sqliteHome, "logs_2.sqlite") : undefined;
         const client = yield* clientFactory.open({
           instanceId: adapterOptions.instanceId,
           threadId: input.threadId,
           providerSessionId: input.providerSessionId,
           runtimePolicy: input.runtimePolicy,
-          settings: resolvedRuntime?.config ?? adapterOptions.settings,
-          environment: resolvedRuntime?.environment ?? adapterOptions.environment,
+          settings,
+          environment,
         });
         const backgroundCompactionEnabled = input.backgroundCompaction ?? Effect.succeed(false);
-        const codexZone = codexTimeZone(resolvedRuntime?.environment ?? adapterOptions.environment);
+        const codexZone = codexTimeZone(environment);
         const additionalContextByThread = yield* Ref.make(
           new Map<string, NonNullable<CodexTurnStartParams["additionalContext"]>>(),
         );
@@ -3261,6 +3274,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             fileChangeKindsByItem: new Map(),
             messagePhases: new Map(),
             asyncMessageIds: new Set(),
+            decode: new CodexDecodeTiming(),
             compactionStartUsage: new Map(),
             runningWebSearchItems: new Map(),
           };
@@ -4063,6 +4077,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               fileChangeKindsByItem: new Map(),
               messagePhases: new Map(),
               asyncMessageIds: new Set(),
+              decode: new CodexDecodeTiming(),
               compactionStartUsage: new Map(),
               runningWebSearchItems: new Map(),
             };
@@ -6077,7 +6092,8 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
 
         yield* client.handleServerNotification("thread/tokenUsage/updated", (payload) =>
           Effect.gen(function* () {
-            accumulateCodexTurnTokenUsage(
+            const receivedAt = yield* DateTime.now;
+            const outputDelta = accumulateCodexTurnTokenUsage(
               usageStateForThread(payload.threadId),
               payload.turnId,
               payload.tokenUsage,
@@ -6086,9 +6102,14 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             if (context === undefined) {
               return;
             }
+            context.decode.usage(
+              outputDelta,
+              payload.tokenUsage.last.outputTokens,
+              DateTime.toEpochMillis(receivedAt),
+            );
             const tokenUsage = codexProviderTurnTokenUsage(
               payload.tokenUsage,
-              DateTime.formatIso(yield* DateTime.now),
+              DateTime.formatIso(receivedAt),
             );
             context.latestContextUsage = tokenUsage;
             yield* emitProviderEvent({
@@ -6574,6 +6595,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               return;
             }
 
+            context.decode.started(payload.item.type, payload.startedAtMs);
             // Codex opens text streams with an empty item before the first delta.
             const { item } = payload;
             if (
@@ -6745,6 +6767,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             }
             const { context, settled } = resolved;
 
+            if (!settled) context.decode.completed(payload.item.type, payload.completedAtMs);
             // A non-streaming reply may carry its first text only on completion.
             if (
               !settled &&
@@ -8274,6 +8297,15 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 (goalsByNativeThread.get(nativeThreadId)?.status === "active" ||
                   (activation !== undefined && !activation.stopped));
               const executedModel = reportedTurnModel(nativeThreadId ?? "", input.nativeTurnId);
+              const decodeDurationMs =
+                input.status === "completed" && nativeThreadId != null
+                  ? input.context.decode.duration(
+                      codexLogPath,
+                      nativeThreadId,
+                      input.nativeTurnId,
+                      DateTime.toEpochMillis(input.context.startedAt),
+                    )
+                  : undefined;
               const completedTurn: OrchestrationV2ProviderTurn = {
                 id: input.context.providerTurnId,
                 providerThreadId: input.context.providerThread.id,
@@ -8289,6 +8321,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 status: input.status,
                 startedAt: input.context.startedAt,
                 completedAt: input.completedAt,
+                ...(decodeDurationMs === undefined ? {} : { decodeDurationMs }),
                 ...(input.context.firstTokenLatencyMs === undefined
                   ? {}
                   : { firstTokenLatencyMs: input.context.firstTokenLatencyMs }),
@@ -8845,6 +8878,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             fileChangeKindsByItem: new Map(),
             messagePhases: new Map(),
             asyncMessageIds: new Set(),
+            decode: new CodexDecodeTiming(),
             compactionStartUsage: new Map(),
             runningWebSearchItems: new Map(),
           };

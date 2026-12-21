@@ -8882,6 +8882,7 @@
   "5986a583df122852": "Wyświetlanie dostępu",
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "599062398fd343a8": "Żadna zakończona tura nie ma wystarczających danych o czasie i tokenach do obliczenia prędkości.",
+  "cf72bebf829f1bc6": "Oszacowanie na podstawie osi czasu tur. Oczekiwanie na odpowiedź może obniżyć tę wartość.",
   "599230b637e5b1a8": "Oczekiwanie na serwer, zanim będzie można wysłać załączniki plików",
   "5993714e544d48c6": "Brak komputera o tej nazwie",
   "599453e38fabc528": "Przygotowywanie lokalnego...",
@@ -15491,7 +15492,6 @@
   "9c44d877725e13a7": "Połącz się ze swoim serwerem z telefonu lub tabletu.",
   "9c5012ffad51f359": "Brak pull requestów",
   "9c53bd6985434b6b": "Budowanie",
-  "9c5b73120b24037a": "Gdy brakuje czasu strumieniowania, prędkość jest szacowana. Jeśli wynik zawiera tokeny rozumowania, uwzględniany jest czas do pierwszej odpowiedzi.",
   "9c5f184018ed82ab": [
     "W toku · ",
     {
@@ -24194,6 +24194,8 @@
   ],
   "eecfcadd76f5b188": "Strzałki przenoszą między komputerami. Enter otwiera szczegóły komputera wraz z jego trasami i powiązaniami. Spacja zaznacza komputer, aby powiązać kilka naraz. Tab z poziomu środowiska prowadzi do jego przycisku powiązania. Plus i minus zmieniają powiększenie, zero dopasowuje mapę.",
   "eed1b732c12c248a": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+  "d8fadd2365fd1c5d": "Efektywna szybkość generowania",
+  "dad4492165f22e19": "Liczba tokenów wyjściowych podzielona przez łączny czas tur, w tym oczekiwanie i działanie narzędzi.",
   "eed34bc76fe74838": "Wpisz URL http:// lub https://.",
   "eedb7bc9a1420a6e": "Podniesiona powierzchnia",
   "eee9cceb562f819c": "Nie udało się zmienić tego ustawienia.",

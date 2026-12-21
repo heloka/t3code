@@ -553,6 +553,42 @@ describe("acpToolCallDiffPatch", () => {
 });
 
 describe("AcpAdapter", () => {
+  it.effect.each([true, false])(
+    "requires timed chunks on both sides of an ACP tool (final reply streamed: %s)",
+    (streamed) =>
+      Effect.gen(function* () {
+        const acp = yield* openAcpHarness({
+          flavor: { reportsPerTurnPromptUsage: true, replyEndsWithUsageUpdate: true },
+          runtime: {
+            onPrompt: Effect.fn("timing.onPrompt")(function* (_p, _o, ctrl) {
+              yield* TestClock.adjust("2 seconds");
+              yield* emit(ctrl, u.thought("Checking"));
+              yield* TestClock.adjust("1 second");
+              yield* emit(ctrl, u.msg("Reading"), u.tc("read", "Read", "read", "in_progress"));
+              yield* TestClock.adjust("4 seconds");
+              yield* emit(ctrl, u.done("read"));
+              yield* TestClock.adjust("2 seconds");
+              yield* emit(ctrl, u.msg("Done"));
+              yield* TestClock.adjust("500 millis");
+              if (streamed) yield* emit(ctrl, u.msg("."));
+              yield* emit(ctrl, { sessionUpdate: "usage_update", used: 30, size: 1000 });
+              yield* TestClock.adjust("1 second");
+              return {
+                ...END_TURN,
+                usage: { inputTokens: 20, outputTokens: 10, thoughtTokens: 5, totalTokens: 30 },
+              };
+            }),
+          },
+        });
+        yield* acp.thread.turn("go");
+        const completed = acp
+          .eventsOf("provider_turn.updated")
+          .find((e) => e.providerTurn.status === "completed")?.providerTurn;
+        assert.equal(completed?.decodeDurationMs, streamed ? 1500 : undefined);
+        assert.equal(completed?.firstTokenLatencyMs, 2000);
+      }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("reports per-turn usage unavailable on a continuation turn that never prompts", () =>
     Effect.gen(function* () {
       let promptOrdinal = 0;

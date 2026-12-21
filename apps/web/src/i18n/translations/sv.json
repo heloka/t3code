@@ -8301,6 +8301,7 @@
   "5986a583df122852": "Visa åtkomst",
   "59872434619c8cae": [["tooltip"], ": ", ["detail"]],
   "599062398fd343a8": "Ingen slutförd tur har tillräckliga tids- och tokendata för att beräkna hastigheten.",
+  "cf72bebf829f1bc6": "Uppskattning utifrån turernas tidslinjer. Väntan på svar kan sänka hastigheten.",
   "599230b637e5b1a8": "Väntar på servern innan filbilagor kan skickas",
   "5993714e544d48c6": "Ingen maskin med det namnet",
   "599453e38fabc528": "Förbereder lokalt...",
@@ -14463,7 +14464,6 @@
   "9c44d877725e13a7": "Anslut till din server från din telefon eller surfplatta.",
   "9c5012ffad51f359": "Inga pull requests",
   "9c53bd6985434b6b": "Build",
-  "9c5b73120b24037a": "Hastigheten uppskattas när strömningstiden saknas. Om svaret innehåller resonemangstoken räknas även tiden fram till första svaret med.",
   "9c5f184018ed82ab": [
     "Körs · ",
     {
@@ -22454,6 +22454,8 @@
   ],
   "eecfcadd76f5b188": "Piltangenterna flyttar mellan maskiner. Enter öppnar en maskins detaljer med dess rutter och länkar. Blanksteg väljer en maskin för att länka flera på en gång. Tabb från en miljö når dess länkknapp. Plus och minus zoomar, noll anpassar kartan.",
   "eed1b732c12c248a": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+  "d8fadd2365fd1c5d": "Effektiv utdatahastighet",
+  "dad4492165f22e19": "Antalet utdatatoken delat med den totala tiden för turerna, inklusive väntetid och verktygskörning.",
   "eed34bc76fe74838": "Ange en http://- eller https://-URL.",
   "eedb7bc9a1420a6e": "Upphöjd yta",
   "eee9cceb562f819c": "Det gick inte att ändra inställningen.",
