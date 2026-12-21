@@ -6,16 +6,21 @@ type Step = {
   lastStart?: number;
   hasTool?: boolean;
   reply?: boolean;
+  steered?: boolean;
 };
+
+type Report = Step & { reportedAt: number };
 
 function streamedItem(type: string) {
   return type === "agentMessage" || type === "reasoning" || type === "plan";
 }
 
 // Only timestamps and event kinds leave SQLite. Restrict the read to the indexed thread
-// and turn window, and require complete, ordered item pairs within a sampling request.
-function nativeSteps(file: string, thread: string, turn: string, from: number, to: number) {
+// and turn window.
+function nativeSteps(file: string, thread: string, turn: string, from: number, reports: Report[]) {
   const steps: Step[] = [];
+  const last = reports.at(-1);
+  if (!last) return [];
   try {
     using db = new NodeSqlite.DatabaseSync(file, { readOnly: true });
     const rows = db.prepare(`
@@ -30,31 +35,38 @@ function nativeSteps(file: string, thread: string, turn: string, from: number, t
         AND target IN ('feedback_tags', 'codex_core::stream_events_utils')
         AND instr(feedback_log_body, 'turn_id=' || ?)
       ORDER BY ts, ts_nanos, id LIMIT 8193`);
-    let open = false;
+    let step: Step | undefined;
+    let index = 0;
     let count = 0;
     for (const { at, event } of rows.iterate(
       thread,
       Math.floor(from / 1000),
-      Math.ceil(to / 1000),
+      Math.ceil(last.reportedAt / 1000),
       turn,
     )) {
       if (++count > 8192 || typeof at !== "number") return [];
-      if (event === null) continue;
-      const step = steps.at(-1);
+      if (event === null || at > last.reportedAt) continue;
       if (event === "request") {
-        if (open || (step && step.end === undefined)) return [];
-        steps.push({});
-      } else if (!step || open === (event === "start")) {
+        step = {};
+      } else if (!step) {
         return [];
       } else if (event === "start") {
-        step.start ??= at;
-        open = true;
+        if (step.start === undefined) {
+          // A retry can abandon a stream without reporting usage. Only replace an
+          // unfinished attempt within the same usage window.
+          while ((reports[index]?.reportedAt ?? Infinity) < at) index++;
+          if (index > steps.length || steps[index]?.end !== undefined) return [];
+          step.start = at;
+          steps[index] = step;
+        } else if (step.end === undefined) {
+          return [];
+        }
+        delete step.end;
       } else {
+        if (step.start === undefined || step.end !== undefined) return [];
         step.end = at;
-        open = false;
       }
     }
-    if (open) steps.pop();
     return steps;
   } catch {
     // Logging can be disabled, rotated, or use a different schema.
@@ -64,7 +76,7 @@ function nativeSteps(file: string, thread: string, turn: string, from: number, t
 
 export class CodexDecodeTiming {
   private current: Step = {};
-  private readonly steps: Array<Step & { reportedAt: number }> = [];
+  private readonly steps: Report[] = [];
   private incomplete = false;
 
   started(type: string, at: number) {
@@ -73,11 +85,10 @@ export class CodexDecodeTiming {
       this.current.lastStart = at;
       this.current.reply = type === "agentMessage";
       delete this.current.end;
-    } else if (
-      type !== "userMessage" &&
-      type !== "contextCompaction" &&
-      type !== "subAgentActivity"
-    ) {
+    } else if (type === "userMessage") {
+      const previous = this.steps.at(-1);
+      if (previous && this.current.start === undefined) previous.steered = true;
+    } else if (type !== "contextCompaction" && type !== "subAgentActivity") {
       this.current.hasTool = true;
     }
   }
@@ -112,24 +123,28 @@ export class CodexDecodeTiming {
     // off the time spent generating arguments.
     const native =
       file && thread && turn && (this.steps.length > 1 || last.end === undefined || last.hasTool)
-        ? nativeSteps(file, thread, turn, startedAt, last.reportedAt)
+        ? nativeSteps(file, thread, turn, startedAt, this.steps)
         : [];
     let total = 0;
     let previous = startedAt;
     for (const [index, step] of this.steps.entries()) {
       const sample = native[index];
+      // Steering can stop an in-flight item without item_done. The usage event
+      // closes that response before Codex accepts the new message.
+      const sampleEnd =
+        sample?.end ?? (step.steered && !step.hasTool ? step.reportedAt : undefined);
       let start = step.start;
       let end = step.end;
       if (
         sample?.start !== undefined &&
-        sample.end !== undefined &&
+        sampleEnd !== undefined &&
         sample.start >= previous &&
-        sample.end <= step.reportedAt &&
-        sample.end > sample.start &&
-        (native[index + 1] !== undefined || sample.end >= (step.lastStart ?? 0))
+        sampleEnd <= step.reportedAt &&
+        sampleEnd > sample.start &&
+        (native[index + 1] !== undefined || sampleEnd >= (step.lastStart ?? 0))
       ) {
         start = sample.start;
-        end = sample.end;
+        end = sampleEnd;
       } else if (step !== last || step.hasTool) {
         return undefined;
       } else if (step.reply) {

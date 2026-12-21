@@ -39,7 +39,7 @@ const providerTurns: Props["providerTurns"] = [
     startedAt: DateTime.makeUnsafe(2_000),
     completedAt: DateTime.makeUnsafe(4_000),
     firstTokenLatencyMs: 400,
-    decodeDurationMs: 850,
+    decodeDurationMs: 840,
     turnTokenUsage: usage,
   },
 ];
@@ -199,23 +199,23 @@ it("keeps token and cache stats accessible as the centered footer narrows", asyn
             id: first,
             status: "completed",
             startedAt: DateTime.makeUnsafe(0),
-            completedAt: DateTime.makeUnsafe(1900),
+            completedAt: DateTime.makeUnsafe(2_000),
             firstTokenLatencyMs: 200,
-            turnTokenUsage: usage,
+            turnTokenUsage: { ...usage, outputTokens: 21 },
           },
         ]}
         turnItems={[]}
       />
     </ComposerSurface.Shell>,
   );
-  const estimated = screen.getByRole("button", { name: "≈11.8 tok/s" });
-  await expect.element(estimated).toHaveTextContent("≈11.8 tok/s");
+  const estimated = screen.getByRole("button", { name: "12 tok/s", exact: true });
+  await expect.element(estimated).toHaveTextContent("12 tok/s");
   await estimated.click();
   await expect
-    .element(overview.getByRole("row", { name: "Streaming output rate ≈11.8 tok/s" }))
+    .element(overview.getByRole("row", { name: "Streaming output rate 12 tok/s" }))
     .toBeVisible();
   await expect
-    .element(overview.getByRole("row", { name: "Effective output rate 10.5 tok/s" }))
+    .element(overview.getByRole("row", { name: "Effective output rate 11 tok/s" }))
     .toBeVisible();
   await overview.getByText("Streaming output rate").hover();
   await expect.element(page.getByText(/Estimated from turn timelines/).first()).toBeVisible();
@@ -223,7 +223,7 @@ it("keeps token and cache stats accessible as the centered footer narrows", asyn
   await userEvent.keyboard("{Escape}");
   await expect.element(overview).not.toBeInTheDocument();
   await cache.click();
-  await expect.element(tokens.getByText("120 tok", { exact: true })).toBeVisible();
+  await expect.element(tokens.getByText("121 tok", { exact: true })).toBeVisible();
 });
 
 it("keeps context counts accessible when only the percentage is shown", async () => {

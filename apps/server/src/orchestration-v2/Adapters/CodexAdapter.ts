@@ -6565,6 +6565,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               return;
             }
 
+            context.decode.started(payload.item.type, payload.startedAtMs);
             if (payload.item.type === "contextCompaction") {
               yield* emitCompactionItem(
                 context,
@@ -6595,7 +6596,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               return;
             }
 
-            context.decode.started(payload.item.type, payload.startedAtMs);
             // Codex opens text streams with an empty item before the first delta.
             const { item } = payload;
             if (

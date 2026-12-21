@@ -2130,9 +2130,15 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
     }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );
 
-  it.effect.each([true, false])(
-    "counts tool arguments and final text only with complete timing (Codex log available: %s)",
-    (available) =>
+  it.effect.each([
+    { scenario: "complete", expected: 1500 },
+    { scenario: "retry", expected: 1500 },
+    { scenario: "steer", expected: 2500 },
+    { scenario: "unfinished", expected: undefined },
+    { scenario: "missing", expected: undefined },
+  ])(
+    "matches tool and reply timing to reported Codex usage ($scenario)",
+    ({ scenario, expected }) =>
       Effect.gen(function* () {
         const start = 1_782_622_440_000;
         yield* TestClock.setTime(start);
@@ -2143,30 +2149,36 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
           client: {
             onTurnStart: ({ threadId, turnId, controller }) =>
               Effect.gen(function* () {
-                if (available) {
+                if (scenario !== "missing") {
                   using db = new NodeSqlite.DatabaseSync(file);
                   db.exec(
                     "CREATE TABLE logs (id INTEGER PRIMARY KEY, ts, ts_nanos, target, feedback_log_body, thread_id)",
                   );
                   const insert = db.prepare("INSERT INTO logs VALUES (NULL, ?, 0, ?, ?, ?)");
-                  insert.run(
-                    start / 1000,
-                    "feedback_tags",
-                    `turn_id=${turnId} endpoint="/responses"`,
-                    threadId,
-                  );
-                  insert.run(
-                    start / 1000 + 1,
-                    "codex_core::stream_events_utils",
-                    `turn_id=${turnId} Output item item_type="function_call"`,
-                    threadId,
-                  );
-                  insert.run(
-                    start / 1000 + 2,
-                    "codex_core::stream_events_utils",
-                    `turn_id=${turnId} from="output_item_done"`,
-                    threadId,
-                  );
+                  const request = () =>
+                    insert.run(
+                      start / 1000,
+                      "feedback_tags",
+                      `turn_id=${turnId} endpoint="/responses"`,
+                      threadId,
+                    );
+                  const item = (seconds: number, message: string) =>
+                    insert.run(
+                      start / 1000 + seconds,
+                      "codex_core::stream_events_utils",
+                      `turn_id=${turnId} ${message}`,
+                      threadId,
+                    );
+                  request();
+                  if (scenario === "retry") {
+                    item(0, 'Output item item_type="function_call"');
+                    request();
+                    request();
+                  }
+                  item(1, 'Output item item_type="function_call"');
+                  if (scenario !== "unfinished" && scenario !== "steer") {
+                    item(2, 'from="output_item_done"');
+                  }
                 }
                 const last = {
                   totalTokens: 15,
@@ -2183,6 +2195,19 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
                 yield* TestClock.setTime(start + 3000);
                 yield* controller.emitNotification("thread/tokenUsage/updated", first);
                 yield* controller.emitNotification("thread/tokenUsage/updated", first);
+                if (scenario === "steer") {
+                  yield* controller.emitItem({
+                    phase: "started",
+                    threadId,
+                    turnId,
+                    item: {
+                      type: "userMessage",
+                      id: "steer",
+                      content: [{ type: "text", text: "Continue.", text_elements: [] }],
+                    },
+                    atMs: start + 3001,
+                  });
+                }
                 const item = { type: "agentMessage", id: "reply", text: "" };
                 yield* controller.emitItem({
                   phase: "started",
@@ -2218,7 +2243,7 @@ describe("CodexAdapter model, approvals, MCP & steering", () => {
         const completed = harness
           .eventsOf("provider_turn.updated")
           .find((e) => e.providerTurn.status === "completed")?.providerTurn;
-        assert.equal(completed?.decodeDurationMs, available ? 1500 : undefined);
+        assert.equal(completed?.decodeDurationMs, expected);
         assert.equal(completed?.turnTokenUsage?.outputTokens, 10);
       }).pipe(Effect.scoped, Effect.provide(layerAdapterTest)),
   );

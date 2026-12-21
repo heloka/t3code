@@ -148,7 +148,7 @@ export function ComposerSessionStatsBar({
     enabled === false ? null : deriveSessionStats(providerTurns, turnItems, { hasMoreHistory });
   if (session === null || (!centered && session.turnCount === 0)) return null;
 
-  const integer = new Intl.NumberFormat(locale);
+  const integer = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });
   const compactTokens = new Intl.NumberFormat("en", {
     notation: "compact",
     maximumFractionDigits: 1,
@@ -173,8 +173,8 @@ export function ComposerSessionStatsBar({
     const clamped = value < 100 ? Math.min(99, Math.round(value)) : 100;
     return wholePercent.format(clamped / 100);
   };
-  const formatRate = (value: number | null, estimated = false) =>
-    value === null ? null : gt`${{ speed: (estimated ? "≈" : "") + decimal.format(value) }} tok/s`;
+  const formatRate = (value: number | null) =>
+    value === null ? null : gt`${{ speed: integer.format(value) }} tok/s`;
   const formatSeconds = (ms: number | null | undefined) =>
     ms == null ? null : gt`${{ seconds: decimal.format(ms / 1_000) }} s`;
   const formatElapsed = (ms: number | null | undefined) =>
@@ -193,7 +193,7 @@ export function ComposerSessionStatsBar({
   };
 
   const turnsAndSteps = formatTurnsAndSteps(session.turnCount, session.stepCount);
-  const speed = formatRate(session.tokensPerSecond, session.hasEstimatedSpeed);
+  const speed = formatRate(session.tokensPerSecond);
   const historyHint = hasMoreHistory ? gt`Based on loaded history.` : "";
   const overviewLabel =
     speed ??
