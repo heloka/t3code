@@ -1,10 +1,11 @@
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import type { ProviderThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 export interface ContextBreakdownSource {
-  readonly visibleTurnItems: ThreadStructure["visibleTurnItems"];
+  readonly visibleTurnItems: ReadonlyArray<OrchestrationV2ProjectedTurnItem>;
   readonly messages: ThreadStructure["messages"];
   readonly activeProviderThreadId?: ProviderThreadId | null;
   readonly hasMoreHistory?: boolean;
@@ -82,7 +83,7 @@ function estimatePayloadTokens(value: unknown): number {
   }
 }
 
-type ContextItem = ThreadStructure["visibleTurnItems"][number]["item"];
+type ContextItem = OrchestrationV2ProjectedTurnItem["item"];
 
 export function deriveContextWindowBreakdown(
   usage: {
@@ -140,7 +141,9 @@ export function deriveContextWindowBreakdown(
         break;
       }
       case "assistant_message":
-        raw.assistant += estimateTextTokens(messagesById.get(item.messageId)?.text);
+        raw.assistant += estimateTextTokens(
+          item.textOmitted ? (messagesById.get(item.messageId)?.text ?? item.text) : item.text,
+        );
         break;
       case "handoff":
         raw.summaries += estimateTextTokens(item.summary);

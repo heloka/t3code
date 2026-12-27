@@ -1768,6 +1768,40 @@ vi.mock(import("~/components/ChatView.logic"), async (original) => {
   return { ...logic, deriveTimelineWorking: vi.fn(logic.deriveTimelineWorking) };
 });
 
+it("updates assistant context estimates from live rows while the chat outline stays quiet", async () => {
+  const history = coldClaudeThread("streaming-context");
+  const item = history.items[1]!;
+  if (item.type !== "assistant_message") throw new Error("missing assistant reply");
+  const reply = {
+    ...item,
+    status: "running" as const,
+    completedAt: null,
+    streaming: true,
+    text: "a".repeat(380),
+  };
+  const thread = {
+    ...history,
+    items: [history.items[0]!, reply],
+    runs: [{ ...history.runs[0]!, status: "running" as const, completedAt: null }],
+  };
+  using _environment = installFakeEnvironment([thread], { providers: [CLAUDE_PROVIDER] });
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  await userEvent.click(page.getByRole("button", { name: /Context: 250k/ }));
+  const details = page.getByRole("dialog", { name: "Context window" });
+  await expect.element(details.getByText("100", { exact: true })).toBeVisible();
+  const renders = vi.mocked(deriveTimelineWorking);
+  renders.mockClear();
+  pushThreadEvent({
+    id: EventId.make("assistant-continues"),
+    type: "turn-item.updated",
+    threadId: thread.id,
+    occurredAt: reply.updatedAt,
+    payload: { ...reply, text: "a".repeat(760) },
+  } as never);
+  await expect.element(details.getByText("200", { exact: true })).toBeVisible();
+  expect(renders).not.toHaveBeenCalled();
+});
+
 it("a tool call's start and finish reach the timeline without rendering the chat screen", async () => {
   const history = threadWithHistory("tools", 1);
   const run = { ...history.runs[0]!, status: "running" as const, completedAt: null };

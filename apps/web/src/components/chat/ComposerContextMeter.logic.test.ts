@@ -1,11 +1,12 @@
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import { MessageId, ProviderThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { deriveContextWindowBreakdown, estimateTextTokens } from "./ComposerContextMeter.logic";
 
-type VisibleItem = ThreadStructure["visibleTurnItems"][number];
+type VisibleItem = OrchestrationV2ProjectedTurnItem;
 type Message = ThreadStructure["messages"][number];
 
 const PT_ACTIVE = ProviderThreadId.make("pt-active");
@@ -75,6 +76,7 @@ describe("ComposerContextMeter.logic", () => {
             type: "assistant_message",
             providerThreadId: PT_ACTIVE,
             messageId: assistantId,
+            textOmitted: true,
             streaming: false,
           }),
           // Retired provider thread item should be ignored.
