@@ -51,14 +51,13 @@ export const makeGitDiscardFile = ({
     const operation = "GitVcsDriver.discardFile";
     const normalizedPath = normalizeRepoRelativeDiscardPath(input.path, path.sep);
     const normalizedPreviousPath =
-      input.previousPath !== undefined && input.previousPath !== input.path
-        ? normalizeRepoRelativeDiscardPath(input.previousPath, path.sep)
-        : undefined;
+      input.previousPath === undefined
+        ? undefined
+        : normalizeRepoRelativeDiscardPath(input.previousPath, path.sep);
     if (
       normalizedPath === null ||
-      (input.previousPath !== undefined &&
-        input.previousPath !== input.path &&
-        normalizedPreviousPath === null)
+      normalizedPreviousPath === null ||
+      normalizedPreviousPath === normalizedPath
     ) {
       return yield* new GitCommandError({
         operation,
@@ -159,6 +158,14 @@ export const makeGitDiscardFile = ({
         ) {
           return yield* refresh();
         }
+      }
+      if (tree.length > 1 || index.length > 1) return yield* refresh();
+      if (tree.length && !index.length && file.includes("/")) {
+        // Restoring a deleted leaf can silently unstage an added file at any ancestor,
+        // even when that file has already been removed from the worktree.
+        const prefix = file.slice(0, file.indexOf("/"));
+        const paths = yield* readGitPaths(["ls-files", "-z", "--", prefix]);
+        if (paths.some((name) => file.startsWith(name + "/"))) return yield* refresh();
       }
       return { tracked: tree.length === 1, indexed: index.length === 1 };
     });

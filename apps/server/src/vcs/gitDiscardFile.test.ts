@@ -142,8 +142,62 @@ it.layer(layerTest)("gitDiscardFile", (it) => {
     }),
   );
 
+  it.effect("keeps a staged parent file and never follows a replacement symlink", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* fs.makeTempDirectoryScoped();
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      yield* git(cwd, ["init", "-b", "main"]);
+      const dir = path.join(cwd, "dir");
+      yield* fs.makeDirectory(dir);
+      yield* fs.writeFileString(path.join(dir, "file"), "original");
+      yield* git(cwd, ["add", "."]);
+      yield* git(cwd, ["commit", "-m", "initial"]);
+      yield* git(cwd, ["rm", "-r", "dir"]);
+      yield* fs.writeFileString(dir, "staged parent");
+      yield* git(cwd, ["add", "dir"]);
+      yield* fs.remove(dir);
+      const input = { cwd, path: "dir/file" };
+      yield* Effect.flip(driver.discardFile(input));
+      assert.equal(yield* git(cwd, ["show", ":dir"]), "staged parent");
+      if (path.sep === "/") {
+        const external = yield* fs.makeTempDirectoryScoped();
+        yield* fs.writeFileString(path.join(external, "file"), "external");
+        yield* fs.symlink(external, dir);
+        yield* Effect.flip(driver.discardFile(input));
+        assert.equal(yield* fs.readFileString(path.join(external, "file")), "external");
+        assert.equal(yield* git(cwd, ["show", ":dir"]), "staged parent");
+      }
+    }),
+  );
+
+  it.effect("refuses a case-only rename when both names resolve to the same file", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* fs.makeTempDirectoryScoped();
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      yield* git(cwd, ["init", "-b", "main"]);
+      const source = path.join(cwd, "old");
+      const destination = path.join(cwd, "OLD");
+      yield* fs.writeFileString(source, "original");
+      yield* git(cwd, ["add", "old"]);
+      yield* git(cwd, ["commit", "-m", "initial"]);
+      yield* git(cwd, ["mv", "old", "temporary"]);
+      yield* git(cwd, ["mv", "temporary", "OLD"]);
+      if (!(yield* fs.exists(source))) yield* fs.link(destination, source);
+      yield* fs.writeFileString(destination, "unsaved");
+      const index = yield* git(cwd, ["ls-files", "--stage"]);
+      yield* Effect.flip(driver.discardFile({ cwd, path: "OLD", previousPath: "old" }));
+      assert.equal(yield* fs.readFileString(source), "unsaved");
+      assert.equal(yield* fs.readFileString(destination), "unsaved");
+      assert.equal(yield* git(cwd, ["ls-files", "--stage"]), index);
+    }),
+  );
+
   it.effect(
-    "rejects stale rename sources, aliases and unrelated destinations without changing the index",
+    "rejects stale rename sources and unrelated destinations without changing the index",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -163,9 +217,6 @@ it.layer(layerTest)("gitDiscardFile", (it) => {
         const index = yield* git(cwd, ["ls-files", "--stage"]);
         yield* Effect.flip(driver.discardFile(rename));
         assert.equal(yield* fs.readFileString(source), "independent");
-        yield* fs.remove(source);
-        yield* fs.link(destination, source);
-        yield* Effect.flip(driver.discardFile(rename));
         assert.equal(yield* fs.readFileString(destination), "edited");
         assert.equal(yield* git(cwd, ["ls-files", "--stage"]), index);
         yield* fs.remove(source);
