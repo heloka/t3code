@@ -13,7 +13,7 @@ import {
   draftRecencyKey,
   resolvePreviousThreadTarget,
 } from "./recentThreadHistory";
-import { applySidebarEnvironmentFilter } from "./sidebarEnvironmentFilter";
+import { applySidebarEnvironmentFilter } from "./customSidebarEnvironmentFilter";
 
 // A subthread can share its parent's sidebar row, but it has its own navigation history.
 export function useCurrentThreadRecencyKey(target: ThreadRouteTarget | null) {

@@ -1,6 +1,6 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { type EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import { applySidebarEnvironmentFilter } from "./sidebarEnvironmentFilter";
+import { applySidebarEnvironmentFilter } from "./customSidebarEnvironmentFilter";
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 

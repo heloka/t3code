@@ -280,7 +280,7 @@ import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import { SidebarEnvironmentScope } from "./sidebar/SidebarEnvironmentScope";
 import { SidebarNeedsYou } from "./sidebar/SidebarNeedsYou";
-import { applySidebarEnvironmentFilter } from "./sidebar/sidebarEnvironmentFilter";
+import { applySidebarEnvironmentFilter } from "./sidebar/customSidebarEnvironmentFilter";
 import { useCustomSidebarShortcuts } from "./sidebar/useCustomSidebarShortcuts";
 import {
   composerDraftHasUserContent,
