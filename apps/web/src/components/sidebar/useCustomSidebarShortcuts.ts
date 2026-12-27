@@ -4,7 +4,7 @@ import { useGT } from "gt-react";
 import { useEffect } from "react";
 
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
-import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import type { DraftId } from "~/composerDraftStore";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { resolveShortcutCommand } from "~/keybindings";
 import { isModelPickerOpen } from "~/modelPickerVisibility";
@@ -16,12 +16,8 @@ import { useUiStateStore } from "~/uiStateStore";
 import { threadShortcutContext } from "../Sidebar.logic";
 import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "../chat/composerFocusRedirect";
 import { toastManager } from "../ui/toast";
-import {
-  collectOpenDraftIds,
-  draftRecencyKey,
-  recordRecentThreadKey,
-  resolvePreviousThreadTarget,
-} from "./recentThreadHistory";
+import { revealPreviousThread } from "./previousThreadNavigation";
+import { draftRecencyKey, recordRecentThreadKey } from "./recentThreadHistory";
 import { nextAttentionThread } from "./SidebarNeedsYou";
 
 export function useCustomSidebarShortcuts({
@@ -70,12 +66,7 @@ export function useCustomSidebarShortcuts({
   });
 
   const switchToPreviousThread = useStableCallback(() => {
-    const target = resolvePreviousThreadTarget({
-      currentKey: currentRecencyKey,
-      threads,
-      openDraftIds: collectOpenDraftIds(useComposerDraftStore.getState().draftThreadsByThreadKey),
-      threadLastVisitedAtById: useUiStateStore.getState().threadLastVisitedAtById,
-    });
+    const target = revealPreviousThread(currentRecencyKey);
     if (!target) {
       toastManager.add({ type: "info", title: gt`No previous thread to switch to` });
       return;

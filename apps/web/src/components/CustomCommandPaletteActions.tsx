@@ -18,9 +18,7 @@ import {
 import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
 import { randomUUID } from "~/lib/utils";
-import { readVisibleThreadShells } from "~/state/entities";
 import { buildThreadRouteParams, type ThreadRouteTarget } from "~/threadRoutes";
-import { useUiStateStore } from "~/uiStateStore";
 import { openPromptHistory } from "./chat/CustomChatOverlays";
 import {
   ADDON_ICON_CLASS,
@@ -32,11 +30,8 @@ import {
   TOOL_CALL_VISIBILITY_LABELS,
   toggleToolCallVisibility,
 } from "./chat/toolCallVisibilityToggle";
-import {
-  collectOpenDraftIds,
-  draftRecencyKey,
-  resolvePreviousThreadTarget,
-} from "./sidebar/recentThreadHistory";
+import { revealPreviousThread } from "./sidebar/previousThreadNavigation";
+import { draftRecencyKey } from "./sidebar/recentThreadHistory";
 import { toastManager } from "./ui/toast";
 
 type CustomPaletteItem = CommandPaletteActionItem | CommandPaletteSubmenuItem;
@@ -176,12 +171,7 @@ export function useCustomCommandPaletteActions({
         : paletteRouteTarget?.kind === "draft"
           ? draftRecencyKey(paletteRouteTarget.draftId)
           : null;
-      const target = resolvePreviousThreadTarget({
-        currentKey,
-        threads: readVisibleThreadShells(),
-        openDraftIds: collectOpenDraftIds(useComposerDraftStore.getState().draftThreadsByThreadKey),
-        threadLastVisitedAtById: useUiStateStore.getState().threadLastVisitedAtById,
-      });
+      const target = revealPreviousThread(currentKey);
       if (!target) {
         toastManager.add({ type: "info", title: gt`No previous thread to switch to` });
         return;

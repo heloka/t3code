@@ -1272,6 +1272,7 @@ export default function DiffPanel({
     collapseScopeKey,
     environmentId: activeThread?.environmentId ?? null,
     gitCwd,
+    baseRef: selectedGitSource?.baseRef ?? selectedBaseRef,
     isUnstagedSelection: diffSelection.kind === "unstaged",
     setDiffFileCollapsed,
     refreshDiffFromUserAction,
@@ -1785,7 +1786,7 @@ export default function DiffPanel({
         )}
       >
         <CustomDiffReviewProgress
-          collapseScopeKey={collapseScopeKey}
+          reviewScopeKey={customFileActions.reviewScopeKey}
           shownFileEntries={shownFileEntries}
           fileStats={fileStats}
           className={narrowHeaderHidden}

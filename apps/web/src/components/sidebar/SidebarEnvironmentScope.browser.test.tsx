@@ -3,6 +3,7 @@ import { useState } from "react";
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
+import { useUiStateStore } from "~/uiStateStore";
 import { render } from "../../../test/render";
 import { SidebarProvider } from "../ui/sidebar";
 import { SidebarEnvironmentScope } from "./SidebarEnvironmentScope";
@@ -25,7 +26,12 @@ function Harness({
         environments={environments}
         machineByEnvironmentId={machines}
         excludedEnvironmentIds={excluded}
-        onChangeExcluded={setExcluded}
+        onChangeExcluded={(next) => {
+          setExcluded(next);
+          if (next.has(EnvironmentId.make("local"))) {
+            useUiStateStore.getState().setSidebarProjectScopeKeys([]);
+          }
+        }}
       />
       <output data-testid="excluded">{[...excluded].toSorted().join(",")}</output>
     </SidebarProvider>
@@ -58,6 +64,8 @@ describe("SidebarEnvironmentScope", () => {
       { router: false },
     );
 
+    const store = useUiStateStore.getState();
+    store.setSidebarProjectScopeKeys(["project-a"]);
     const selector = screen.getByRole("button", { name: "Environment", exact: true });
     await expect.element(selector).toHaveAttribute("data-active", "false");
     await expect.element(screen.getByTestId("excluded")).toHaveTextContent("");
@@ -72,9 +80,19 @@ describe("SidebarEnvironmentScope", () => {
     await expect.element(activeSelector).toHaveAttribute("data-active", "true");
     await expect.element(screen.getByTestId("excluded")).toHaveTextContent("local");
 
+    expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual([]);
     await userEvent.click(activeSelector);
     await userEvent.click(page.getByRole("menuitemradio", { name: "All environments" }));
     await expect.element(selector).toHaveAttribute("data-active", "false");
     await expect.element(screen.getByTestId("excluded")).toHaveTextContent("");
+    expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual(["project-a"]);
+
+    await userEvent.click(selector);
+    await userEvent.click(page.getByRole("menuitemradio", { name: "Build machine" }));
+    store.setSidebarProjectScopeKeys(["project-b"]);
+    await userEvent.click(activeSelector);
+    await userEvent.click(page.getByRole("menuitemradio", { name: "All environments" }));
+    expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual(["project-b"]);
+    store.setSidebarProjectScopeKeys(store.sidebarProjectScopeKeys);
   });
 });

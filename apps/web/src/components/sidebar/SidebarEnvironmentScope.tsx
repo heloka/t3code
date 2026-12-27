@@ -2,6 +2,9 @@ import type { EnvironmentId, EnvironmentMachineKind } from "@t3tools/contracts";
 import { useGT } from "gt-react";
 import { MonitorIcon } from "lucide-react";
 
+import { useRef } from "react";
+
+import { useUiStateStore } from "~/uiStateStore";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import {
   Menu,
@@ -28,6 +31,10 @@ export function SidebarEnvironmentScope({
   readonly onChangeExcluded: (next: ReadonlySet<EnvironmentId>) => void;
 }) {
   const gt = useGT();
+  const savedScope = useRef<{
+    readonly original: readonly string[];
+    readonly filtered: readonly string[];
+  } | null>(null);
   if (environments.length <= 1) return null;
   const included = environments.filter(
     ({ environmentId }) => !excludedEnvironmentIds.has(environmentId),
@@ -54,8 +61,19 @@ export function SidebarEnvironmentScope({
         <MenuRadioGroup
           value={selected?.environmentId ?? (isFiltered ? "__partial__" : "")}
           onValueChange={(value) => {
+            const { sidebarProjectScopeKeys, setSidebarProjectScopeKeys } =
+              useUiStateStore.getState();
+            // The filter updates the store synchronously. A later project edit replaces the array.
+            const saved = savedScope.current;
+            const original = isFiltered
+              ? saved?.filtered === sidebarProjectScopeKeys
+                ? saved.original
+                : null
+              : sidebarProjectScopeKeys;
             if (value === "") {
+              savedScope.current = null;
               onChangeExcluded(new Set());
+              if (original) setSidebarProjectScopeKeys(original);
               return;
             }
             if (!environments.some(({ environmentId }) => environmentId === value)) return;
@@ -66,6 +84,12 @@ export function SidebarEnvironmentScope({
                   .map(({ environmentId }) => environmentId),
               ),
             );
+            savedScope.current = original
+              ? {
+                  original,
+                  filtered: useUiStateStore.getState().sidebarProjectScopeKeys,
+                }
+              : null;
           }}
         >
           <MenuRadioItem value="" label={allLabel} closeOnClick>

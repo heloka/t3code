@@ -17,7 +17,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { cn } from "~/lib/utils";
 import { serverEnvironment } from "~/state/server";
 import { vcsEnvironment } from "~/state/vcs";
-import { getDiffLineStat, resolveFileDiffPath } from "~/lib/diffRendering";
+import { buildFileDiffContentVersion, resolveFileDiffPath } from "~/lib/diffRendering";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -36,15 +36,15 @@ export function diffFileReviewFingerprint(
   fileDiff: FileDiffMetadata,
   stat: DiffFileStatLike | undefined,
 ): string {
-  if (stat) {
-    return `s:${stat.additions}:${stat.deletions}:${stat.changeType ?? ""}`;
+  if (fileDiff.hunks.length > 0) {
+    return `h:${buildFileDiffContentVersion(fileDiff)}`;
   }
-  const { additions, deletions } = getDiffLineStat([fileDiff]);
-  return `h:${additions}:${deletions}:${fileDiff.hunks.length}:${fileDiff.prevName ?? ""}`;
+  return `s:${stat?.additions ?? 0}:${stat?.deletions ?? 0}:${stat?.changeType ?? fileDiff.type}:${fileDiff.prevName ?? ""}`;
 }
 
 export interface CustomDiffFileActionsHandle {
-  readonly collapseScopeKey: string | null;
+  readonly reviewScopeKey: string | null;
+  readonly discardScopeKey: string;
   readonly canDiscard: boolean;
   readonly onToggleReviewed: (
     filePath: string,
@@ -57,6 +57,7 @@ export interface CustomDiffFileActionsHandle {
 
 export function useCustomDiffFileActions({
   collapseScopeKey,
+  baseRef,
   environmentId,
   gitCwd,
   isUnstagedSelection,
@@ -64,12 +65,16 @@ export function useCustomDiffFileActions({
   refreshDiffFromUserAction,
 }: {
   readonly collapseScopeKey: string | null;
+  readonly baseRef: string | null | undefined;
   readonly environmentId: EnvironmentId | null;
   readonly gitCwd: string | null | undefined;
   readonly isUnstagedSelection: boolean;
   readonly setDiffFileCollapsed: (fileKey: string, collapsed: boolean) => void;
   readonly refreshDiffFromUserAction: () => void;
 }): CustomDiffFileActionsHandle {
+  const reviewScopeKey =
+    collapseScopeKey && JSON.stringify([collapseScopeKey, environmentId, gitCwd, baseRef]);
+  const discardScopeKey = JSON.stringify([environmentId, gitCwd]);
   const messages = useMessages();
   const atomRegistry = useContext(RegistryContext);
   const canDiscardGitFileCapability = useAtomValue(
@@ -89,25 +94,23 @@ export function useCustomDiffFileActions({
 
   const onToggleReviewed = useStableCallback(
     (filePath: string, fileKey: string, fingerprint: string, reviewed: boolean) => {
-      if (!collapseScopeKey) return;
+      if (!reviewScopeKey) return;
       useCustomDiffReviewStore
         .getState()
-        .setFileReviewed(collapseScopeKey, filePath, reviewed ? fingerprint : null);
+        .setFileReviewed(reviewScopeKey, filePath, reviewed ? fingerprint : null);
       setDiffFileCollapsed(fileKey, reviewed);
     },
   );
 
   const onDiscardFile = useStableCallback((filePath: string, previousPath: string | undefined) => {
     const discardCommand = vcsEnvironment.discardFile;
-    if (
-      !discardCommand ||
-      environmentId === null ||
-      !gitCwd ||
-      useCustomDiffReviewStore.getState().discardingPath !== null
-    ) {
+    const key = `${discardScopeKey}:${filePath}`;
+    const { discardingKeys, setDiscarding } = useCustomDiffReviewStore.getState();
+    if (!discardCommand || environmentId === null || !gitCwd || discardingKeys.has(key)) {
       return;
     }
     const cwd = gitCwd;
+    setDiscarding(key, true);
     void (async () => {
       const confirmed =
         (await requestConfirmDialog(
@@ -119,7 +122,6 @@ export function useCustomDiffFileActions({
           },
         )) ?? false;
       if (!confirmed) return;
-      useCustomDiffReviewStore.getState().setDiscardingPath(filePath);
       const result = await runAtomCommand(
         atomRegistry,
         discardCommand,
@@ -133,7 +135,6 @@ export function useCustomDiffFileActions({
         },
         { label: discardCommand.label, reportFailure: false, reportDefect: true },
       );
-      useCustomDiffReviewStore.getState().setDiscardingPath(null);
       if (result._tag === "Failure") {
         if (isAtomCommandInterrupted(result)) return;
         toastManager.add({
@@ -145,19 +146,20 @@ export function useCustomDiffFileActions({
         });
         return;
       }
-      if (collapseScopeKey) {
-        useCustomDiffReviewStore.getState().setFileReviewed(collapseScopeKey, filePath, null);
+      if (reviewScopeKey) {
+        useCustomDiffReviewStore.getState().setFileReviewed(reviewScopeKey, filePath, null);
       }
       refreshDiffFromUserAction();
       toastManager.add({
         type: "success",
         title: messages(msg`Discarded changes in ${{ path: filePath }}`),
       });
-    })();
+    })().finally(() => setDiscarding(key, false));
   });
 
   return {
-    collapseScopeKey,
+    reviewScopeKey,
+    discardScopeKey,
     canDiscard,
     onToggleReviewed,
     onDiscardFile,
@@ -165,27 +167,30 @@ export function useCustomDiffFileActions({
 }
 
 export const CustomDiffReviewProgress = memo(function CustomDiffReviewProgress({
-  collapseScopeKey,
+  reviewScopeKey,
   shownFileEntries,
   fileStats,
   className,
 }: {
-  readonly collapseScopeKey: string | null;
+  readonly reviewScopeKey: string | null;
   readonly shownFileEntries: ReadonlyArray<{ readonly fileDiff: FileDiffMetadata }>;
   readonly fileStats: ReadonlyMap<string, DiffFileStatLike>;
   readonly className?: string | undefined;
 }) {
   const gt = useGT();
   const storedReviewedFingerprints = useCustomDiffReviewStore((state) =>
-    collapseScopeKey
-      ? (state.reviewedFingerprintsByScopeKey[collapseScopeKey] ?? EMPTY_REVIEWED_FINGERPRINTS)
+    reviewScopeKey
+      ? (state.reviewedFingerprintsByScopeKey[reviewScopeKey] ?? EMPTY_REVIEWED_FINGERPRINTS)
       : EMPTY_REVIEWED_FINGERPRINTS,
   );
   if (shownFileEntries.length === 0) return null;
   const reviewedCount = shownFileEntries.reduce((count, { fileDiff }) => {
     const filePath = resolveFileDiffPath(fileDiff);
-    const fingerprint = diffFileReviewFingerprint(fileDiff, fileStats.get(filePath));
-    return storedReviewedFingerprints[filePath] === fingerprint ? count + 1 : count;
+    const reviewed = storedReviewedFingerprints[filePath];
+    return reviewed !== undefined &&
+      reviewed === diffFileReviewFingerprint(fileDiff, fileStats.get(filePath))
+      ? count + 1
+      : count;
   }, 0);
   if (reviewedCount === 0) return null;
   return (
@@ -215,11 +220,13 @@ export const DiffFileHeaderMetadata = memo(function DiffFileHeaderMetadata({
 }) {
   const gt = useGT();
   const savedFingerprint = useCustomDiffReviewStore((state) =>
-    actions.collapseScopeKey
-      ? state.reviewedFingerprintsByScopeKey[actions.collapseScopeKey]?.[filePath]
+    actions.reviewScopeKey
+      ? state.reviewedFingerprintsByScopeKey[actions.reviewScopeKey]?.[filePath]
       : undefined,
   );
-  const isDiscarding = useCustomDiffReviewStore((state) => state.discardingPath === filePath);
+  const isDiscarding = useCustomDiffReviewStore((state) =>
+    state.discardingKeys.has(`${actions.discardScopeKey}:${filePath}`),
+  );
   const reviewed = savedFingerprint === fingerprint;
   const stale = savedFingerprint !== undefined && savedFingerprint !== fingerprint;
   return (

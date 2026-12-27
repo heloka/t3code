@@ -2,16 +2,16 @@ import { create } from "zustand";
 
 interface CustomDiffReviewState {
   reviewedFingerprintsByScopeKey: Record<string, Readonly<Record<string, string>>>;
-  discardingPath: string | null;
+  discardingKeys: ReadonlySet<string>;
   setFileReviewed: (scopeKey: string, filePath: string, fingerprint: string | null) => void;
-  setDiscardingPath: (filePath: string | null) => void;
+  setDiscarding: (key: string, discarding: boolean) => void;
 }
 
 export const EMPTY_REVIEWED_FINGERPRINTS: Readonly<Record<string, string>> = {};
 
 export const useCustomDiffReviewStore = create<CustomDiffReviewState>((set) => ({
   reviewedFingerprintsByScopeKey: {},
-  discardingPath: null,
+  discardingKeys: new Set(),
   setFileReviewed: (scopeKey, filePath, fingerprint) =>
     set((state) => {
       const current = state.reviewedFingerprintsByScopeKey[scopeKey] ?? {};
@@ -33,5 +33,11 @@ export const useCustomDiffReviewStore = create<CustomDiffReviewState>((set) => (
         },
       };
     }),
-  setDiscardingPath: (filePath) => set({ discardingPath: filePath }),
+  setDiscarding: (key, discarding) =>
+    set((state) => {
+      const discardingKeys = new Set(state.discardingKeys);
+      if (discarding) discardingKeys.add(key);
+      else discardingKeys.delete(key);
+      return { discardingKeys };
+    }),
 }));
