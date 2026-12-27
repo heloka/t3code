@@ -87,7 +87,7 @@ it.layer(layerTest)("gitDiscardFile", (it) => {
 
         if (pathService.sep === "/") {
           yield* fs.writeFileString(trackedPath, "keep my changes");
-          for (const name of [":README.md", "dir\\file"]) {
+          for (const name of [":README.md", "dir\\file", "a:file"]) {
             const literal = pathService.join(cwd, name);
             yield* fs.writeFileString(literal, "discard");
             yield* driver.discardFile({ cwd, path: name });
@@ -100,6 +100,80 @@ it.layer(layerTest)("gitDiscardFile", (it) => {
         assert.equal(traversal._tag, "Failure");
         const gitDir = yield* Effect.exit(driver.discardFile({ cwd, path: ".git/config" }));
         assert.equal(gitDir._tag, "Failure");
+      }),
+  );
+
+  it.effect("rejects directories, gitlinks and index subtrees before changing any file", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* fs.makeTempDirectoryScoped();
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      yield* git(cwd, ["init", "-b", "main"]);
+      const dir = path.join(cwd, "dir");
+      const leaf = path.join(dir, "file");
+      yield* fs.makeDirectory(dir);
+      yield* fs.writeFileString(leaf, "tracked");
+      yield* git(cwd, ["add", "."]);
+      yield* git(cwd, ["commit", "-m", "tree"]);
+      yield* fs.writeFileString(leaf, "keep me");
+      yield* Effect.flip(driver.discardFile({ cwd, path: "dir" }));
+      assert.equal(yield* fs.readFileString(leaf), "keep me");
+      yield* fs.remove(dir, { recursive: true });
+      yield* Effect.flip(driver.discardFile({ cwd, path: "dir" }));
+      assert.isFalse(yield* fs.exists(dir));
+      yield* git(cwd, [
+        "update-index",
+        "--add",
+        "--cacheinfo",
+        "160000",
+        (yield* git(cwd, ["rev-parse", "HEAD"])).trim(),
+        "module",
+      ]);
+      yield* git(cwd, ["commit", "-m", "gitlink"]);
+      yield* Effect.flip(driver.discardFile({ cwd, path: "module" }));
+      yield* fs.makeDirectory(path.join(cwd, "added"));
+      yield* fs.writeFileString(path.join(cwd, "added", "file"), "new");
+      yield* git(cwd, ["add", "added"]);
+      yield* fs.remove(path.join(cwd, "added"), { recursive: true });
+      const index = yield* git(cwd, ["ls-files", "--stage"]);
+      yield* Effect.flip(driver.discardFile({ cwd, path: "added" }));
+      assert.equal(yield* git(cwd, ["ls-files", "--stage"]), index);
+    }),
+  );
+
+  it.effect(
+    "rejects stale rename sources, aliases and unrelated destinations without changing the index",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* fs.makeTempDirectoryScoped();
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+        yield* git(cwd, ["init", "-b", "main"]);
+        const source = path.join(cwd, "old");
+        const destination = path.join(cwd, "new");
+        yield* fs.writeFileString(source, "original");
+        yield* git(cwd, ["add", "old"]);
+        yield* git(cwd, ["commit", "-m", "initial"]);
+        yield* git(cwd, ["mv", "old", "new"]);
+        const rename = { cwd, path: "new", previousPath: "old" };
+        yield* fs.writeFileString(source, "independent");
+        yield* fs.writeFileString(destination, "edited");
+        const index = yield* git(cwd, ["ls-files", "--stage"]);
+        yield* Effect.flip(driver.discardFile(rename));
+        assert.equal(yield* fs.readFileString(source), "independent");
+        yield* fs.remove(source);
+        yield* fs.link(destination, source);
+        yield* Effect.flip(driver.discardFile(rename));
+        assert.equal(yield* fs.readFileString(destination), "edited");
+        assert.equal(yield* git(cwd, ["ls-files", "--stage"]), index);
+        yield* fs.remove(source);
+        yield* fs.writeFileString(path.join(cwd, "other"), "unrelated");
+        yield* git(cwd, ["add", "other"]);
+        yield* Effect.flip(driver.discardFile({ ...rename, path: "other" }));
+        assert.equal(yield* fs.readFileString(path.join(cwd, "other")), "unrelated");
+        assert.isFalse(yield* fs.exists(source));
       }),
   );
 

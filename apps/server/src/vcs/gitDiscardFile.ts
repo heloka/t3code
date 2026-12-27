@@ -26,7 +26,7 @@ const normalizeRepoRelativeDiscardPath = (rawPath: string, separator: string): s
     normalized.length === 0 ||
     normalized.includes("\0") ||
     normalized.startsWith("/") ||
-    /^[A-Za-z]:/.test(normalized)
+    (separator === "\\" && /^[A-Za-z]:/.test(normalized))
   ) {
     return null;
   }
@@ -75,21 +75,31 @@ export const makeGitDiscardFile = ({
       { timeoutMs: 5_000, fallbackErrorDetail: "Unable to resolve repository root." },
     );
     const repoRoot = topLevelResult.stdout.replace(/\r?\n$/, "");
-    const resolvedTarget = path.resolve(repoRoot, normalizedPath);
-    const relativeToRoot = path.relative(repoRoot, resolvedTarget);
-    if (
-      relativeToRoot.length === 0 ||
-      relativeToRoot === ".." ||
-      relativeToRoot.startsWith(`..${path.sep}`) ||
-      path.isAbsolute(relativeToRoot)
-    ) {
-      return yield* new GitCommandError({
-        operation,
-        command: "git discardFile",
-        cwd: input.cwd,
-        detail: "Path escapes the repository root.",
-      });
-    }
+    const invalid = (detail: string, cause?: unknown) =>
+      new GitCommandError({ operation, command: "git discardFile", cwd: repoRoot, detail, cause });
+    const refresh = () => invalid("File state has changed. Refresh the diff and try again.");
+    const inspect = Effect.fn("GitVcsDriver.discardFile.inspect")(function* (file: string) {
+      const parts = file.split("/");
+      let current = repoRoot;
+      // Never traverse a symlink, including a dangling link hiding a missing parent.
+      for (const [index, part] of parts.entries()) {
+        current = path.join(current, part);
+        const info = yield* fileSystem.lstat(current).pipe(
+          Effect.catchIf(
+            (error) => error.reason._tag === "NotFound",
+            () => Effect.succeed(null),
+          ),
+          Effect.mapError((cause) => invalid("Unable to inspect the worktree path.", cause)),
+        );
+        if (info === null) return false;
+        if (index === parts.length - 1) {
+          if (info.type !== "File" && info.type !== "SymbolicLink") return yield* refresh();
+        } else if (info.type !== "Directory") return yield* refresh();
+      }
+      return true;
+    });
+    const exists = yield* inspect(normalizedPath);
+    if (normalizedPreviousPath && (yield* inspect(normalizedPreviousPath))) return yield* refresh();
 
     const head = yield* executeGit(
       "GitVcsDriver.discardFile.hasHead",
@@ -115,87 +125,109 @@ export const makeGitDiscardFile = ({
       );
     }
 
-    const isTrackedInHead = (filePath: string) =>
-      head.exitCode === 0
-        ? executeGit(
-            "GitVcsDriver.discardFile.lsTree",
-            repoRoot,
-            ["--literal-pathspecs", "ls-tree", "-z", "--name-only", "HEAD", "--", filePath],
-            { timeoutMs: 5_000 },
-          ).pipe(Effect.map((result) => result.stdout.split("\0").includes(filePath)))
-        : Effect.succeed(false);
-
-    const targetInHead = yield* isTrackedInHead(normalizedPath);
-    if (normalizedPreviousPath && (yield* isTrackedInHead(normalizedPreviousPath))) {
-      yield* executeGit(
-        "GitVcsDriver.discardFile.checkoutPrevious",
-        repoRoot,
-        ["--literal-pathspecs", "checkout", "HEAD", "--", normalizedPreviousPath],
-        { timeoutMs: 10_000, fallbackErrorDetail: "git checkout failed for renamed source" },
+    const readGitPaths = Effect.fn("GitVcsDriver.discardFile.readPaths")(function* (
+      args: readonly string[],
+    ) {
+      const result = yield* executeGit(operation, repoRoot, ["--literal-pathspecs", ...args], {
+        timeoutMs: 10_000,
+      });
+      if (result.stdoutTruncated || (result.stdout && !result.stdout.endsWith("\0")))
+        return yield* refresh();
+      return result.stdout.split("\0").slice(0, -1);
+    });
+    const revision = head.exitCode === 0 ? head.stdout.trim() : null;
+    const checkFile = Effect.fn("GitVcsDriver.discardFile.checkFile")(function* (file: string) {
+      const tree = revision ? yield* readGitPaths(["ls-tree", "-z", revision, "--", file]) : [];
+      const index = yield* readGitPaths(["ls-files", "--stage", "-z", "--", file]);
+      // A literal pathspec still selects a whole subtree. Only a single exact blob is safe.
+      for (const entry of tree) {
+        const tab = entry.indexOf("\t");
+        if (
+          tab < 0 ||
+          entry.slice(0, tab).split(" ")[1] !== "blob" ||
+          entry.slice(tab + 1) !== file
+        ) {
+          return yield* refresh();
+        }
+      }
+      for (const entry of index) {
+        const tab = entry.indexOf("\t");
+        if (
+          tab < 0 ||
+          !/^(100644|100755|120000) [0-9a-f]+ 0$/.test(entry.slice(0, tab)) ||
+          entry.slice(tab + 1) !== file
+        ) {
+          return yield* refresh();
+        }
+      }
+      return { tracked: tree.length === 1, indexed: index.length === 1 };
+    });
+    const target = yield* checkFile(normalizedPath);
+    if (normalizedPreviousPath) {
+      const source = yield* checkFile(normalizedPreviousPath);
+      if (
+        !revision ||
+        !exists ||
+        target.tracked ||
+        !target.indexed ||
+        !source.tracked ||
+        source.indexed
+      ) {
+        return yield* refresh();
+      }
+      const renames = yield* readGitPaths([
+        "diff",
+        "--cached",
+        "--name-status",
+        "-z",
+        "--find-renames",
+        "--diff-filter=R",
+        revision,
+        "--",
+      ]);
+      const matches = renames.some(
+        (status, i) =>
+          i % 3 === 0 &&
+          /^R\d+$/.test(status) &&
+          renames[i + 1] === normalizedPreviousPath &&
+          renames[i + 2] === normalizedPath,
       );
-    }
-    if (targetInHead) {
+      if (!matches) return yield* refresh();
+      // One Git operation restores the source and removes the indexed destination.
       yield* executeGit(
-        "GitVcsDriver.discardFile.checkout",
+        operation,
         repoRoot,
-        ["--literal-pathspecs", "checkout", "HEAD", "--", normalizedPath],
-        { timeoutMs: 10_000, fallbackErrorDetail: "git checkout failed" },
+        [
+          "--literal-pathspecs",
+          "restore",
+          "--source",
+          revision,
+          "--staged",
+          "--worktree",
+          "--",
+          normalizedPreviousPath,
+          normalizedPath,
+        ],
+        { timeoutMs: 10_000 },
+      );
+    } else if (target.tracked && revision) {
+      yield* executeGit(
+        operation,
+        repoRoot,
+        ["--literal-pathspecs", "checkout", revision, "--", normalizedPath],
+        { timeoutMs: 10_000 },
       );
     } else {
       yield* executeGit(
-        "GitVcsDriver.discardFile.unstage",
+        operation,
         repoRoot,
         ["--literal-pathspecs", "rm", "--cached", "--ignore-unmatch", "-f", "--", normalizedPath],
         { timeoutMs: 10_000 },
       );
-      const resolveParent = fileSystem.realPath(path.dirname(resolvedTarget)).pipe(
-        Effect.catchIf(
-          (cause) => cause.reason._tag === "NotFound",
-          () => Effect.succeed(null),
-        ),
-      );
-      const [realRoot, realParent] = yield* Effect.all([
-        fileSystem.realPath(repoRoot),
-        resolveParent,
-      ]).pipe(
-        Effect.mapError(
-          (cause) =>
-            new GitCommandError({
-              operation,
-              command: "realpath",
-              cwd: repoRoot,
-              detail: "Unable to resolve the untracked file's parent directory.",
-              cause,
-            }),
-        ),
-      );
-      if (realParent !== null) {
-        const parentRel = path.relative(realRoot, realParent);
-        const parentInsideRoot =
-          parentRel === "" ||
-          (parentRel !== ".." &&
-            !parentRel.startsWith(`..${path.sep}`) &&
-            !path.isAbsolute(parentRel));
-        if (!parentInsideRoot) {
-          return yield* new GitCommandError({
-            operation,
-            command: "git discardFile",
-            cwd: input.cwd,
-            detail: "Target parent resolves outside the repository root.",
-          });
-        }
-        yield* fileSystem.remove(resolvedTarget, { force: true }).pipe(
-          Effect.mapError(
-            (cause) =>
-              new GitCommandError({
-                operation,
-                command: "remove untracked file",
-                cwd: repoRoot,
-                detail: "Failed to remove untracked file.",
-                cause,
-              }),
-          ),
-        );
+      if (exists) {
+        yield* fileSystem
+          .remove(path.join(repoRoot, normalizedPath))
+          .pipe(Effect.mapError((cause) => invalid("Failed to remove untracked file.", cause)));
       }
     }
   });
