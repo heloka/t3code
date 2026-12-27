@@ -3673,7 +3673,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   useCustomSidebarShortcuts({
     routeRowKey,
-    routeRowThreadKey,
     routeTarget,
     routeThreadRef: shortcutPanelRef,
     threads,

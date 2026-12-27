@@ -18,13 +18,12 @@ import { useUiStateStore } from "~/uiStateStore";
 import { threadShortcutContext } from "../Sidebar.logic";
 import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "../chat/composerFocusRedirect";
 import { toastManager } from "../ui/toast";
-import { navigateToPreviousThread } from "./previousThreadNavigation";
-import { draftRecencyKey, recordRecentThreadKey } from "./recentThreadHistory";
+import { navigateToPreviousThread, useCurrentThreadRecencyKey } from "./previousThreadNavigation";
+import { recordRecentThreadKey } from "./recentThreadHistory";
 import { nextAttentionThread } from "./SidebarNeedsYou";
 
 export function useCustomSidebarShortcuts({
   routeRowKey,
-  routeRowThreadKey,
   routeTarget,
   routeThreadRef,
   threads,
@@ -36,7 +35,6 @@ export function useCustomSidebarShortcuts({
   onNeedsYouThreadActivate,
 }: {
   readonly routeRowKey: string | null;
-  readonly routeRowThreadKey: string | null;
   readonly routeTarget: ThreadRouteTarget | null;
   readonly routeThreadRef: ScopedThreadRef | null;
   readonly threads: readonly EnvironmentThreadShell[];
@@ -48,9 +46,7 @@ export function useCustomSidebarShortcuts({
   readonly onNeedsYouThreadActivate: (ref: ScopedThreadRef) => void;
 }): void {
   const gt = useGT();
-  const currentRecencyKey =
-    routeRowThreadKey ??
-    (routeTarget?.kind === "draft" ? draftRecencyKey(routeTarget.draftId) : null);
+  const currentRecencyKey = useCurrentThreadRecencyKey(routeTarget);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records committed thread routes into module MRU history so Alt+W survives modal pages
   useEffect(() => {

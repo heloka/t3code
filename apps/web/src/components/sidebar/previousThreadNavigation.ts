@@ -1,10 +1,32 @@
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { type DraftId, useComposerDraftStore } from "~/composerDraftStore";
 import { readVisibleThreadShells } from "~/state/entities";
-import { isThreadRoutePathname } from "~/threadRoutes";
+import {
+  isThreadRoutePathname,
+  resolveActiveThreadRouteRef,
+  type ThreadRouteTarget,
+} from "~/threadRoutes";
 import { useUiStateStore } from "~/uiStateStore";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
-import { collectOpenDraftIds, resolvePreviousThreadTarget } from "./recentThreadHistory";
+import {
+  collectOpenDraftIds,
+  draftRecencyKey,
+  resolvePreviousThreadTarget,
+} from "./recentThreadHistory";
 import { applySidebarEnvironmentFilter } from "./sidebarEnvironmentFilter";
+
+// A subthread can share its parent's sidebar row, but it has its own navigation history.
+export function useCurrentThreadRecencyKey(target: ThreadRouteTarget | null) {
+  return useComposerDraftStore((store) => {
+    const draftId = target?.kind === "draft" ? target.draftId : null;
+    const ref = resolveActiveThreadRouteRef(
+      target,
+      draftId ? store.getDraftSession(draftId) : null,
+      draftId ? store.getPromotedDraftRedirect(draftId) : null,
+    );
+    return ref ? scopedThreadKey(ref) : draftId ? draftRecencyKey(draftId) : null;
+  });
+}
 
 export async function navigateToPreviousThread(
   currentKey: string | null,

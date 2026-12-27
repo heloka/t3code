@@ -1,5 +1,3 @@
-import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import {
   MAX_PROMPT_SNIPPETS,
   MAX_PROMPT_SNIPPET_CONTENT_LENGTH,
@@ -30,19 +28,19 @@ import {
   TOOL_CALL_VISIBILITY_LABELS,
   toggleToolCallVisibility,
 } from "./chat/toolCallVisibilityToggle";
-import { navigateToPreviousThread } from "./sidebar/previousThreadNavigation";
-import { draftRecencyKey } from "./sidebar/recentThreadHistory";
+import {
+  navigateToPreviousThread,
+  useCurrentThreadRecencyKey,
+} from "./sidebar/previousThreadNavigation";
 import { toastManager } from "./ui/toast";
 
 type CustomPaletteItem = CommandPaletteActionItem | CommandPaletteSubmenuItem;
 
 export function useCustomCommandPaletteActions({
   activeThreadKey,
-  activeThread,
   paletteRouteTarget,
 }: {
   readonly activeThreadKey: string | null;
-  readonly activeThread: Pick<EnvironmentThreadShell, "environmentId" | "id"> | null | undefined;
   readonly paletteRouteTarget: ThreadRouteTarget | null;
 }): {
   readonly topActions: readonly CustomPaletteItem[];
@@ -53,6 +51,7 @@ export function useCustomCommandPaletteActions({
   const messages = useMessages();
   const navigate = useNavigate();
   const router = useRouter();
+  const currentKey = useCurrentThreadRecencyKey(paletteRouteTarget);
   const promptSnippets = useClientSettings((settings) => settings.promptSnippets);
   const toolCallVisibility = useClientSettings((settings) => settings.toolCallVisibility);
 
@@ -167,11 +166,6 @@ export function useCustomCommandPaletteActions({
     icon: <ArrowLeftRightIcon className={ITEM_ICON_CLASS} />,
     shortcutCommand: "thread.switchPrevious",
     run: async () => {
-      const currentKey = activeThread
-        ? scopedThreadKey(scopeThreadRef(activeThread.environmentId, activeThread.id))
-        : paletteRouteTarget?.kind === "draft"
-          ? draftRecencyKey(paletteRouteTarget.draftId)
-          : null;
       const landed = await navigateToPreviousThread(currentKey, {
         getPathname: () => router.state.location.pathname,
         navigateToDraft: (draftId) => navigate({ to: "/draft/$draftId", params: { draftId } }),

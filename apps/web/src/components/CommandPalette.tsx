@@ -905,7 +905,6 @@ function OpenCommandPaletteDialog(props: {
     : null;
   const customPaletteActions = useCustomCommandPaletteActions({
     activeThreadKey,
-    activeThread,
     paletteRouteTarget,
   });
   const previewPanelThreadRef = activeThread

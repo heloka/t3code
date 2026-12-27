@@ -6,6 +6,7 @@ import {
 import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
+import { useRouter } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -16,6 +17,7 @@ import { useUiStateStore } from "~/uiStateStore";
 import { render } from "../../../test/render";
 import { makeThreadFixture } from "../../test-fixtures";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import { useCustomCommandPaletteActions } from "../CustomCommandPaletteActions";
 import { navigateToPreviousThread } from "./previousThreadNavigation";
 import {
   draftRecencyKey,
@@ -43,7 +45,6 @@ function ShortcutHarness() {
   const path = useRef("");
   useCustomSidebarShortcuts({
     routeRowKey: routeKey,
-    routeRowThreadKey: routeKey,
     routeTarget: { kind: "server", threadRef: active },
     routeThreadRef: active,
     threads: threads.filter((thread) => thread.environmentId === envId),
@@ -103,6 +104,52 @@ it("toggles back and forth between the two most recently visited threads with Al
   await userEvent.keyboard("{Alt>}w{/Alt}");
   await expect.element(screen.getByTestId("active-thread")).toHaveTextContent("thread-c");
 });
+
+function SubthreadHarness() {
+  const router = useRouter();
+  const child = scopeThreadRef(envId, ThreadId.make("thread-c"));
+  const target = { kind: "server", threadRef: child } as const;
+  const { switchPreviousAction } = useCustomCommandPaletteActions({
+    activeThreadKey: scopedThreadKey(child),
+    paletteRouteTarget: target,
+  });
+  useCustomSidebarShortcuts({
+    routeRowKey: scopedThreadKey(scopeThreadRef(envId, ThreadId.make("thread-b"))),
+    routeTarget: target,
+    routeThreadRef: child,
+    threads,
+    operableEnvironments: new Set([envId]),
+    keybindings,
+    navigateToDraft: () => {},
+    getPathname: () => router.state.location.pathname,
+    navigateToThread: (ref) => router.navigate({ to: "/$environmentId/$threadId", params: ref }),
+    onNeedsYouThreadActivate: () => {},
+  });
+  return (
+    <button type="button" onClick={() => void switchPreviousAction.run()}>
+      Previous
+    </button>
+  );
+}
+
+it.each(["Alt+W", "palette"])(
+  "uses the child route as current when switching via %s",
+  async (entry) => {
+    resetRecentThreadHistory();
+    const visible = environmentThreadShells.visibleThreadShellsAtom;
+    appAtomRegistry.ensureNode(visible).setInitialValue(threads);
+    using _threads = { [Symbol.dispose]: appAtomRegistry.mount(visible) };
+    using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
+    recordRecentThreadKey(scopedThreadKey(scopeThreadRef(remote, ThreadId.make("thread-a"))));
+    recordRecentThreadKey(scopedThreadKey(scopeThreadRef(envId, ThreadId.make("thread-b"))));
+    await using screen = await render(<SubthreadHarness />, { router: "/local/thread-c" });
+    const previous = screen.getByRole("button", { name: "Previous" });
+    await expect.element(previous).toBeVisible();
+    if (entry === "Alt+W") await userEvent.keyboard("{Alt>}w{/Alt}");
+    else await userEvent.click(previous);
+    await vi.waitFor(() => expect(screen.router?.state.location.pathname).toBe("/local/thread-b"));
+  },
+);
 
 it("reveals a previous draft only after the router reaches its environment", async () => {
   const initial = useComposerDraftStore.getState();
