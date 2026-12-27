@@ -18,7 +18,16 @@ const SESSION_ID = ProviderSessionId.make("provider-session-pi-timing-test");
 
 describe("PiTurnTiming", () => {
   it.effect.each([
-    { name: "reasoning only", messages: [{ reasoning: 7 }], expected: { reasoningTokens: 7 } },
+    {
+      name: "reasoning only",
+      messages: [{ reasoning: 7 }],
+      expected: { reasoningTokens: 7, outputTokens: 7 },
+    },
+    {
+      name: "mixed reasoning and output",
+      messages: [{ reasoning: 7 }, { input: 2, output: 3 }],
+      expected: { reasoningTokens: 7, inputTokens: 2, outputTokens: 10 },
+    },
     {
       name: "cache without uncached input",
       messages: [{ cacheRead: 8, cacheWrite: 2 }],
