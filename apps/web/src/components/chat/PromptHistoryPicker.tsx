@@ -1,4 +1,5 @@
-import { TurnItemId, type ScopedThreadRef } from "@t3tools/contracts";
+import { TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { T, useGT } from "gt-react";
 import { HistoryIcon, MessagesSquareIcon } from "lucide-react";

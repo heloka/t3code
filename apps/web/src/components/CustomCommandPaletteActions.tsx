@@ -4,7 +4,7 @@ import {
   MAX_PROMPT_SNIPPETS,
   MAX_PROMPT_SNIPPET_CONTENT_LENGTH,
   MAX_PROMPT_SNIPPET_TITLE_LENGTH,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, useGT, useMessages } from "gt-react";
 import {

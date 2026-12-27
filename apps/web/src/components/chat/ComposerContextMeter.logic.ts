@@ -1,5 +1,6 @@
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
-import type { ProviderThreadId } from "@t3tools/contracts";
+import type { ProviderThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import * as DateTime from "effect/DateTime";
 
 export interface ContextBreakdownSource {
@@ -8,6 +9,10 @@ export interface ContextBreakdownSource {
   readonly activeProviderThreadId?: ProviderThreadId | null;
   readonly hasMoreHistory?: boolean;
 }
+
+export type ContextBreakdownThread = Omit<ContextBreakdownSource, "visibleTurnItems"> & {
+  readonly threadRef: ScopedThreadRef;
+};
 
 const VISIBLE_CATEGORIES = [
   "user",

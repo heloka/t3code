@@ -2,7 +2,7 @@ import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
 import type * as Path from "effect/Path";
 
-import { GitCommandError, type GitDiscardFileInput } from "@t3tools/contracts";
+import { GitCommandError, type GitDiscardFileInput } from "@t3tools/contracts/git";
 import type * as GitVcsDriver from "./GitVcsDriver.ts";
 
 export interface GitDiscardFileDeps {

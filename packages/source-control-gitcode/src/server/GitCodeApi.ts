@@ -1,4 +1,4 @@
-import { requireSettingsSecretLiteral } from "@t3tools/contracts";
+import { requireSettingsSecretLiteral } from "@t3tools/contracts/settingsSecretValue";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
@@ -6,7 +6,9 @@ import { retryAtFromHeader } from "@t3tools/source-control-core/server/SourceCon
 import { readSourceControlHostSettings } from "@t3tools/source-control-core/shared/definition";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as Schema from "effect/Schema";
 import { definition, host, settings } from "../shared/definition.ts";
 

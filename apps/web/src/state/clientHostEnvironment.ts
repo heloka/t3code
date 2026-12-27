@@ -1,8 +1,8 @@
 import type { ConnectionTarget, PreparedConnection } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { isSavedLoopbackConnection } from "../connection/desktopLocal";
 import { isLoopbackHostname } from "../environments/primary/target";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";

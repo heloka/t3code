@@ -1,10 +1,8 @@
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
-import type {
-  OrchestrationV2ProviderTurn,
-  ProviderDriverKind,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
-import { type ComponentProps, type RefObject, useSyncExternalStore } from "react";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2ProviderTurn } from "@t3tools/contracts/orchestrationV2";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { type RefObject, useSyncExternalStore } from "react";
 
 import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -12,7 +10,7 @@ import { useTheme } from "~/hooks/useTheme";
 import { getThemeDefinition, resolveThemeHalf, subscribeToCustomThemes } from "~/themePalette";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { ComposerContextMeter } from "./ComposerContextMeter";
-import type { ContextBreakdownSource } from "./ComposerContextMeter.logic";
+import type { ContextBreakdownThread } from "./ComposerContextMeter.logic";
 import { ComposerSessionStatsBar } from "./ComposerSessionStatsBar";
 import { ComposerUsageLimitsControl } from "./ComposerUsageLimitsControl";
 import { openPromptHistory, PromptHistoryHost } from "./CustomChatOverlays";
@@ -41,7 +39,6 @@ export function CustomComposerTrailing({
   hasServerProjection,
   hasMoreHistory,
   providerTurns,
-  turnItems,
   footerContextWindow,
   contextBreakdownSource,
   activeDriver,
@@ -52,9 +49,8 @@ export function CustomComposerTrailing({
   readonly hasServerProjection: boolean;
   readonly hasMoreHistory: boolean;
   readonly providerTurns: ReadonlyArray<OrchestrationV2ProviderTurn>;
-  readonly turnItems: ComponentProps<typeof ComposerSessionStatsBar>["turnItems"];
   readonly footerContextWindow: ContextWindowSnapshot | null;
-  readonly contextBreakdownSource: ContextBreakdownSource | null;
+  readonly contextBreakdownSource: ContextBreakdownThread | null;
   readonly activeDriver: ProviderDriverKind | null;
 }) {
   return (
@@ -65,7 +61,7 @@ export function CustomComposerTrailing({
           centered={themeUsesCenteredFooter}
           hasMoreHistory={hasMoreHistory}
           providerTurns={providerTurns}
-          turnItems={turnItems}
+          threadRef={contextBreakdownSource?.threadRef ?? null}
         />
       ) : null}
       {themeUsesCenteredFooter && (showComposerSessionStats || footerContextWindow) ? (

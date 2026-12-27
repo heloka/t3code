@@ -1,18 +1,23 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
 import { useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { environmentThreadShells } from "~/state/threads";
+import { useUiStateStore } from "~/uiStateStore";
 import { render } from "../../../test/render";
 import { makeThreadFixture } from "../../test-fixtures";
 import { resetRecentThreadHistory } from "./recentThreadHistory";
 import { useCustomSidebarShortcuts } from "./useCustomSidebarShortcuts";
 
+const remote = EnvironmentId.make("remote");
 const envId = EnvironmentId.make("local");
 const threads = [
-  makeThreadFixture({ environmentId: envId, id: ThreadId.make("thread-a"), title: "Thread A" }),
+  makeThreadFixture({ environmentId: remote, id: ThreadId.make("thread-a"), title: "Thread A" }),
   makeThreadFixture({ environmentId: envId, id: ThreadId.make("thread-b"), title: "Thread B" }),
   makeThreadFixture({ environmentId: envId, id: ThreadId.make("thread-c"), title: "Thread C" }),
 ];
@@ -22,7 +27,7 @@ const keybindings = compileResolvedKeybindingsConfig([
 
 function ShortcutHarness() {
   const [active, setActive] = useState<ScopedThreadRef>(() =>
-    scopeThreadRef(envId, ThreadId.make("thread-a")),
+    scopeThreadRef(remote, ThreadId.make("thread-a")),
   );
   const routeKey = scopedThreadKey(active);
   useCustomSidebarShortcuts({
@@ -30,7 +35,7 @@ function ShortcutHarness() {
     routeRowThreadKey: routeKey,
     routeTarget: { kind: "server", threadRef: active },
     routeThreadRef: active,
-    threads,
+    threads: threads.filter((thread) => thread.environmentId === envId),
     operableEnvironments: new Set([envId]),
     keybindings,
     navigateToDraft: () => {},
@@ -52,6 +57,9 @@ function ShortcutHarness() {
 
 it("toggles back and forth between the two most recently visited threads with Alt+W", async () => {
   resetRecentThreadHistory();
+  const visible = environmentThreadShells.visibleThreadShellsAtom;
+  appAtomRegistry.ensureNode(visible).setInitialValue(threads);
+  using _threads = { [Symbol.dispose]: appAtomRegistry.mount(visible) };
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("Linux x86_64");
   await using screen = await render(<ShortcutHarness />, { router: false });
 
@@ -59,8 +67,15 @@ it("toggles back and forth between the two most recently visited threads with Al
   await userEvent.click(screen.getByRole("button", { name: "Go C" }));
   await expect.element(screen.getByTestId("active-thread")).toHaveTextContent("thread-c");
 
+  const other = EnvironmentId.make("other");
+  const { sidebarExcludedEnvironmentIds } = useUiStateStore.getState();
+  using _restore = {
+    [Symbol.dispose]: () => useUiStateStore.setState({ sidebarExcludedEnvironmentIds }),
+  };
+  useUiStateStore.setState({ sidebarExcludedEnvironmentIds: [remote, other] });
   await userEvent.keyboard("{Alt>}w{/Alt}");
   await expect.element(screen.getByTestId("active-thread")).toHaveTextContent("thread-a");
+  expect(useUiStateStore.getState().sidebarExcludedEnvironmentIds).toEqual([other]);
 
   await userEvent.keyboard("{Alt>}w{/Alt}");
   await expect.element(screen.getByTestId("active-thread")).toHaveTextContent("thread-c");

@@ -1,5 +1,5 @@
 import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
-import { MessageId, ProviderThreadId } from "@t3tools/contracts";
+import { MessageId, ProviderThreadId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 

@@ -2,7 +2,6 @@ import * as DateTime from "effect/DateTime";
 
 export class AcpTurnTiming {
   private readonly startedAt: DateTime.Utc;
-  private readonly trackDecode: boolean;
   private firstTokenLatencyMs: number | undefined;
   private start: number | undefined;
   private streamed = false;
@@ -10,31 +9,29 @@ export class AcpTurnTiming {
   private elapsed = 0;
   private incomplete = false;
 
-  constructor(startedAt: DateTime.Utc, trackDecode: boolean) {
+  constructor(startedAt: DateTime.Utc) {
     this.startedAt = startedAt;
-    this.trackDecode = trackDecode;
   }
 
-  recordFirstToken(at: DateTime.Utc): void {
+  private recordFirstToken(at: number): void {
     if (this.firstTokenLatencyMs !== undefined) return;
-    const elapsed = DateTime.toEpochMillis(at) - DateTime.toEpochMillis(this.startedAt);
+    const elapsed = at - DateTime.toEpochMillis(this.startedAt);
     if (elapsed >= 0) this.firstTokenLatencyMs = Math.trunc(elapsed);
   }
 
   chunk(at: number, kind: "assistant" | "reasoning"): void {
-    if (!this.trackDecode) return;
+    this.recordFirstToken(at);
     this.start ??= at;
     this.streamed ||= at > this.start;
     this.sawThought ||= kind === "reasoning";
   }
 
-  snapshot(): void {
-    if (!this.trackDecode) return;
+  snapshot(at: number): void {
+    this.recordFirstToken(at);
     if (this.start === undefined) this.incomplete = true;
   }
 
   close(at: number, boundary: "tool" | "usage"): void {
-    if (!this.trackDecode) return;
     if (this.start === undefined) {
       // A tool without a preceding stream has no observable argument generation time.
       if (boundary === "tool") this.incomplete = true;
@@ -55,7 +52,6 @@ export class AcpTurnTiming {
   } {
     const decodeDurationMs =
       status === "completed" &&
-      this.trackDecode &&
       !this.incomplete &&
       this.start === undefined &&
       this.elapsed > 0 &&

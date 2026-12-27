@@ -6,8 +6,8 @@ import {
   runAtomCommand,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 import { T, msg, useGT, useMessages } from "gt-react";
 import { Undo2Icon } from "lucide-react";
 import { memo, type ReactNode, useContext } from "react";

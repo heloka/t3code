@@ -1,4 +1,4 @@
-import { ProviderTurnId } from "@t3tools/contracts";
+import { ProviderTurnId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import type { ComponentProps } from "react";
 import { expect, it } from "vite-plus/test";

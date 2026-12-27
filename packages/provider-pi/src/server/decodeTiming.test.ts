@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import { ProviderSessionId, ThreadId } from "@t3tools/contracts";
+import { ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as AdapterHarness from "@t3tools/provider-testing/adapterHarness";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";

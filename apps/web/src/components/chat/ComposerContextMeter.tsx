@@ -2,6 +2,7 @@ import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/contex
 import { useGT, useMessages } from "gt-react";
 
 import { useFormattingLocale } from "../../i18n/I18nProvider";
+import { useThreadVisibleTurnItems } from "~/state/entities";
 import { cn } from "~/lib/utils";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -10,7 +11,7 @@ import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import {
   type ContextBreakdown,
   type ContextBreakdownCategory,
-  type ContextBreakdownSource,
+  type ContextBreakdownThread,
   type ContextReferenceKind,
   deriveContextWindowBreakdown,
 } from "./ComposerContextMeter.logic";
@@ -35,7 +36,7 @@ export function ComposerContextMeter({
     | null
     | (Pick<ContextWindowSnapshot, "maxTokens" | "usedPercentage" | "usedTokens"> &
         Partial<Pick<ContextWindowSnapshot, "autoCompactThreshold" | "updatedAt">>);
-  readonly breakdownSource?: ContextBreakdownSource | null;
+  readonly breakdownSource?: ContextBreakdownThread | null;
 }) {
   const gt = useGT();
   const formattingLocale = useFormattingLocale();
@@ -193,14 +194,18 @@ function ContextWindowDetails({
   readonly maxTokens: number | null;
   readonly used: number | null;
   readonly percentage: string | null;
-  readonly breakdownSource?: ContextBreakdownSource | null | undefined;
+  readonly breakdownSource?: ContextBreakdownThread | null | undefined;
 }) {
   const gt = useGT();
   const m = useMessages();
   const formattingLocale = useFormattingLocale();
   const usedTokens = usage.usedTokens.toLocaleString(formattingLocale);
   const threshold = usage.autoCompactThreshold;
-  const breakdown = deriveContextWindowBreakdown({ ...usage, maxTokens }, breakdownSource);
+  const visibleTurnItems = useThreadVisibleTurnItems(breakdownSource?.threadRef ?? null);
+  const breakdown = deriveContextWindowBreakdown(
+    { ...usage, maxTokens },
+    breakdownSource && { ...breakdownSource, visibleTurnItems },
+  );
   const title = percentage === null ? gt`Context window` : gt`Context used ${{ percentage }}`;
   const hint = [
     breakdown

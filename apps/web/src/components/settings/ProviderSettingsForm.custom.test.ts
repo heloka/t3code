@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
 import { providerClients } from "./providerDriverMeta";
-import { deriveProviderSettingsFields } from "./ProviderSettingsForm";
+import { deriveProviderSettingsFields } from "@t3tools/client-runtime/provider-settings-form";
 
 describe("ProviderSettingsForm custom Antigravity orchestrator fields", () => {
   it("reveals Antigravity orchestrator customization fields when custom mode or custom model is selected", () => {

@@ -1,3 +1,6 @@
+import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { useThreadStructureValue } from "~/state/entities";
 import { deriveSessionStats } from "@t3tools/client-runtime/state/session-stats";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { part, plural, useGT, useMessages } from "gt-react";
@@ -128,24 +131,34 @@ function StatsPopover({
   );
 }
 
+const selectTurnItems = (structure: ThreadStructure | null) => structure?.turnItems;
+
 export function ComposerSessionStatsBar({
   enabled,
   centered = false,
   hasMoreHistory = false,
   providerTurns,
   turnItems,
+  threadRef,
 }: {
   enabled?: boolean;
   centered?: boolean;
   hasMoreHistory?: boolean;
   providerTurns: Parameters<typeof deriveSessionStats>[0];
-  turnItems: Parameters<typeof deriveSessionStats>[1];
+  turnItems?: Parameters<typeof deriveSessionStats>[1];
+  threadRef?: ScopedThreadRef | null;
 }) {
   const gt = useGT();
   const m = useMessages();
   const locale = useFormattingLocale();
+  const rows = useThreadStructureValue(
+    enabled === false ? null : (threadRef ?? null),
+    selectTurnItems,
+  );
   const session =
-    enabled === false ? null : deriveSessionStats(providerTurns, turnItems, { hasMoreHistory });
+    enabled === false
+      ? null
+      : deriveSessionStats(providerTurns, turnItems ?? rows ?? [], { hasMoreHistory });
   if (session === null || (!centered && session.turnCount === 0)) return null;
 
   const integer = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 });

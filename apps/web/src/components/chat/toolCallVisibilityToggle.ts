@@ -1,4 +1,4 @@
-import type { ToolCallVisibility } from "@t3tools/contracts";
+import type { ToolCallVisibility } from "@t3tools/contracts/settings";
 import { mSource, msg, type Msg } from "gt-react";
 
 import { getClientSettings, updateClientSettings } from "../../hooks/useSettings";

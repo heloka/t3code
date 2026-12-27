@@ -1,4 +1,4 @@
-import { TrimmedNonEmptyString } from "@t3tools/contracts";
+import { TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import { quoteGitPatchPath } from "@t3tools/shared/gitPatchPath";
 import * as Schema from "effect/Schema";
 

@@ -3,13 +3,13 @@ import { resolveThreadLastVisitedAt } from "../Sidebar.logic";
 import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import {
   isDelegatedAppThread,
   isProviderNativeSubagentThread,
-  type EnvironmentId,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
-import { DateTime } from "effect";
+} from "@t3tools/contracts/orchestrationV2";
+import * as DateTime from "effect/DateTime";
 import { T, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon, InboxIcon } from "lucide-react";
 import { useId, useState } from "react";
@@ -17,7 +17,7 @@ import { useId, useState } from "react";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { cn } from "../../lib/utils";
 import { liveShellEnvironmentIdsAtom } from "../../state/shell";
-import { formatRelativeTime } from "../../timestampFormat";
+import { formatRelativeElapsed } from "@t3tools/client-runtime/relative-time";
 import { Button } from "../ui/button";
 
 type AttentionReason = "approval" | "question" | "subagent-approval" | "subagent-question";
@@ -258,7 +258,8 @@ function NeedsYouQueue({
       {items.map(({ thread, reason, ref, key, requestedAt }) => {
         const environment = environmentLabelById.get(thread.environmentId) ?? thread.environmentId;
         const timestamp = requestedAt === null ? null : new Date(requestedAt).toISOString();
-        const age = timestamp === null ? null : formatRelativeTime(timestamp, nowMs, messages);
+        const age =
+          requestedAt === null ? null : formatRelativeElapsed(nowMs - requestedAt, messages);
         return (
           <li key={key}>
             <button

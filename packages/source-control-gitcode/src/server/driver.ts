@@ -1,11 +1,10 @@
 import {
   resolvePullRequestAuthorFilter,
-  SourceControlProviderError,
-  type ChangeRequest,
   type PullRequestActor,
   type PullRequestCapabilities,
   type PullRequestViewerPermissions,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
+import { SourceControlProviderError, type ChangeRequest } from "@t3tools/contracts/sourceControl";
 import { isSshRemoteUrl } from "@t3tools/shared/sourceControl";
 import { parseUrl } from "@t3tools/shared/url";
 import { defineSourceControlDriver } from "@t3tools/source-control-core/server/driver";

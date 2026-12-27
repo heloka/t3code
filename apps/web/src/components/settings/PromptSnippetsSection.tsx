@@ -3,7 +3,7 @@ import {
   MAX_PROMPT_SNIPPET_CONTENT_LENGTH,
   MAX_PROMPT_SNIPPET_TITLE_LENGTH,
   type PromptSnippet,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import { T, useGT } from "gt-react";
 import { PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
