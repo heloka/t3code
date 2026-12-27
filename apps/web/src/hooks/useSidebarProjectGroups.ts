@@ -13,10 +13,7 @@ import type { SidebarProjectSortOrder } from "@t3tools/contracts/settings";
 import { Atom } from "effect/reactivity";
 import { useMessages } from "gt-react";
 
-import {
-  filterSidebarEnvironmentItems,
-  orderItemsByPreferredIds,
-} from "../components/Sidebar.logic";
+import { orderItemsByPreferredIds } from "../components/Sidebar.logic";
 import { buildSidebarProjectSnapshots } from "../sidebarProjectGrouping";
 import { useEnvironmentIdentities, usePrimaryEnvironmentId } from "../state/environments";
 import { useProjects } from "../state/entities";
@@ -168,11 +165,8 @@ export function sortLogicalProjectsByRanks<
     .map(({ project }) => project);
 }
 
-export function useSidebarProjectGroups(
-  excludedEnvironmentIds?: ReadonlySet<EnvironmentId>,
-  environmentScopeId: EnvironmentId | null = null,
-) {
-  const projects = filterSidebarEnvironmentItems(useProjects(), environmentScopeId);
+export function useSidebarProjectGroups(excludedEnvironmentIds?: ReadonlySet<EnvironmentId>) {
+  const projects = useProjects();
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const sortOrder = useClientSettings((s) => s.sidebarProjectSortOrder);
   const ranks = useProjectSortRanks(sortOrder, "visible");

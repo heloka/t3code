@@ -2098,111 +2098,59 @@ describe("PiAdapter", () => {
     }),
   );
 
-  piEach(
-    ["complete", "partial"] as const,
-    "reports %s turn usage across a tool call and records TTFT",
-    (usageStatus) =>
-      Effect.gen(function* () {
-        const { fake, harness, thread } = yield* openPi({
-          setup: (f) =>
-            f.queueState({
-              sessionFile: FAKE_SESSION_FILE,
-              model: { provider: "anthropic", id: "large", contextWindow: 1_000_000 },
-            }),
-        });
-        yield* thread.startTurn("Hello pi");
-        yield* fake.takeRequest("prompt");
-        // Pi's message usage counts uncached input, cache reads and cache writes separately.
-        const usage = { input: 6, cacheRead: 40_101, cacheWrite: 10_561, output: 123 };
-        // Session stats total every message in the session, not this turn.
-        fake.queueStats({
-          tokens: {
-            input: 1_206,
-            cacheRead: 90_202,
-            cacheWrite: 60_622,
-            output: 250,
-            total: 152_280,
-          },
-          contextUsage: { tokens: 50_813, contextWindow: 1_000_000 },
-        });
-        yield* fake.emit({ type: "response", command: "prompt", success: true });
-        yield* fake.emit({ type: "agent_start" });
-        yield* fake.emit({ type: "message_start", message: { role: "assistant" } });
-        yield* TestClock.adjust(Duration.millis(250));
-        yield* fake.emit({
-          type: "message_update",
-          usage: { ...usage, totalTokens: 50_791 },
-          assistantMessageEvent: { type: "thinking_delta", contentIndex: 0, delta: "plan" },
-        });
-        const live = yield* harness.awaitEventOf(
-          "provider_turn.updated",
-          (e) => e.providerTurn.tokenUsage !== undefined,
-        );
-        assert.deepInclude(live.providerTurn.tokenUsage, {
-          inputTokens: 50_668,
-          cachedInputTokens: 40_101,
-        });
+  piTest(
+    "reports cached input as a share of input in live and completed token usage",
+    Effect.gen(function* () {
+      const { fake, harness, thread } = yield* openPi({
+        setup: (f) =>
+          f.queueState({
+            sessionFile: FAKE_SESSION_FILE,
+            model: { provider: "anthropic", id: "large", contextWindow: 1_000_000 },
+          }),
+      });
+      yield* thread.startTurn("Hello pi");
+      yield* fake.takeRequest("prompt");
+      // Pi's message usage counts uncached input, cache reads and cache writes separately.
+      fake.queueStats({
+        tokens: {
+          input: 1_206,
+          cacheRead: 90_202,
+          cacheWrite: 60_622,
+          output: 250,
+          total: 152_280,
+        },
+        contextUsage: { tokens: 50_791, contextWindow: 1_000_000 },
+      });
+      yield* fake.emitAll(pi.promptAck(), pi.agentStart, pi.assistantStart, {
+        type: "message_update",
+        usage: {
+          input: 6,
+          cacheRead: 40_101,
+          cacheWrite: 10_561,
+          output: 123,
+          totalTokens: 50_791,
+        },
+        assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "ok" },
+      });
+      const live = yield* harness.awaitEventOf(
+        "provider_turn.updated",
+        (e) => e.providerTurn.tokenUsage !== undefined,
+      );
+      assert.deepInclude(live.providerTurn.tokenUsage, {
+        inputTokens: 50_668,
+        cachedInputTokens: 40_101,
+      });
 
-        yield* TestClock.adjust(Duration.millis(400));
-        yield* fake.emit({
-          type: "message_end",
-          message: { role: "assistant", usage: { ...usage, reasoning: 20 }, stopReason: "toolUse" },
-        });
-        yield* fake.emit({
-          type: "tool_execution_start",
-          toolCallId: "read-config",
-          toolName: "read",
-          args: { path: "config.json" },
-        });
-        yield* TestClock.adjust(Duration.millis(100));
-        yield* fake.emit({
-          type: "tool_execution_end",
-          toolCallId: "read-config",
-          toolName: "read",
-          result: { content: [{ type: "text", text: "{}" }] },
-        });
-
-        const nextUsage = {
-          input: 4,
-          cacheRead: 6,
-          cacheWrite: 2,
-          ...(usageStatus === "complete" ? { output: 10, reasoning: 3 } : {}),
-        };
-        yield* fake.emit({ type: "message_start", message: { role: "assistant" } });
-        yield* TestClock.adjust(Duration.millis(300));
-        yield* fake.emit({
-          type: "message_update",
-          usage: { ...nextUsage, totalTokens: 50_813 },
-          assistantMessageEvent: { type: "text_delta", contentIndex: 0, delta: "done" },
-        });
-        yield* TestClock.adjust(Duration.millis(600));
-        yield* fake.emit({
-          type: "message_end",
-          message: { role: "assistant", usage: nextUsage },
-        });
-        yield* fake.emit({ type: "agent_settled" });
-        const completed = (yield* harness.awaitEventOf(
-          "provider_turn.updated",
-          (e) => e.providerTurn.status === "completed",
-        )).providerTurn;
-        assert.deepInclude(completed.tokenUsage, {
-          inputTokens: 12,
-          cachedInputTokens: 6,
-          ...(usageStatus === "complete" ? { outputTokens: 10, reasoningOutputTokens: 3 } : {}),
-        });
-        assert.deepEqual(completed.turnTokenUsage, {
-          usageScope: "main_agent",
-          usageStatus,
-          hasSubagents: false,
-          inputTokens: 50_680,
-          cachedInputTokens: 40_107,
-          cacheCreationTokens: 10_563,
-          outputTokens: usageStatus === "complete" ? 133 : 123,
-          reasoningTokens: usageStatus === "complete" ? 23 : 20,
-        });
-        assert.equal(completed.firstTokenLatencyMs, 250);
-        assert.equal(completed.decodeDurationMs, 1_000);
-      }),
+      yield* fake.emit(pi.settled());
+      const completed = yield* harness.awaitEventOf(
+        "provider_turn.updated",
+        (e) => e.providerTurn.status === "completed",
+      );
+      assert.deepInclude(completed.providerTurn.tokenUsage, {
+        inputTokens: 50_668,
+        cachedInputTokens: 40_101,
+      });
+    }),
   );
 
   piTest(

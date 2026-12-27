@@ -110,7 +110,6 @@ interface SendOptions {
   readonly linkedSender?: OrchestrationV2LinkedSender;
   readonly deliveryIntent?: "auto" | "steer" | "restart";
   readonly freshContext?: boolean;
-  readonly compactRange?: { readonly direction: "from" | "before"; readonly runIndex: number };
   readonly scheduledTaskId?: ScheduledTaskId;
   readonly notification?: OrchestrationV2Notification;
   readonly explicitQueue?: true;
@@ -187,21 +186,10 @@ export const Thread = {
     _tag: "CommandBuilder",
     label: `send ${quote(text)}`,
     threadId,
-    build: Effect.fn("Story.Thread.send")(function* (ctx, tid) {
-      const command = dispatchMessage(
-        ctx,
-        tid,
-        "send",
-        text,
-        { type: "start_immediately" },
-        options,
-      );
-      if (!options.compactRange) return command;
-      const { runIndex, direction } = options.compactRange;
-      const { runs } = yield* projectionOf(ctx.orchestrator, tid);
-      const run = yield* orFail(runs[runIndex], "Thread.send: missing compact range pivot");
-      return { ...command, compactRange: { direction, runId: run.id } };
-    }),
+    build: (ctx, tid) =>
+      Effect.succeed(
+        dispatchMessage(ctx, tid, "send", text, { type: "start_immediately" }, options),
+      ),
   }),
 
   continue: (threadId: ThreadId): CommandBuilder => ({

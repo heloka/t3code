@@ -78,7 +78,7 @@ import type { UsageLimitSourceSnapshots } from "@t3tools/contracts";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
 import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
-import { armFreshSession, disarmFreshSession, useFreshSessionArm } from "./chat/freshSessionArms";
+import { armFreshSession, disarmFreshSession, useFreshSessionArmed } from "./chat/freshSessionArms";
 import {
   cancelHeldComposerSend,
   countPreparingComposerImages,
@@ -177,9 +177,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  useSyncExternalStore,
 } from "react";
-import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "./chat/composerFocusRedirect";
 import { BackgroundThreadContext } from "./chat/backgroundThread";
 import { WorkspaceMutationIdContext } from "./chat/ChatMarkdownMedia";
 import { useLocation, useNavigate } from "@tanstack/react-router";
@@ -218,7 +216,6 @@ import { useWorkspaceRevision } from "../hooks/useWorkspaceRevision";
 import { DEFAULT_INTERACTION_MODE, type ChatMessage } from "../types";
 import { buildThreadRouteParams } from "../threadRoutes";
 import { isCommandPaletteOpen } from "../commandPaletteBus";
-import { useTheme } from "../hooks/useTheme";
 import { copyActiveReference } from "../lib/copyThreadReference";
 import { subscribeSnapShotComposerFocus } from "../lib/desktopSnapShot";
 import { useMediaQuery } from "../hooks/useMediaQuery";
@@ -359,11 +356,13 @@ import {
   useThreadCheckpointSummaries,
 } from "../state/entities";
 import { useEnvironmentShellHasSnapshot } from "../state/shell";
-import { getThemeDefinition, resolveThemeHalf, subscribeToCustomThemes } from "../themePalette";
 import { ChatComposer, type ChatComposerHandle } from "./chat/ChatComposer";
-import { ComposerContextMeter } from "./chat/ComposerContextMeter";
-import { ComposerSessionStatsBar } from "./chat/ComposerSessionStatsBar";
-import { ComposerUsageLimitsControl } from "./chat/ComposerUsageLimitsControl";
+import {
+  CustomComposerTrailing,
+  CustomPromptHistoryOverlay,
+  useCustomChatShortcuts,
+  useCustomStudioTheme,
+} from "./chat/CustomStudioFooter";
 import {
   buildComposerPromptHistoryEntries,
   type ComposerPromptHistory,
@@ -375,10 +374,6 @@ import {
   BranchRestoreConfirmHost,
   DeviceSetupDialogHost,
   openBranchRestoreConfirm,
-  openPromptHistory,
-  PromptHistoryHost,
-  openRewindPicker,
-  RewindPickerHost,
   PullRequestThreadDialogHost,
   RevertConfirmHost,
 } from "./chat/ChatOverlayHosts";
@@ -477,7 +472,6 @@ import { useOrchestrationCommand } from "../state/use-orchestration-command";
 import { useAtomQueryRunner } from "../state/use-atom-query-runner";
 import { observeResize } from "~/lib/observeResize";
 import { SessionRecap } from "./chat/SessionRecap";
-import { toggleToolCallVisibility } from "./chat/toolCallVisibilityToggle";
 import { ThreadVisitWatermark } from "./chat/ThreadVisitWatermark";
 import { ChatTerminalDrawers } from "./chat/ChatTerminalDrawers";
 import { RightPanelTerminalReconciler } from "./PersistentThreadTerminals";
@@ -845,12 +839,8 @@ export default function ChatView(props: ChatViewProps) {
     citationActivation,
   );
   const citationHistory = useCitedHistory(citationRequest);
-  const { resolvedTheme, theme, themeHalves } = useTheme();
-  const footerTheme = useSyncExternalStore(
-    subscribeToCustomThemes,
-    () => getThemeDefinition(resolveThemeHalf(theme, themeHalves, resolvedTheme)),
-    () => null,
-  );
+  const { resolvedTheme, themeUsesCenteredFooter, themeUsesInlineComposer } =
+    useCustomStudioTheme();
   const composerRuntimeMode = useComposerDraftStore(
     (store) => store.getComposerDraft(composerDraftTarget)?.runtimeMode ?? null,
   );
@@ -2258,12 +2248,7 @@ export default function ChatView(props: ChatViewProps) {
           providerSubagentModels,
           reportedModelSelection,
         );
-  const themeUsesCenteredFooter =
-    footerTheme?.css?.includes("[data-composer-centered-footer]") === true;
-  const inlineComposer =
-    themeUsesCenteredFooter &&
-    !isMobileViewport &&
-    footerTheme?.css?.includes("[data-composer-inline]") === true;
+  const inlineComposer = themeUsesInlineComposer && !isMobileViewport;
   const [footerControlsHost, setFooterControlsHost] = useState<HTMLDivElement | null>(null);
   const hasComposerSessionStats =
     isServerThread &&
@@ -3087,8 +3072,7 @@ export default function ChatView(props: ChatViewProps) {
   });
   const freshSessionAvailable =
     activeMessageCount > 0 && serverConfig?.environment.capabilities.freshContext === true;
-  const freshArm = useFreshSessionArm(routeThreadKey);
-  const freshSessionArmed = freshArm !== undefined;
+  const freshSessionArmed = useFreshSessionArmed(routeThreadKey);
   const freshSessionPending = freshSessionAvailable && freshSessionArmed;
   const pendingHandoffSelection =
     (composerModelSelectionApplies ? composerSelectedModelSelection : null) ??
@@ -3293,13 +3277,7 @@ export default function ChatView(props: ChatViewProps) {
     // An approval's feedback goes to that approval; the armed session waits for the next message.
     const freshSessionItems =
       freshSessionPending && activePendingApproval === null
-        ? [
-            freshSessionBannerItem(
-              () => disarmFreshSession(routeThreadKey),
-              messages,
-              freshArm?.range !== undefined,
-            ),
-          ]
+        ? [freshSessionBannerItem(() => disarmFreshSession(routeThreadKey), messages)]
         : [];
     const heldSendItems = composerSendHeld
       ? [
@@ -3413,27 +3391,19 @@ export default function ChatView(props: ChatViewProps) {
 
   const rightPanelTabsRef = useRef<RightPanelTabsHandle>(null);
   const turnNavigationRef = useRef<TimelineTurnNavigation>(null);
+  const customChatShortcuts = useCustomChatShortcuts({
+    ownerDocument,
+    routeThreadKey,
+    onStepTurn: (direction) => {
+      turnNavigationRef.current?.step(direction);
+    },
+  });
   const closeActiveRightPanelSurfaceStable = useStableCallback(() => {
     if (rightPanelTabsRef.current?.closeSelectedTabs()) return;
     if (activeRightPanelSurface) closeRightPanelSurface(activeRightPanelSurface);
   });
 
-  const canRewind =
-    isServerThread &&
-    activeThreadKey === routeThreadKey &&
-    !isWorking &&
-    supportsConversationRollback &&
-    !isRevertingCheckpoint &&
-    !activeEnvironmentUnavailable &&
-    !composerSendHeld &&
-    activePendingApproval === null;
   const findStepRef = useChatShortcuts({
-    rewind: canRewind
-      ? {
-          threadKey: routeThreadKey,
-          open: openRewindPicker,
-        }
-      : undefined,
     enabled: activeThreadId !== null && !backgroundThread,
     embedded,
     composerElement: composerOverlayElement,
@@ -3459,46 +3429,7 @@ export default function ChatView(props: ChatViewProps) {
       "thread.copyReference": ({ event }) => {
         if (!event.repeat) copyActiveThreadReference();
       },
-      "chat.promptHistory": ({ event }) => {
-        if (
-          event.repeat ||
-          event.isComposing ||
-          event.keyCode === 229 ||
-          ownerDocument.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)
-        )
-          return;
-        openPromptHistory(routeThreadKey);
-      },
-      "chat.toggleToolCallVisibility": ({ event }) => {
-        if (
-          event.repeat ||
-          event.isComposing ||
-          event.keyCode === 229 ||
-          ownerDocument.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)
-        )
-          return;
-        toggleToolCallVisibility();
-      },
-      "chat.previousTurn": ({ event }) => {
-        if (
-          event.repeat ||
-          event.isComposing ||
-          event.keyCode === 229 ||
-          ownerDocument.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)
-        )
-          return;
-        turnNavigationRef.current?.step("previous");
-      },
-      "chat.nextTurn": ({ event }) => {
-        if (
-          event.repeat ||
-          event.isComposing ||
-          event.keyCode === 229 ||
-          ownerDocument.querySelector(TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR)
-        )
-          return;
-        turnNavigationRef.current?.step("next");
-      },
+      ...customChatShortcuts,
       "thread.previousTurn": ({ event }) =>
         !event.isComposing &&
         event.keyCode !== 229 &&
@@ -4403,6 +4334,7 @@ export default function ChatView(props: ChatViewProps) {
             >
               <WorkspaceMutationIdContext value={workspaceMutationId}>
                 <ThreadTimeline
+                  turnNavigationRef={turnNavigationRef}
                   pendingApprovals={pendingApprovals}
                   heldApprovalRequestIds={heldApprovalRequestIds}
                   respondingRequestIds={respondingRequestIds}
@@ -4467,7 +4399,6 @@ export default function ChatView(props: ChatViewProps) {
                     )
                   }
                   listRef={legendListRef}
-                  turnNavigationRef={turnNavigationRef}
                   runs={serverProjection?.runs ?? []}
                   latestRun={activeActivityRun}
                   announcedRun={announcedRun(activeActivityRun, serverProjection?.runs ?? [])}
@@ -4858,29 +4789,16 @@ export default function ChatView(props: ChatViewProps) {
                                           onRuntimeModeChange={handleRuntimeModeChangeStable}
                                         />
                                       ) : null}
-                                      {themeUsesCenteredFooter ||
-                                      (isServerThread && serverProjection !== null) ? (
-                                        <ComposerSessionStatsBar
-                                          enabled={settings.showComposerSessionStats}
-                                          centered={themeUsesCenteredFooter}
-                                          hasMoreHistory={serverThreadHistory.hasMoreHistory}
-                                          providerTurns={serverProjection?.providerTurns ?? []}
-                                          turnItems={
-                                            serverProjection?.turnItems ?? EMPTY_TURN_ITEMS
-                                          }
-                                        />
-                                      ) : null}
-                                      {themeUsesCenteredFooter &&
-                                      (settings.showComposerSessionStats || footerContextWindow) ? (
-                                        <ComposerContextMeter
-                                          usage={footerContextWindow}
-                                          showPercentage
-                                          breakdownSource={contextBreakdownSource}
-                                        />
-                                      ) : null}
-                                      <ComposerUsageLimitsControl
-                                        enabled={settings.showComposerSessionStats}
-                                        centered={themeUsesCenteredFooter}
+                                      <CustomComposerTrailing
+                                        showComposerSessionStats={settings.showComposerSessionStats}
+                                        themeUsesCenteredFooter={themeUsesCenteredFooter}
+                                        isServerThread={isServerThread}
+                                        hasServerProjection={serverProjection !== null}
+                                        hasMoreHistory={serverThreadHistory.hasMoreHistory}
+                                        providerTurns={serverProjection?.providerTurns ?? []}
+                                        turnItems={serverProjection?.turnItems ?? EMPTY_TURN_ITEMS}
+                                        footerContextWindow={footerContextWindow}
+                                        contextBreakdownSource={contextBreakdownSource}
                                         activeDriver={selectedProvider}
                                       />
                                     </>
@@ -5116,36 +5034,15 @@ export default function ChatView(props: ChatViewProps) {
         </ChatRightPanel>
       ) : null}
 
-      <PromptHistoryHost
+      <CustomPromptHistoryOverlay
         threadKey={routeThreadKey}
         thread={routeThreadRef}
         read={readPromptHistory}
-        insert={({ prompt, mentions }) => {
-          if (pendingUserInputs.length || activePendingApproval || backgroundThread) return false;
-          const store = useComposerDraftStore.getState();
-          const current = store.getComposerDraft(composerDraftTarget)?.prompt;
-          if (!composerRef.current?.insertTextAtEnd(current ? "\n\n" + prompt : prompt))
-            return false;
-          store.addThreadContexts(composerDraftTarget, mentions.threadContexts, {
-            appendReference: false,
-          });
-          store.addEnvironmentContexts(composerDraftTarget, mentions.environmentContexts, {
-            appendReference: false,
-          });
-          return true;
-        }}
-      />
-      <RewindPickerHost
-        threadKey={routeThreadKey}
-        timelineEntries={timelineEntries}
-        checkpoints={turnDiffSummaries}
-        history={threadHistoryControls}
-        threadStartCheckpointAvailable={threadStartCheckpointAvailable}
-        availableRevertTurnCounts={availableRevertTurnCounts}
-        latestRun={activeActivityRun}
-        runningRunId={activeRunningTurnId}
-        timestampFormat={timestampFormat}
-        onSelect={onRevertTimelineTurnStable}
+        composerDraftTarget={composerDraftTarget}
+        composerRef={composerRef}
+        disabled={
+          pendingUserInputs.length > 0 || Boolean(activePendingApproval) || backgroundThread
+        }
       />
       <RevertConfirmHost
         threadKey={routeThreadKey}
@@ -5153,20 +5050,6 @@ export default function ChatView(props: ChatViewProps) {
         taskFolderPath={activeThreadWorktreePath}
         projection={checkpoints && checkpointScopes ? { checkpoints, checkpointScopes } : null}
         worktreePath={activeThread?.worktreePath ?? null}
-        expanded={serverConfig?.environment.capabilities.rewindActions === true}
-        onFork={
-          embedded
-            ? undefined
-            : (runId) => void onForkFromRunStable({ sourceThreadId: threadId, runId })
-        }
-        onCompact={
-          freshSessionAvailable
-            ? (range) => {
-                armFreshSession(routeThreadKey, range);
-                focusComposerStable();
-              }
-            : undefined
-        }
         onConfirm={onConfirmRevertStable}
       />
       {embedded ? null : <LinkPullRequestDialogHost />}

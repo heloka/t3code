@@ -403,11 +403,7 @@ const taskFolderThread = Effect.fn(function* (state: State, options: Options) {
     ),
   );
   /** Rewinds to the end of run `ordinal`, restoring files. */
-  const rewind = Effect.fnUntraced(function* (
-    ordinal: number,
-    requestId?: CommandId,
-    restoreFiles?: "only",
-  ) {
+  const rewind = Effect.fnUntraced(function* (ordinal: number, requestId?: CommandId) {
     const checkpointId = yield* ids.allocate
       .checkpoint({ checkpointScopeId: rootScope.id, name: String(ordinal) })
       .pipe(Effect.orDie);
@@ -417,7 +413,6 @@ const taskFolderThread = Effect.fn(function* (state: State, options: Options) {
       checkpointId,
       scopeId: rootScope.id,
       ...(requestId === undefined ? {} : { requestId }),
-      ...(restoreFiles ? { restoreFiles } : {}),
     });
   });
   /** Run statuses by ordinal, and each folder's checkpoint statuses by ordinal. */
@@ -463,19 +458,6 @@ const withThread = <A, E>(
     Effect.scoped,
   );
 };
-
-it.live("files-only rewind restores the git worktree without discarding conversation turns", () =>
-  withThread({ projectIsRepository: true }, (thread) =>
-    Effect.gen(function* () {
-      const file = thread.path.join(thread.folders.api, "a.txt");
-      yield* thread.turn(1, thread.write(file, "one"));
-      yield* thread.turn(2, thread.write(file, "two"));
-      yield* thread.rewind(1, CommandId.make("restore-files"), "only");
-      assert.equal(yield* thread.read(file), "one");
-      assert.deepEqual((yield* thread.recorded).runs, ["completed", "completed"]);
-    }),
-  ),
-);
 
 it.live("rewinds the project folder and every repository a discarded turn changed", () =>
   withThread({ projectIsRepository: true }, (thread) =>

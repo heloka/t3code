@@ -1,5 +1,4 @@
 import { useRef } from "react";
-import type { EnvironmentId } from "@t3tools/contracts";
 
 import { observeResize } from "~/lib/observeResize";
 
@@ -15,8 +14,6 @@ import {
 export interface SidebarRouteReveal {
   observedKey: string | null;
   pendingKey: string | null;
-  // Delegated routes can change while the listed ancestor's key stays the same.
-  observedThreadRouteKey?: string | null;
   // A draft's first send names its thread without navigating; the user is not looking for it.
   pendingInPlace?: boolean;
 }
@@ -25,13 +22,9 @@ function pendingSidebarRouteReveal(
   reveal: SidebarRouteReveal,
   routeKey: string | null,
   inPlace = false,
-  threadRouteKey?: string | null,
 ): string | null {
   if (routeKey === null) return null;
-  const threadRouteChanged =
-    threadRouteKey !== undefined && threadRouteKey !== reveal.observedThreadRouteKey;
-  if (threadRouteKey !== undefined) reveal.observedThreadRouteKey = threadRouteKey;
-  if (reveal.observedKey !== routeKey || threadRouteChanged) {
+  if (reveal.observedKey !== routeKey) {
     reveal.observedKey = routeKey;
     reveal.pendingKey = routeKey;
     reveal.pendingInPlace = inPlace;
@@ -39,40 +32,8 @@ function pendingSidebarRouteReveal(
   return reveal.pendingKey;
 }
 
-export function completeSidebarRouteReveal(reveal: SidebarRouteReveal): void {
+function completeSidebarRouteReveal(reveal: SidebarRouteReveal): void {
   reveal.pendingKey = null;
-}
-
-export function sidebarRouteWidensEnvironmentScope(input: {
-  readonly reveal: SidebarRouteReveal;
-  readonly routeKey: string | null;
-  readonly threadRouteKey: string | null;
-  readonly routeKeyInPlace: boolean;
-  readonly environmentScopeId: EnvironmentId | null;
-  readonly routeEnvironmentId: EnvironmentId | null;
-  readonly rowEnvironmentId: EnvironmentId | null;
-}): boolean {
-  const {
-    reveal,
-    routeKey,
-    threadRouteKey,
-    environmentScopeId,
-    routeEnvironmentId,
-    rowEnvironmentId,
-  } = input;
-  const pendingKey = pendingSidebarRouteReveal(
-    reveal,
-    routeKey,
-    input.routeKeyInPlace,
-    threadRouteKey,
-  );
-  return (
-    pendingKey !== null &&
-    !reveal.pendingInPlace &&
-    environmentScopeId !== null &&
-    ((routeEnvironmentId !== null && routeEnvironmentId !== environmentScopeId) ||
-      (rowEnvironmentId !== null && rowEnvironmentId !== environmentScopeId))
-  );
 }
 
 // Each route change and each mount scroll to the open thread once. Render records

@@ -38,6 +38,7 @@ import {
   type TurnTokenUsage,
 } from "@t3tools/contracts";
 import { imageMimeTypeFromBytes } from "@t3tools/shared/image";
+import { AcpTurnTiming } from "./decodeTiming.ts";
 import { AgentScope, AgentScopeThreadId } from "@t3tools/shared/AgentScope";
 import { parseGrepOutput } from "@t3tools/shared/grepOutput";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -2082,50 +2083,13 @@ interface PendingPromptSteer {
   released: boolean;
 }
 
-class AcpDecodeTiming {
-  private start: number | undefined;
-  private streamed = false;
-  private sawThought = false;
-  private elapsed = 0;
-  private incomplete = false;
-
-  chunk(at: number, kind: "assistant" | "reasoning") {
-    this.start ??= at;
-    this.streamed ||= at > this.start;
-    this.sawThought ||= kind === "reasoning";
-  }
-
-  snapshot() {
-    if (this.start === undefined) this.incomplete = true;
-  }
-
-  close(at: number, boundary: "tool" | "usage") {
-    if (this.start === undefined) {
-      // A tool without a preceding stream has no observable argument generation time.
-      if (boundary === "tool") this.incomplete = true;
-      return;
-    }
-    if (!this.streamed || at <= this.start) this.incomplete = true;
-    else this.elapsed += at - this.start;
-    this.start = undefined;
-    this.streamed = false;
-  }
-
-  timing(usage: EffectAcpSchema.Usage | undefined) {
-    if (this.incomplete || this.start !== undefined || !this.elapsed || !usage) return {};
-    if (!this.sawThought && (usage.thoughtTokens ?? 0) > 0) return {};
-    return { decodeDurationMs: this.elapsed };
-  }
-}
-
 interface ActiveAcpTurn {
-  readonly decode?: AcpDecodeTiming;
+  readonly timing: AcpTurnTiming;
   readonly input: ProviderAdapter.ProviderAdapterTurnInput;
   readonly providerTurnId: OrchestrationV2ProviderTurn["id"];
   readonly nativeThreadId: string;
   readonly nativeTurnId: string;
   readonly startedAt: DateTime.Utc;
-  firstTokenLatencyMs?: number;
   readonly completed: Deferred.Deferred<void, never>;
   readonly itemOrdinals: Map<string, number>;
   readonly outgoingPrompt?: ReadonlyArray<EffectAcpSchema.ContentBlock> | undefined;
@@ -4920,16 +4884,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           const closed =
             sourceMessageId === null ? undefined : stream.closedNamedSegments.get(sourceMessageId);
           // A new object, so a flush scheduled before the close stays a no-op.
-          const startedAt = closed === undefined ? yield* DateTime.now : undefined;
-          if (
-            startedAt !== undefined &&
-            kind !== "user" &&
-            context.firstTokenLatencyMs === undefined
-          ) {
-            const elapsed =
-              DateTime.toEpochMillis(startedAt) - DateTime.toEpochMillis(context.startedAt);
-            if (elapsed >= 0) context.firstTokenLatencyMs = Math.trunc(elapsed);
-          }
           const segment: ActiveTextSegment =
             closed === undefined
               ? {
@@ -4937,14 +4891,17 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                     sourceMessageId === null
                       ? `${context.nativeTurnId}:${kind}:${stream.nextSegment}`
                       : `${context.nativeTurnId}:${kind}:message:${sourceMessageId}`,
-                  startedAt: startedAt!,
+                  startedAt: yield* DateTime.now,
                   sourceMessageId,
                   text: "",
                   emitted: false,
                   dirty: false,
                 }
               : { ...closed, emitted: false, dirty: false };
-          if (closed === undefined) stream.nextSegment += 1;
+          if (closed === undefined) {
+            stream.nextSegment += 1;
+            if (kind !== "user") context.timing.recordFirstToken(segment.startedAt);
+          }
           stream.current = segment;
           return segment;
         });
@@ -4956,9 +4913,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           messageId?: string | null,
         ) {
           if (text.length === 0) return;
-          if (kind !== "user" && context.decode) {
-            context.decode.chunk(yield* Clock.currentTimeMillis, kind);
-          }
+          if (kind !== "user") context.timing.chunk(yield* Clock.currentTimeMillis, kind);
           for (const other of ["user", "reasoning", "assistant"] as const) {
             if (other !== kind) yield* closeTextStream(context, other);
           }
@@ -4994,7 +4949,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           }
           let segment = textStreamFor(context, kind).current;
           if (segment?.sourceMessageId !== messageId) {
-            if (kind !== "user" && text.length > 0) context.decode?.snapshot();
+            if (kind !== "user" && text.length > 0) context.timing.snapshot();
             yield* closeTextStream(context, kind);
             segment = yield* openTextSegment(context, kind, messageId);
           }
@@ -7022,12 +6977,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           rawPayload?: unknown,
         ) {
           const previous = context.tools.get(incoming.toolCallId);
-          if (previous === undefined && context.firstTokenLatencyMs === undefined) {
-            const elapsed =
-              DateTime.toEpochMillis(yield* DateTime.now) -
-              DateTime.toEpochMillis(context.startedAt);
-            if (elapsed >= 0) context.firstTokenLatencyMs = Math.trunc(elapsed);
-          }
+          if (previous === undefined) context.timing.recordFirstToken(yield* DateTime.now);
           const merged = mergeToolCallState(previous, incoming);
           const normalized = flavor.normalizeToolCall?.(merged) ?? merged;
           const backgroundTaskId = flavor.extractBackgroundTaskId?.(normalized);
@@ -8551,7 +8501,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               }
             } else if (context.nativeThreadId === notification.sessionId) {
               if (update.sessionUpdate === "usage_update") {
-                if (context.decode) context.decode.close(yield* Clock.currentTimeMillis, "usage");
+                context.timing.close(yield* Clock.currentTimeMillis, "usage");
                 context.replyOpen = false;
                 yield* reconcileOutlivingSubagents(context);
                 yield* rearmDeferredFinalize(context);
@@ -9084,8 +9034,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               const parsed = parseSessionUpdateEvent(notification);
               for (const event of parsed.events) {
                 if (event._tag === "ToolCallUpdated") {
-                  if (context.decode && !context.tools.has(event.toolCall.toolCallId)) {
-                    context.decode.close(yield* Clock.currentTimeMillis, "tool");
+                  if (!context.tools.has(event.toolCall.toolCallId)) {
+                    context.timing.close(yield* Clock.currentTimeMillis, "tool");
                   }
                   yield* emitTool(context, event.toolCall, undefined, event.rawPayload);
                 } else if (event._tag === "PlanUpdated") {
@@ -11464,10 +11414,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           ...(status === "running" || status === "pending"
             ? {}
             : {
-                ...(context.firstTokenLatencyMs === undefined
-                  ? {}
-                  : { firstTokenLatencyMs: context.firstTokenLatencyMs }),
-                ...(status === "completed" ? context.decode?.timing(context.promptUsage) : {}),
+                ...context.timing.turnTimingFields(status, context.promptUsage),
                 // The prompt tap only captures usage for flavors that declared
                 // per-turn counters, so undeclared agents stay unavailable here.
                 turnTokenUsage: acpPerTurnPromptUsage(
@@ -13234,9 +13181,10 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
               promptSentAt: null,
               promptStarted,
               promptUsage: undefined,
-              ...(flavor.reportsPerTurnPromptUsage && flavor.replyEndsWithUsageUpdate
-                ? { decode: new AcpDecodeTiming() }
-                : {}),
+              timing: new AcpTurnTiming(
+                startedAt,
+                Boolean(flavor.reportsPerTurnPromptUsage && flavor.replyEndsWithUsageUpdate),
+              ),
               backgroundFinalizeGeneration: 0,
               unsettledReplyVerifyGeneration: 0,
               unsettledReplyVerifyFiber: undefined,

@@ -40,12 +40,7 @@ import { environmentThreadDetails } from "../../state/threads";
 import { act, fakeTimers, render, stubGlobal } from "../../../test/render";
 import { observeResize } from "~/lib/observeResize";
 import { findAssistantCitationSourceAnchor } from "~/lib/assistantTextSelection";
-import {
-  RevertConfirmHost,
-  openRevertConfirm,
-  RewindPickerHost,
-  openRewindPicker,
-} from "./ChatOverlayHosts";
+import { RevertConfirmHost, openRevertConfirm } from "./ChatOverlayHosts";
 import { MessagesTimeline } from "./MessagesTimeline";
 import { SecretRequestCard, fillPendingSecretRequest } from "./SecretRequestCard";
 import { TimelineMinimap } from "./TimelineMinimap";
@@ -303,9 +298,6 @@ it("opens Edit on the first destination prompt and only offers a conversation re
   const runs = ["failed", "destination", "later"].map((id) => RunId.make(id));
   const entries = runs.map((runId) => message(runId, { runId, inputIntent: "turn_start" }, runId));
   const onConfirm = vi.fn();
-  const availableRevertTurnCounts = new Map(runs.map((id, index) => [id, index + 1]));
-  const select = (turnCount: number, messageId: MessageId) =>
-    openRevertConfirm(props.routeThreadKey, { turnCount, messageId });
   const capturedAt = DateTime.makeUnsafe(CREATED_AT);
   const projection = {
     checkpointScopes: [],
@@ -333,20 +325,10 @@ it("opens Edit on the first destination prompt and only offers a conversation re
         {...props}
         timelineEntries={entries}
         supportsConversationRollback
-        availableRevertTurnCounts={availableRevertTurnCounts}
-        onRevertToTurnCount={select}
-      />
-      <RewindPickerHost
-        threadKey={props.routeThreadKey}
-        timelineEntries={entries}
-        checkpoints={[]}
-        history={undefined}
-        threadStartCheckpointAvailable={false}
-        availableRevertTurnCounts={availableRevertTurnCounts}
-        latestRun={null}
-        runningRunId={null}
-        timestampFormat="locale"
-        onSelect={select}
+        availableRevertTurnCounts={new Map(runs.map((id, index) => [id, index + 1]))}
+        onRevertToTurnCount={(turnCount, messageId) =>
+          openRevertConfirm(props.routeThreadKey, { turnCount, messageId })
+        }
       />
       <RevertConfirmHost
         threadKey={props.routeThreadKey}
@@ -362,21 +344,8 @@ it("opens Edit on the first destination prompt and only offers a conversation re
   await expect.element(edits.nth(1)).toBeEnabled();
   await edits.first().click();
   await expect.element(page.getByRole("button", { name: "Revert files too" })).toBeDisabled();
-  await userEvent.keyboard("{Escape}");
-  await expect.element(page.getByRole("alertdialog")).not.toBeInTheDocument();
-
-  await act(async () => openRewindPicker(props.routeThreadKey));
-  await expect.element(page.getByRole("button", { name: /later/ })).toHaveFocus();
-  await userEvent.keyboard("{ArrowUp}{Enter}");
-  const keepChanges = page.getByRole("button", { name: /Restore conversation only/ });
-  await expect.element(keepChanges).toHaveFocus();
-  expect(onConfirm).not.toHaveBeenCalled();
-  await userEvent.keyboard("{Escape}");
-  await expect.element(page.getByRole("button", { name: /destination/ })).toHaveFocus();
-  await userEvent.keyboard("{Enter}");
-  await expect.element(keepChanges).toHaveFocus();
-  await userEvent.keyboard("{Enter}");
-  expect(onConfirm).toHaveBeenCalledExactlyOnceWith(1, MessageId.make("destination"), false);
+  await page.getByRole("button", { name: "Revert and keep changes" }).click();
+  expect(onConfirm).toHaveBeenCalledWith(1, MessageId.make("destination"), false);
 });
 
 describe("MessagesTimeline work rows", () => {

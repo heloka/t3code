@@ -26,12 +26,7 @@ const COMMAND_FEATURES: {
     command.guestMessageId === undefined ? undefined : { feature: "guest_message.send" },
   "checkpoint.rollback": (command) => ({
     feature: "checkpoint.rollback",
-    variant:
-      command.restoreFiles === "only"
-        ? "files_only"
-        : command.restoreFiles === false
-          ? "conversation_only"
-          : "with_files",
+    variant: command.restoreFiles === false ? "conversation_only" : "with_files",
   }),
   "thread.fork": () => ({ feature: "thread.fork" }),
   "thread.merge_back": () => ({ feature: "thread.merge_back" }),

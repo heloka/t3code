@@ -17,7 +17,6 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
     projectExpandedById: {},
     projectOrder: [],
     sidebarProjectScopeKeys: [],
-    sidebarEnvironmentScopeId: null,
     sidebarExcludedEnvironmentIds: [],
     threadLastVisitedAtById: {},
     defaultAdvertisedEndpointKey: null,
@@ -92,7 +91,6 @@ describe("parsePersistedState", () => {
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
-      sidebarEnvironmentScopeId: null,
       sidebarExcludedEnvironmentIds: ["studio", "offline-host"],
       pullRequestMergeMethod: "merge",
     });
@@ -167,7 +165,6 @@ describe("uiStateStore persistence", () => {
   });
 
   it("persists raw UI preferences including thread visit markers", () => {
-    const environmentId = EnvironmentId.make("relay");
     const state = makeUiState({
       sidebarExcludedEnvironmentIds: [EnvironmentId.make("studio")],
       projectExpandedById: {
@@ -178,7 +175,6 @@ describe("uiStateStore persistence", () => {
         "environment:thread-1": "2026-02-25T12:35:00.000Z",
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
-      sidebarEnvironmentScopeId: environmentId,
     });
 
     persistState(state);
@@ -196,7 +192,6 @@ describe("uiStateStore persistence", () => {
       },
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
-      sidebarEnvironmentScopeId: environmentId,
       sidebarProjectScopeKey: null,
       sidebarExcludedEnvironmentIds: ["studio"],
       pullRequestMergeMethod: "merge",

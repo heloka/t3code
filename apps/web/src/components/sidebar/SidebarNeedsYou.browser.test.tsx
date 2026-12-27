@@ -1,12 +1,12 @@
-import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { EnvironmentId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 import { DateTime } from "effect";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import { makeThreadFixture } from "../../test-fixtures";
-import { NeedsYouList } from "./SidebarNeedsYou";
+import { NeedsYouList, nextAttentionThread } from "./SidebarNeedsYou";
 
 it("opens direct requests across live environments and drops resolved requests", async () => {
   const local = EnvironmentId.make("local");
@@ -148,4 +148,44 @@ it("opens direct requests across live environments and drops resolved requests",
     .element(screen.getByRole("button", { name: "Needs you 1" }))
     .toHaveAttribute("aria-expanded", "false");
   await screen.unmount();
+});
+
+it("visits pending requests before unread completions and respects the server read watermark", () => {
+  const environmentId = EnvironmentId.make("local");
+  const live = new Set([environmentId]);
+  const pending = makeThreadFixture({
+    environmentId,
+    id: ThreadId.make("pending"),
+    hasPendingApprovals: true,
+  });
+  const unread = makeThreadFixture({
+    environmentId,
+    id: ThreadId.make("done"),
+    lastVisitedAt: "2026-06-01T11:00:00Z",
+    latestRun: {
+      runId: RunId.make("run"),
+      status: "completed",
+      assistantMessageId: null,
+      requestedAt: "2026-06-01T11:01:00Z",
+      startedAt: "2026-06-01T11:01:00Z",
+      completedAt: "2026-06-01T11:02:00Z",
+    },
+  });
+  const done = scopeThreadRef(environmentId, unread.id);
+  const request = scopeThreadRef(environmentId, pending.id);
+  const visits = { [scopedThreadKey(done)]: "2026-06-01T12:00:00Z" };
+  expect(nextAttentionThread([unread, pending], live, live, null, visits)).toEqual(request);
+  expect(
+    nextAttentionThread([unread, pending], live, live, scopedThreadKey(request), visits),
+  ).toEqual(done);
+  expect(nextAttentionThread([unread], live, live, scopedThreadKey(done), visits)).toBeNull();
+  expect(
+    nextAttentionThread(
+      [{ ...unread, lastVisitedAt: visits[scopedThreadKey(done)]! }],
+      live,
+      live,
+      null,
+      visits,
+    ),
+  ).toBeNull();
 });

@@ -185,7 +185,7 @@ export async function rewindToMessage(input: {
   readonly routeThreadRef: ScopedThreadRef;
   readonly threadId: ThreadId;
   readonly turnCount: number;
-  readonly restoreFiles: boolean | "only";
+  readonly restoreFiles: boolean;
   readonly checkpoint: ReturnType<typeof findRevertCheckpoint>;
   readonly draftTarget: ScopedThreadRef | DraftId;
   readonly composerHasPendingAttachments: boolean;
@@ -198,7 +198,7 @@ export async function rewindToMessage(input: {
       commandId: CommandId;
       threadId: ThreadId;
       turnCount: number;
-      restoreFiles: boolean | "only";
+      restoreFiles: boolean;
       checkpointId?: string;
       scopeId?: string;
     };
@@ -210,20 +210,17 @@ export async function rewindToMessage(input: {
   const m = await getMessages();
   const { message, environmentId, draftTarget } = input;
   try {
-    const filesOnly = input.restoreFiles === "only";
-    if (!filesOnly && input.composerHasPendingAttachments) {
+    if (input.composerHasPendingAttachments) {
       throw new Error(m(msg("Wait for attachments to finish preparing before rewinding.")));
     }
     const connection = readPreparedConnection(environmentId);
     if (!connection) throw new Error(m(msg("The environment is not connected.")));
-    const files = filesOnly
-      ? []
-      : await prepareRevertedMessageAttachments({
-          message,
-          environmentId,
-          httpBaseUrl: connection.httpBaseUrl,
-          createAssetUrl: input.createAssetUrl,
-        });
+    const files = await prepareRevertedMessageAttachments({
+      message,
+      environmentId,
+      httpBaseUrl: connection.httpBaseUrl,
+      createAssetUrl: input.createAssetUrl,
+    });
     const store = useComposerDraftStore.getState();
     const draft = store.getComposerDraft(draftTarget);
     if (
@@ -254,8 +251,6 @@ export async function rewindToMessage(input: {
         });
         if (result._tag === "Failure") throw squashAtomCommandFailure(result);
       },
-      undefined,
-      filesOnly,
     );
     if (unrestored.length > 0) {
       toastManager.add({
@@ -271,11 +266,6 @@ export async function rewindToMessage(input: {
           )}`,
         ),
       });
-    }
-    if (filesOnly) {
-      if (unrestored.length === 0)
-        toastManager.add({ type: "success", title: m(msg("Code restored. Conversation kept.")) });
-      return { error: null, prompt: draft?.prompt ?? "" };
     }
     const images: ComposerImageAttachment[] = [];
     const restoredFiles: ComposerFileAttachment[] = [];

@@ -106,7 +106,7 @@ export const OrchestrationEffectRequestV2 = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("provider-thread.rollback"),
-    restoreFiles: Schema.optional(Schema.Union([Schema.Boolean, Schema.Literal("only")])),
+    restoreFiles: Schema.optional(Schema.Boolean),
     providerThreadId: ProviderThreadId,
     checkpointId: CheckpointId,
     scopeId: CheckpointScopeId,

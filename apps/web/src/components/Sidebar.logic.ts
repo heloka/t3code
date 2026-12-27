@@ -65,34 +65,6 @@ import {
   subscribeToRecentThreadSwitcherOpen,
 } from "./recentThreads/recentThreadVisitsStore";
 
-export function resolveSidebarEnvironmentScope(
-  persistedId: EnvironmentId | null,
-  environments: readonly { readonly environmentId: EnvironmentId }[],
-  identitiesReady: boolean,
-): EnvironmentId | null {
-  return !identitiesReady || environments.some(({ environmentId }) => environmentId === persistedId)
-    ? persistedId
-    : null;
-}
-
-export function filterSidebarEnvironmentItems<T extends { readonly environmentId: EnvironmentId }>(
-  items: readonly T[],
-  environmentScopeId: EnvironmentId | null,
-): readonly T[] {
-  return environmentScopeId === null
-    ? items
-    : items.filter(({ environmentId }) => environmentId === environmentScopeId);
-}
-
-export function filterSidebarEnvironmentIds(
-  environmentIds: readonly EnvironmentId[],
-  environmentScopeId: EnvironmentId | null,
-): readonly EnvironmentId[] {
-  return environmentScopeId === null
-    ? environmentIds
-    : environmentIds.filter((environmentId) => environmentId === environmentScopeId);
-}
-
 export function shouldNavigateAfterThreadPark(input: {
   readonly threadKey: string;
   readonly currentThreadKey: string | null;

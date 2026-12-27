@@ -1,0 +1,2520 @@
+{
+  "0899e92869f142b6": {
+    "de": "Total tokens",
+    "en": "Total tokens",
+    "es": "Total tokens",
+    "fr": "Total tokens",
+    "ja": "Total tokens",
+    "ko": "Total tokens",
+    "pl": "Total tokens",
+    "pt-BR": "Total tokens",
+    "ru": "Total tokens",
+    "sv": "Total tokens",
+    "zh": "总令牌数"
+  },
+  "0a9d6879f7b43402": {
+    "de": [["reviewed"], "/", ["total"], " viewed"],
+    "en": [["reviewed"], "/", ["total"], " viewed"],
+    "es": [["reviewed"], "/", ["total"], " viewed"],
+    "fr": [["reviewed"], "/", ["total"], " viewed"],
+    "ja": [["reviewed"], "/", ["total"], " viewed"],
+    "ko": [["reviewed"], "/", ["total"], " viewed"],
+    "pl": [["reviewed"], "/", ["total"], " viewed"],
+    "pt-BR": [["reviewed"], "/", ["total"], " viewed"],
+    "ru": [["reviewed"], "/", ["total"], " viewed"],
+    "sv": [["reviewed"], "/", ["total"], " viewed"],
+    "zh": [["reviewed"], "/", ["total"], " 已审阅"]
+  },
+  "0c2a22a918151d9a": {
+    "de": "Show composer session stats",
+    "en": "Show composer session stats",
+    "es": "Show composer session stats",
+    "fr": "Show composer session stats",
+    "ja": "Show composer session stats",
+    "ko": "Show composer session stats",
+    "pl": "Show composer session stats",
+    "pt-BR": "Show composer session stats",
+    "ru": "Show composer session stats",
+    "sv": "Show composer session stats",
+    "zh": "显示输入框会话统计"
+  },
+  "0e0e1097b3e879db": {
+    "de": "Chat: Previous turn",
+    "en": "Chat: Previous turn",
+    "es": "Chat: Previous turn",
+    "fr": "Chat: Previous turn",
+    "ja": "Chat: Previous turn",
+    "ko": "Chat: Previous turn",
+    "pl": "Chat: Previous turn",
+    "pt-BR": "Chat: Previous turn",
+    "ru": "Chat: Previous turn",
+    "sv": "Chat: Previous turn",
+    "zh": "聊天：上一轮对话"
+  },
+  "101e0487f3ac308f": {
+    "de": [["count"], " tok"],
+    "en": [["count"], " tok"],
+    "es": [["count"], " tok"],
+    "fr": [["count"], " tok"],
+    "ja": [["count"], " tok"],
+    "ko": [["count"], " tok"],
+    "pl": [["count"], " tok"],
+    "pt-BR": [["count"], " tok"],
+    "ru": [["count"], " tok"],
+    "sv": [["count"], " tok"],
+    "zh": [["count"], " tok"]
+  },
+  "10657224c2c5959e": {
+    "de": "Tokens & cache",
+    "en": "Tokens & cache",
+    "es": "Tokens & cache",
+    "fr": "Tokens & cache",
+    "ja": "Tokens & cache",
+    "ko": "Tokens & cache",
+    "pl": "Tokens & cache",
+    "pt-BR": "Tokens & cache",
+    "ru": "Tokens & cache",
+    "sv": "Tokens & cache",
+    "zh": "令牌与缓存"
+  },
+  "1098787d90ee923d": {
+    "de": "Configure Antigravity Orchestrator (plan-and-execute) mode for this instance. Default inherits ~/.gemini/antigravity-cli/settings.json.",
+    "en": "Configure Antigravity Orchestrator (plan-and-execute) mode for this instance. Default inherits ~/.gemini/antigravity-cli/settings.json.",
+    "es": "Configure Antigravity Orchestrator (plan-and-execute) mode for this instance. Default inherits ~/.gemini/antigravity-cli/settings.json.",
+    "fr": "Configure Antigravity Orchestrator (plan-and-execute) mode for this instance. Default inherits ~/.gemini/antigravity-cli/settings.json.",
+    "ja": "Configure Antigravity Orchestrator (plan-and-execute) mode for this instance. Default inherits ~/.gemini/antigravity-cli/settings.json.",
+    "ko": "Configure Antigravity Orchestrator (plan-and-execute) mode for this instance. Default inherits ~/.gemini/antigravity-cli/settings.json.",
+    "pl": "Configure Antigravity Orchestrator (plan-and-execute) mode for this instance. Default inherits ~/.gemini/antigravity-cli/settings.json.",
+    "pt-BR": "Configure Antigravity Orchestrator (plan-and-execute) mode for this instance. Default inherits ~/.gemini/antigravity-cli/settings.json.",
+    "ru": "Configure Antigravity Orchestrator (plan-and-execute) mode for this instance. Default inherits ~/.gemini/antigravity-cli/settings.json.",
+    "sv": "Configure Antigravity Orchestrator (plan-and-execute) mode for this instance. Default inherits ~/.gemini/antigravity-cli/settings.json.",
+    "zh": "为此实例配置 Antigravity 编排器（规划-执行）模式。默认继承 ~/.gemini/antigravity-cli/settings.json。"
+  },
+  "10a9ee4579ef0190": {
+    "de": "Planner model for Antigravity Orchestrator mode. Leave Default to inherit ~/.gemini/antigravity-cli/settings.json.",
+    "en": "Planner model for Antigravity Orchestrator mode. Leave Default to inherit ~/.gemini/antigravity-cli/settings.json.",
+    "es": "Planner model for Antigravity Orchestrator mode. Leave Default to inherit ~/.gemini/antigravity-cli/settings.json.",
+    "fr": "Planner model for Antigravity Orchestrator mode. Leave Default to inherit ~/.gemini/antigravity-cli/settings.json.",
+    "ja": "Planner model for Antigravity Orchestrator mode. Leave Default to inherit ~/.gemini/antigravity-cli/settings.json.",
+    "ko": "Planner model for Antigravity Orchestrator mode. Leave Default to inherit ~/.gemini/antigravity-cli/settings.json.",
+    "pl": "Planner model for Antigravity Orchestrator mode. Leave Default to inherit ~/.gemini/antigravity-cli/settings.json.",
+    "pt-BR": "Planner model for Antigravity Orchestrator mode. Leave Default to inherit ~/.gemini/antigravity-cli/settings.json.",
+    "ru": "Planner model for Antigravity Orchestrator mode. Leave Default to inherit ~/.gemini/antigravity-cli/settings.json.",
+    "sv": "Planner model for Antigravity Orchestrator mode. Leave Default to inherit ~/.gemini/antigravity-cli/settings.json.",
+    "zh": "Antigravity 编排器模式的规划模型。保持默认以继承 ~/.gemini/antigravity-cli/settings.json。"
+  },
+  "11b5037c700b21aa": {
+    "de": ["Kontext: ", ["usedTokens"], " / ", ["limit"], " (", ["percentage"], ")"],
+    "en": ["Context: ", ["usedTokens"], " / ", ["limit"], " (", ["percentage"], ")"],
+    "es": ["Contexto: ", ["usedTokens"], " / ", ["limit"], " (", ["percentage"], ")"],
+    "fr": ["Contexte : ", ["usedTokens"], " / ", ["limit"], " (", ["percentage"], ")"],
+    "ja": ["コンテキスト：", ["usedTokens"], " / ", ["limit"], " (", ["percentage"], ")"],
+    "ko": ["컨텍스트: ", ["usedTokens"], " / ", ["limit"], " (", ["percentage"], ")"],
+    "pl": ["Kontekst: ", ["usedTokens"], " / ", ["limit"], " (", ["percentage"], ")"],
+    "pt-BR": ["Contexto: ", ["usedTokens"], " / ", ["limit"], " (", ["percentage"], ")"],
+    "ru": ["Контекст: ", ["usedTokens"], " / ", ["limit"], " (", ["percentage"], ")"],
+    "sv": ["Kontext: ", ["usedTokens"], " / ", ["limit"], " (", ["percentage"], ")"],
+    "zh": ["上下文：", ["usedTokens"], " / ", ["limit"], " (", ["percentage"], ")"]
+  },
+  "126cbf095a74fc95": {
+    "de": "Orchestrator",
+    "en": "Orchestrator",
+    "es": "Orchestrator",
+    "fr": "Orchestrator",
+    "ja": "Orchestrator",
+    "ko": "Orchestrator",
+    "pl": "Orchestrator",
+    "pt-BR": "Orchestrator",
+    "ru": "Orchestrator",
+    "sv": "Orchestrator",
+    "zh": "编排器"
+  },
+  "14892ee3ad1a2fc0": {
+    "de": "Reasoning tokens are included in output totals.",
+    "en": "Reasoning tokens are included in output totals.",
+    "es": "Reasoning tokens are included in output totals.",
+    "fr": "Reasoning tokens are included in output totals.",
+    "ja": "Reasoning tokens are included in output totals.",
+    "ko": "Reasoning tokens are included in output totals.",
+    "pl": "Reasoning tokens are included in output totals.",
+    "pt-BR": "Reasoning tokens are included in output totals.",
+    "ru": "Reasoning tokens are included in output totals.",
+    "sv": "Reasoning tokens are included in output totals.",
+    "zh": "推理令牌已计入输出令牌总数。"
+  },
+  "16130bbe211e5e07": {
+    "de": "Uses timeline timestamps when a turn has no recorded TTFT.",
+    "en": "Uses timeline timestamps when a turn has no recorded TTFT.",
+    "es": "Uses timeline timestamps when a turn has no recorded TTFT.",
+    "fr": "Uses timeline timestamps when a turn has no recorded TTFT.",
+    "ja": "Uses timeline timestamps when a turn has no recorded TTFT.",
+    "ko": "Uses timeline timestamps when a turn has no recorded TTFT.",
+    "pl": "Uses timeline timestamps when a turn has no recorded TTFT.",
+    "pt-BR": "Uses timeline timestamps when a turn has no recorded TTFT.",
+    "ru": "Uses timeline timestamps when a turn has no recorded TTFT.",
+    "sv": "Uses timeline timestamps when a turn has no recorded TTFT.",
+    "zh": "缺少 TTFT 记录时，按时间线里的事件时间估算。"
+  },
+  "16c853c4d9aa34ca": {
+    "de": "Max",
+    "en": "Max",
+    "es": "Max",
+    "fr": "Max",
+    "ja": "Max",
+    "ko": "Max",
+    "pl": "Max",
+    "pt-BR": "Max",
+    "ru": "Max",
+    "sv": "Max",
+    "zh": "最大"
+  },
+  "172f13ddd3741c76": {
+    "de": "Export Markdown",
+    "en": "Export Markdown",
+    "es": "Export Markdown",
+    "fr": "Export Markdown",
+    "ja": "Export Markdown",
+    "ko": "Export Markdown",
+    "pl": "Export Markdown",
+    "pt-BR": "Export Markdown",
+    "ru": "Export Markdown",
+    "sv": "Export Markdown",
+    "zh": "导出 Markdown"
+  },
+  "19f21c8c185aec2a": {
+    "de": "Terminal selections",
+    "en": "Terminal selections",
+    "es": "Terminal selections",
+    "fr": "Terminal selections",
+    "ja": "Terminal selections",
+    "ko": "Terminal selections",
+    "pl": "Terminal selections",
+    "pt-BR": "Terminal selections",
+    "ru": "Terminal selections",
+    "sv": "Terminal selections",
+    "zh": "终端选区"
+  },
+  "19f23d511edcf5d3": {
+    "de": ["Execution details: ", ["mode"]],
+    "en": ["Execution details: ", ["mode"]],
+    "es": ["Execution details: ", ["mode"]],
+    "fr": ["Execution details: ", ["mode"]],
+    "ja": ["Execution details: ", ["mode"]],
+    "ko": ["Execution details: ", ["mode"]],
+    "pl": ["Execution details: ", ["mode"]],
+    "pt-BR": ["Execution details: ", ["mode"]],
+    "ru": ["Execution details: ", ["mode"]],
+    "sv": ["Execution details: ", ["mode"]],
+    "zh": ["执行详情：", ["mode"]]
+  },
+  "1adfdd96198cbffa": {
+    "de": "Cache hit rate",
+    "en": "Cache hit rate",
+    "es": "Cache hit rate",
+    "fr": "Cache hit rate",
+    "ja": "Cache hit rate",
+    "ko": "Cache hit rate",
+    "pl": "Cache hit rate",
+    "pt-BR": "Cache hit rate",
+    "ru": "Cache hit rate",
+    "sv": "Cache hit rate",
+    "zh": "缓存命中率"
+  },
+  "1b7c524fccf06537": {
+    "de": "Du bist gefragt",
+    "en": "Needs you",
+    "es": "Requiere tu atención",
+    "fr": "À traiter",
+    "ja": "対応が必要",
+    "ko": "내 응답 필요",
+    "pl": "Wymaga Twojej uwagi",
+    "pt-BR": "Precisa da sua atenção",
+    "ru": "Требует внимания",
+    "sv": "Behöver din hjälp",
+    "zh": "等你处理"
+  },
+  "1baa0db10f3e13b3": {
+    "de": "Failed to copy Markdown",
+    "en": "Failed to copy Markdown",
+    "es": "Failed to copy Markdown",
+    "fr": "Failed to copy Markdown",
+    "ja": "Failed to copy Markdown",
+    "ko": "Failed to copy Markdown",
+    "pl": "Failed to copy Markdown",
+    "pt-BR": "Failed to copy Markdown",
+    "ru": "Failed to copy Markdown",
+    "sv": "Failed to copy Markdown",
+    "zh": "复制 Markdown 失败"
+  },
+  "1c0a91a4bd16749e": {
+    "de": "Chat: Toggle execution details",
+    "en": "Chat: Toggle execution details",
+    "es": "Chat: Toggle execution details",
+    "fr": "Chat: Toggle execution details",
+    "ja": "Chat: Toggle execution details",
+    "ko": "Chat: Toggle execution details",
+    "pl": "Chat: Toggle execution details",
+    "pt-BR": "Chat: Toggle execution details",
+    "ru": "Chat: Toggle execution details",
+    "sv": "Chat: Toggle execution details",
+    "zh": "聊天：切换执行详情"
+  },
+  "1e98356158937cdf": {
+    "de": "Sitzungsrückblick",
+    "en": "Session recap",
+    "es": "Resumen de sesión",
+    "fr": "Résumé de session",
+    "ja": "セッションの要約",
+    "ko": "세션 요약",
+    "pl": "Podsumowanie sesji",
+    "pt-BR": "Resumo da sessão",
+    "ru": "Сводка сеанса",
+    "sv": "Sessionssammanfattning",
+    "zh": "会话回顾"
+  },
+  "24fe206cc85bee0f": {
+    "de": "Medium",
+    "en": "Medium",
+    "es": "Medium",
+    "fr": "Medium",
+    "ja": "Medium",
+    "ko": "Medium",
+    "pl": "Medium",
+    "pt-BR": "Medium",
+    "ru": "Medium",
+    "sv": "Medium",
+    "zh": "中"
+  },
+  "28a050ccd6cdfba7": {
+    "de": "Default (inherit agy CLI)",
+    "en": "Default (inherit agy CLI)",
+    "es": "Default (inherit agy CLI)",
+    "fr": "Default (inherit agy CLI)",
+    "ja": "Default (inherit agy CLI)",
+    "ko": "Default (inherit agy CLI)",
+    "pl": "Default (inherit agy CLI)",
+    "pt-BR": "Default (inherit agy CLI)",
+    "ru": "Default (inherit agy CLI)",
+    "sv": "Default (inherit agy CLI)",
+    "zh": "默认（继承 agy CLI）"
+  },
+  "2adb5b9bfc5fefeb": {
+    "de": "Some turns have incomplete token counts. Totals show reported usage.",
+    "en": "Some turns have incomplete token counts. Totals show reported usage.",
+    "es": "Some turns have incomplete token counts. Totals show reported usage.",
+    "fr": "Some turns have incomplete token counts. Totals show reported usage.",
+    "ja": "Some turns have incomplete token counts. Totals show reported usage.",
+    "ko": "Some turns have incomplete token counts. Totals show reported usage.",
+    "pl": "Some turns have incomplete token counts. Totals show reported usage.",
+    "pt-BR": "Some turns have incomplete token counts. Totals show reported usage.",
+    "ru": "Some turns have incomplete token counts. Totals show reported usage.",
+    "sv": "Some turns have incomplete token counts. Totals show reported usage.",
+    "zh": "部分轮次的令牌计数不完整，合计仅包含已报告的数据。"
+  },
+  "2c164238f1d8ba4c": {
+    "de": "Session overview",
+    "en": "Session overview",
+    "es": "Session overview",
+    "fr": "Session overview",
+    "ja": "Session overview",
+    "ko": "Session overview",
+    "pl": "Session overview",
+    "pt-BR": "Session overview",
+    "ru": "Session overview",
+    "sv": "Session overview",
+    "zh": "会话概览"
+  },
+  "2d732a3ba12c2ccb": {
+    "de": "Add snippet",
+    "en": "Add snippet",
+    "es": "Add snippet",
+    "fr": "Add snippet",
+    "ja": "Add snippet",
+    "ko": "Add snippet",
+    "pl": "Add snippet",
+    "pt-BR": "Add snippet",
+    "ru": "Add snippet",
+    "sv": "Add snippet",
+    "zh": "添加片段"
+  },
+  "2df21326f78bc929": {
+    "de": "Verbleibend",
+    "en": "Remaining",
+    "es": "Disponible",
+    "fr": "Restant",
+    "ja": "残り",
+    "ko": "남은 용량",
+    "pl": "Pozostało",
+    "pt-BR": "Restante",
+    "ru": "Осталось",
+    "sv": "Återstår",
+    "zh": "剩余"
+  },
+  "321998d723e52609": {
+    "de": "Unattributed context",
+    "en": "Unattributed context",
+    "es": "Unattributed context",
+    "fr": "Unattributed context",
+    "ja": "Unattributed context",
+    "ko": "Unattributed context",
+    "pl": "Unattributed context",
+    "pt-BR": "Unattributed context",
+    "ru": "Unattributed context",
+    "sv": "Unattributed context",
+    "zh": "未归因上下文"
+  },
+  "32d08190374df5f8": {
+    "de": "Update snippet",
+    "en": "Update snippet",
+    "es": "Update snippet",
+    "fr": "Update snippet",
+    "ja": "Update snippet",
+    "ko": "Update snippet",
+    "pl": "Update snippet",
+    "pt-BR": "Update snippet",
+    "ru": "Update snippet",
+    "sv": "Update snippet",
+    "zh": "更新片段"
+  },
+  "33f738f582669878": {
+    "de": ["Hit ", ["cacheHit"]],
+    "en": ["Hit ", ["cacheHit"]],
+    "es": ["Hit ", ["cacheHit"]],
+    "fr": ["Hit ", ["cacheHit"]],
+    "ja": ["Hit ", ["cacheHit"]],
+    "ko": ["Hit ", ["cacheHit"]],
+    "pl": ["Hit ", ["cacheHit"]],
+    "pt-BR": ["Hit ", ["cacheHit"]],
+    "ru": ["Hit ", ["cacheHit"]],
+    "sv": ["Hit ", ["cacheHit"]],
+    "zh": ["命中 ", ["cacheHit"]]
+  },
+  "3ac8ed47fe50bd34": {
+    "de": "Title",
+    "en": "Title",
+    "es": "Title",
+    "fr": "Title",
+    "ja": "Title",
+    "ko": "Title",
+    "pl": "Title",
+    "pt-BR": "Title",
+    "ru": "Title",
+    "sv": "Title",
+    "zh": "标题"
+  },
+  "3b52826ca1da5994": {
+    "de": "Discard file changes",
+    "en": "Discard file changes",
+    "es": "Discard file changes",
+    "fr": "Discard file changes",
+    "ja": "Discard file changes",
+    "ko": "Discard file changes",
+    "pl": "Discard file changes",
+    "pt-BR": "Discard file changes",
+    "ru": "Discard file changes",
+    "sv": "Discard file changes",
+    "zh": "撤销文件更改"
+  },
+  "3bd1a2c0b5b2600c": {
+    "de": "Thinking effort for the Orchestrator executor role.",
+    "en": "Thinking effort for the Orchestrator executor role.",
+    "es": "Thinking effort for the Orchestrator executor role.",
+    "fr": "Thinking effort for the Orchestrator executor role.",
+    "ja": "Thinking effort for the Orchestrator executor role.",
+    "ko": "Thinking effort for the Orchestrator executor role.",
+    "pl": "Thinking effort for the Orchestrator executor role.",
+    "pt-BR": "Thinking effort for the Orchestrator executor role.",
+    "ru": "Thinking effort for the Orchestrator executor role.",
+    "sv": "Thinking effort for the Orchestrator executor role.",
+    "zh": "编排器执行角色的思考深度。"
+  },
+  "3d7e01fcec917d57": {
+    "de": "Reasoning tokens",
+    "en": "Reasoning tokens",
+    "es": "Reasoning tokens",
+    "fr": "Reasoning tokens",
+    "ja": "Reasoning tokens",
+    "ko": "Reasoning tokens",
+    "pl": "Reasoning tokens",
+    "pt-BR": "Reasoning tokens",
+    "ru": "Reasoning tokens",
+    "sv": "Reasoning tokens",
+    "zh": "思考令牌"
+  },
+  "3d9f4f1fa1dad503": {
+    "de": "Streaming output rate",
+    "en": "Streaming output rate",
+    "es": "Streaming output rate",
+    "fr": "Streaming output rate",
+    "ja": "Streaming output rate",
+    "ko": "Streaming output rate",
+    "pl": "Streaming output rate",
+    "pt-BR": "Streaming output rate",
+    "ru": "Streaming output rate",
+    "sv": "Streaming output rate",
+    "zh": "流式输出速率"
+  },
+  "3df3f519b1590b61": {
+    "de": "This file changed since you marked it viewed.",
+    "en": "This file changed since you marked it viewed.",
+    "es": "This file changed since you marked it viewed.",
+    "fr": "This file changed since you marked it viewed.",
+    "ja": "This file changed since you marked it viewed.",
+    "ko": "This file changed since you marked it viewed.",
+    "pl": "This file changed since you marked it viewed.",
+    "pt-BR": "This file changed since you marked it viewed.",
+    "ru": "This file changed since you marked it viewed.",
+    "sv": "This file changed since you marked it viewed.",
+    "zh": "此文件在你标记为已审阅后发生了变动。"
+  },
+  "44173190be192a82": {
+    "de": "Open usage limits",
+    "en": "Open usage limits",
+    "es": "Open usage limits",
+    "fr": "Open usage limits",
+    "ja": "Open usage limits",
+    "ko": "Open usage limits",
+    "pl": "Open usage limits",
+    "pt-BR": "Open usage limits",
+    "ru": "Open usage limits",
+    "sv": "Open usage limits",
+    "zh": "打开用量限制"
+  },
+  "46728438540991f7": {
+    "de": "reusable templates quick prompts saved snippets slash",
+    "en": "reusable templates quick prompts saved snippets slash",
+    "es": "reusable templates quick prompts saved snippets slash",
+    "fr": "reusable templates quick prompts saved snippets slash",
+    "ja": "reusable templates quick prompts saved snippets slash",
+    "ko": "reusable templates quick prompts saved snippets slash",
+    "pl": "reusable templates quick prompts saved snippets slash",
+    "pt-BR": "reusable templates quick prompts saved snippets slash",
+    "ru": "reusable templates quick prompts saved snippets slash",
+    "sv": "reusable templates quick prompts saved snippets slash",
+    "zh": "常用 提示词 模板 快捷 片段 slash"
+  },
+  "4856fd822bbb801d": {
+    "de": "First activity (estimate)",
+    "en": "First activity (estimate)",
+    "es": "First activity (estimate)",
+    "fr": "First activity (estimate)",
+    "ja": "First activity (estimate)",
+    "ko": "First activity (estimate)",
+    "pl": "First activity (estimate)",
+    "pt-BR": "First activity (estimate)",
+    "ru": "First activity (estimate)",
+    "sv": "First activity (estimate)",
+    "zh": "首次活动（估算）"
+  },
+  "4910319e0efeba97": {
+    "de": "e.g. gemini-4-neon",
+    "en": "e.g. gemini-4-neon",
+    "es": "e.g. gemini-4-neon",
+    "fr": "e.g. gemini-4-neon",
+    "ja": "e.g. gemini-4-neon",
+    "ko": "e.g. gemini-4-neon",
+    "pl": "e.g. gemini-4-neon",
+    "pt-BR": "e.g. gemini-4-neon",
+    "ru": "e.g. gemini-4-neon",
+    "sv": "e.g. gemini-4-neon",
+    "zh": "例如：gemini-4-neon"
+  },
+  "4a9b4bdfc8ebef01": {
+    "de": "Skill references",
+    "en": "Skill references",
+    "es": "Skill references",
+    "fr": "Skill references",
+    "ja": "Skill references",
+    "ko": "Skill references",
+    "pl": "Skill references",
+    "pt-BR": "Skill references",
+    "ru": "Skill references",
+    "sv": "Skill references",
+    "zh": "技能引用"
+  },
+  "4c70504918ffa8ee": {
+    "de": "Other references",
+    "en": "Other references",
+    "es": "Other references",
+    "fr": "Other references",
+    "ja": "Other references",
+    "ko": "Other references",
+    "pl": "Other references",
+    "pt-BR": "Other references",
+    "ru": "Other references",
+    "sv": "Other references",
+    "zh": "其他引用"
+  },
+  "4cde221b0ad98367": {
+    "de": "Open this thread first to export its conversation",
+    "en": "Open this thread first to export its conversation",
+    "es": "Open this thread first to export its conversation",
+    "fr": "Open this thread first to export its conversation",
+    "ja": "Open this thread first to export its conversation",
+    "ko": "Open this thread first to export its conversation",
+    "pl": "Open this thread first to export its conversation",
+    "pt-BR": "Open this thread first to export its conversation",
+    "ru": "Open this thread first to export its conversation",
+    "sv": "Open this thread first to export its conversation",
+    "zh": "请先打开此会话再导出对话内容"
+  },
+  "509a461bc24d0107": {
+    "de": "Attachments",
+    "en": "Attachments",
+    "es": "Attachments",
+    "fr": "Attachments",
+    "ja": "Attachments",
+    "ko": "Attachments",
+    "pl": "Attachments",
+    "pt-BR": "Attachments",
+    "ru": "Attachments",
+    "sv": "Attachments",
+    "zh": "附件"
+  },
+  "517bdc3c3b458828": {
+    "de": [["speed"], " tok/s"],
+    "en": [["speed"], " tok/s"],
+    "es": [["speed"], " tok/s"],
+    "fr": [["speed"], " tok/s"],
+    "ja": [["speed"], " tok/s"],
+    "ko": [["speed"], " tok/s"],
+    "pl": [["speed"], " tok/s"],
+    "pt-BR": [["speed"], " tok/s"],
+    "ru": [["speed"], " tok/s"],
+    "sv": [["speed"], " tok/s"],
+    "zh": [["speed"], " tok/s"]
+  },
+  "5626d9073e8638f3": {
+    "de": ["Discarded changes in ", ["path"]],
+    "en": ["Discarded changes in ", ["path"]],
+    "es": ["Discarded changes in ", ["path"]],
+    "fr": ["Discarded changes in ", ["path"]],
+    "ja": ["Discarded changes in ", ["path"]],
+    "ko": ["Discarded changes in ", ["path"]],
+    "pl": ["Discarded changes in ", ["path"]],
+    "pt-BR": ["Discarded changes in ", ["path"]],
+    "ru": ["Discarded changes in ", ["path"]],
+    "sv": ["Discarded changes in ", ["path"]],
+    "zh": ["已撤销 ", ["path"], " 的更改"]
+  },
+  "5734ecaadcb57860": {
+    "de": "Zeige nach mindestens drei Minuten Abwesenheit eine einzeilige Zusammenfassung neuer Aktivitäten.",
+    "en": "Show a one-line update when you return after at least three minutes away.",
+    "es": "Muestra las novedades en una línea al volver tras al menos tres minutos de ausencia.",
+    "fr": "Affichez les nouveautés sur une ligne à votre retour après au moins trois minutes d’absence.",
+    "ja": "3 分以上離れてから戻ると、最新の進捗を 1 行で表示します。",
+    "ko": "3분 이상 자리를 비운 후 돌아오면 새 진행 상황을 한 줄로 표시합니다.",
+    "pl": "Po powrocie po co najmniej trzech minutach pokaż w jednym wierszu, co się zmieniło.",
+    "pt-BR": "Mostre as novidades em uma linha ao voltar após pelo menos três minutos de ausência.",
+    "ru": "Показывать обновления в одной строке при возвращении через три минуты или позже.",
+    "sv": "Visa en rad med uppdateringar när du återvänder efter minst tre minuters frånvaro.",
+    "zh": "离开至少 3 分钟后返回时，用一行文字显示期间的新进展。"
+  },
+  "599062398fd343a8": {
+    "de": "Für keine abgeschlossene Runde liegen genügend Zeit- und Tokendaten zur Geschwindigkeitsberechnung vor.",
+    "en": "No completed turn has enough timing and token data to calculate speed.",
+    "es": "Ningún turno completado tiene suficientes datos de tiempo y tokens para calcular la velocidad.",
+    "fr": "Aucun tour terminé ne fournit assez de données de durée et de jetons pour calculer la vitesse.",
+    "ja": "速度の計算に必要な時間とトークン数がそろった完了済みのターンがありません。",
+    "ko": "속도 계산에 필요한 시간과 토큰 데이터가 모두 있는 완료된 턴이 없습니다.",
+    "pl": "Żadna zakończona tura nie ma wystarczających danych o czasie i tokenach do obliczenia prędkości.",
+    "pt-BR": "Nenhum turno concluído tem dados suficientes de tempo e tokens para calcular a velocidade.",
+    "ru": "Ни в одном завершённом ходе нет достаточных данных о времени и токенах для расчёта скорости.",
+    "sv": "Ingen slutförd tur har tillräckliga tids- och tokendata för att beräkna hastigheten.",
+    "zh": "已完成的轮次都缺少计算速度所需的计时或令牌数据。"
+  },
+  "5d97f5db0fe485ae": {
+    "de": "No saved prompt snippets yet.",
+    "en": "No saved prompt snippets yet.",
+    "es": "No saved prompt snippets yet.",
+    "fr": "No saved prompt snippets yet.",
+    "ja": "No saved prompt snippets yet.",
+    "ko": "No saved prompt snippets yet.",
+    "pl": "No saved prompt snippets yet.",
+    "pt-BR": "No saved prompt snippets yet.",
+    "ru": "No saved prompt snippets yet.",
+    "sv": "No saved prompt snippets yet.",
+    "zh": "还没有保存的提示词片段。"
+  },
+  "6045a8b215d57931": {
+    "de": [["reason"], " · ", ["environment"]],
+    "en": [["reason"], " · ", ["environment"]],
+    "es": [["reason"], " · ", ["environment"]],
+    "fr": [["reason"], " · ", ["environment"]],
+    "ja": [["reason"], " · ", ["environment"]],
+    "ko": [["reason"], " · ", ["environment"]],
+    "pl": [["reason"], " · ", ["environment"]],
+    "pt-BR": [["reason"], " · ", ["environment"]],
+    "ru": [["reason"], " · ", ["environment"]],
+    "sv": [["reason"], " · ", ["environment"]],
+    "zh": [["reason"], " · ", ["environment"]]
+  },
+  "6640837f7c33647f": {
+    "de": "Input tokens",
+    "en": "Input tokens",
+    "es": "Input tokens",
+    "fr": "Input tokens",
+    "ja": "Input tokens",
+    "ko": "Input tokens",
+    "pl": "Input tokens",
+    "pt-BR": "Input tokens",
+    "ru": "Input tokens",
+    "sv": "Input tokens",
+    "zh": "输入令牌"
+  },
+  "6aaec9373a4ff286": {
+    "de": "Orchestrator executor custom model ID",
+    "en": "Orchestrator executor custom model ID",
+    "es": "Orchestrator executor custom model ID",
+    "fr": "Orchestrator executor custom model ID",
+    "ja": "Orchestrator executor custom model ID",
+    "ko": "Orchestrator executor custom model ID",
+    "pl": "Orchestrator executor custom model ID",
+    "pt-BR": "Orchestrator executor custom model ID",
+    "ru": "Orchestrator executor custom model ID",
+    "sv": "Orchestrator executor custom model ID",
+    "zh": "编排器执行自定义模型 ID"
+  },
+  "6b014ff060ed37b2": {
+    "de": "Dieser Prompt konnte nicht wiederhergestellt werden.",
+    "en": "Couldn't restore this prompt.",
+    "es": "No se pudo recuperar esta instrucción.",
+    "fr": "Impossible de restaurer ce prompt.",
+    "ja": "このプロンプトを復元できませんでした。",
+    "ko": "프롬프트를 복원할 수 없습니다.",
+    "pl": "Nie udało się przywrócić polecenia.",
+    "pt-BR": "Não foi possível restaurar este prompt.",
+    "ru": "Не удалось восстановить запрос.",
+    "sv": "Det gick inte att återställa prompten.",
+    "zh": "无法恢复这条提示词。"
+  },
+  "6b7c6ae9f30af053": {
+    "de": "Copied conversation as Markdown",
+    "en": "Copied conversation as Markdown",
+    "es": "Copied conversation as Markdown",
+    "fr": "Copied conversation as Markdown",
+    "ja": "Copied conversation as Markdown",
+    "ko": "Copied conversation as Markdown",
+    "pl": "Copied conversation as Markdown",
+    "pt-BR": "Copied conversation as Markdown",
+    "ru": "Copied conversation as Markdown",
+    "sv": "Copied conversation as Markdown",
+    "zh": "已复制对话为 Markdown"
+  },
+  "6cf4cfbce9226539": {
+    "de": "Page elements",
+    "en": "Page elements",
+    "es": "Page elements",
+    "fr": "Page elements",
+    "ja": "Page elements",
+    "ko": "Page elements",
+    "pl": "Page elements",
+    "pt-BR": "Page elements",
+    "ru": "Page elements",
+    "sv": "Page elements",
+    "zh": "页面元素"
+  },
+  "6cf6d85ca3712dbe": {
+    "de": [["totalTokens"], " · Cache ", ["cacheHit"]],
+    "en": [["totalTokens"], " · Cache ", ["cacheHit"]],
+    "es": [["totalTokens"], " · Cache ", ["cacheHit"]],
+    "fr": [["totalTokens"], " · Cache ", ["cacheHit"]],
+    "ja": [["totalTokens"], " · Cache ", ["cacheHit"]],
+    "ko": [["totalTokens"], " · Cache ", ["cacheHit"]],
+    "pl": [["totalTokens"], " · Cache ", ["cacheHit"]],
+    "pt-BR": [["totalTokens"], " · Cache ", ["cacheHit"]],
+    "ru": [["totalTokens"], " · Cache ", ["cacheHit"]],
+    "sv": [["totalTokens"], " · Cache ", ["cacheHit"]],
+    "zh": [["totalTokens"], " · 缓存 ", ["cacheHit"]]
+  },
+  "6e1970e712b05704": {
+    "de": ["Cache-Treffer ", ["cacheHit"]],
+    "en": ["Cache hit ", ["cacheHit"]],
+    "es": ["Aciertos de caché ", ["cacheHit"]],
+    "fr": ["Succès du cache : ", ["cacheHit"]],
+    "ja": ["キャッシュヒット ", ["cacheHit"]],
+    "ko": ["캐시 적중 ", ["cacheHit"]],
+    "pl": ["Trafienia pamięci podręcznej ", ["cacheHit"]],
+    "pt-BR": ["Acertos de cache ", ["cacheHit"]],
+    "ru": ["Попадания в кеш ", ["cacheHit"]],
+    "sv": ["Cacheträffar ", ["cacheHit"]],
+    "zh": ["缓存命中 ", ["cacheHit"]]
+  },
+  "70a2f24af78bad15": {
+    "de": "Preview annotations",
+    "en": "Preview annotations",
+    "es": "Preview annotations",
+    "fr": "Preview annotations",
+    "ja": "Preview annotations",
+    "ko": "Preview annotations",
+    "pl": "Preview annotations",
+    "pt-BR": "Preview annotations",
+    "ru": "Preview annotations",
+    "sv": "Preview annotations",
+    "zh": "预览标注"
+  },
+  "7552a42e6b3301e5": {
+    "de": "Save snippet",
+    "en": "Save snippet",
+    "es": "Save snippet",
+    "fr": "Save snippet",
+    "ja": "Save snippet",
+    "ko": "Save snippet",
+    "pl": "Save snippet",
+    "pt-BR": "Save snippet",
+    "ru": "Save snippet",
+    "sv": "Save snippet",
+    "zh": "保存片段"
+  },
+  "76b9848c94b3f72c": {
+    "de": [["milliseconds"], " ms"],
+    "en": [["milliseconds"], " ms"],
+    "es": [["milliseconds"], " ms"],
+    "fr": [["milliseconds"], " ms"],
+    "ja": [["milliseconds"], " ミリ秒"],
+    "ko": [["milliseconds"], "밀리초"],
+    "pl": [["milliseconds"], " ms"],
+    "pt-BR": [["milliseconds"], " ms"],
+    "ru": [["milliseconds"], " мс"],
+    "sv": [["milliseconds"], " ms"],
+    "zh": [["milliseconds"], " 毫秒"]
+  },
+  "784a694390596823": {
+    "de": "Time outside tools",
+    "en": "Time outside tools",
+    "es": "Time outside tools",
+    "fr": "Time outside tools",
+    "ja": "Time outside tools",
+    "ko": "Time outside tools",
+    "pl": "Time outside tools",
+    "pt-BR": "Time outside tools",
+    "ru": "Time outside tools",
+    "sv": "Time outside tools",
+    "zh": "非工具耗时"
+  },
+  "789ae752c271f6dd": {
+    "de": "Cache counts exceeding reported input were omitted.",
+    "en": "Cache counts exceeding reported input were omitted.",
+    "es": "Cache counts exceeding reported input were omitted.",
+    "fr": "Cache counts exceeding reported input were omitted.",
+    "ja": "Cache counts exceeding reported input were omitted.",
+    "ko": "Cache counts exceeding reported input were omitted.",
+    "pl": "Cache counts exceeding reported input were omitted.",
+    "pt-BR": "Cache counts exceeding reported input were omitted.",
+    "ru": "Cache counts exceeding reported input were omitted.",
+    "sv": "Cache counts exceeding reported input were omitted.",
+    "zh": "超出已报告输入量的缓存计数已排除。"
+  },
+  "7990e7f8e8200a0f": {
+    "de": "Markdown",
+    "en": "Markdown",
+    "es": "Markdown",
+    "fr": "Markdown",
+    "ja": "Markdown",
+    "ko": "Markdown",
+    "pl": "Markdown",
+    "pt-BR": "Markdown",
+    "ru": "Markdown",
+    "sv": "Markdown",
+    "zh": "Markdown"
+  },
+  "7adf817d67f3125b": {
+    "de": "High",
+    "en": "High",
+    "es": "High",
+    "fr": "High",
+    "ja": "High",
+    "ko": "High",
+    "pl": "High",
+    "pt-BR": "High",
+    "ru": "High",
+    "sv": "High",
+    "zh": "高"
+  },
+  "7b4773bfc27329bc": {
+    "de": "Context summaries",
+    "en": "Context summaries",
+    "es": "Context summaries",
+    "fr": "Context summaries",
+    "ja": "Context summaries",
+    "ko": "Context summaries",
+    "pl": "Context summaries",
+    "pt-BR": "Context summaries",
+    "ru": "Context summaries",
+    "sv": "Context summaries",
+    "zh": "上下文摘要"
+  },
+  "7c07f78c586aca95": {
+    "de": "Composer session stats",
+    "en": "Composer session stats",
+    "es": "Composer session stats",
+    "fr": "Composer session stats",
+    "ja": "Composer session stats",
+    "ko": "Composer session stats",
+    "pl": "Composer session stats",
+    "pt-BR": "Composer session stats",
+    "ru": "Composer session stats",
+    "sv": "Composer session stats",
+    "zh": "输入框会话统计"
+  },
+  "7d2e8ede05bd41f2": {
+    "de": [
+      ["hint"],
+      " Die Berechnung berücksichtigt ",
+      ["sampled"],
+      " von ",
+      ["total"],
+      " Runden."
+    ],
+    "en": [["hint"], " Based on ", ["sampled"], " of ", ["total"], " turns."],
+    "es": [["hint"], " Se incluyen ", ["sampled"], " de ", ["total"], " turnos."],
+    "fr": [["hint"], " Le calcul tient compte de ", ["sampled"], " tours sur ", ["total"], "."],
+    "ja": [["hint"], " 全 ", ["total"], " ターンのうち ", ["sampled"], " ターンを集計しました。"],
+    "ko": [["hint"], " 전체 ", ["total"], "턴 중 ", ["sampled"], "턴을 반영했습니다."],
+    "pl": [["hint"], " Uwzględniono ", ["sampled"], " z ", ["total"], " tur."],
+    "pt-BR": [["hint"], " O cálculo considera ", ["sampled"], " de ", ["total"], " turnos."],
+    "ru": [["hint"], " В расчёт вошло ", ["sampled"], " из ", ["total"], " ходов."],
+    "sv": [["hint"], " Beräkningen omfattar ", ["sampled"], " av ", ["total"], " turer."],
+    "zh": [["hint"], " 共 ", ["total"], " 轮，其中 ", ["sampled"], " 轮计入统计。"]
+  },
+  "7e59d971bd8c9b1f": {
+    "de": "Save draft as prompt snippet",
+    "en": "Save draft as prompt snippet",
+    "es": "Save draft as prompt snippet",
+    "fr": "Save draft as prompt snippet",
+    "ja": "Save draft as prompt snippet",
+    "ko": "Save draft as prompt snippet",
+    "pl": "Save draft as prompt snippet",
+    "pt-BR": "Save draft as prompt snippet",
+    "ru": "Save draft as prompt snippet",
+    "sv": "Save draft as prompt snippet",
+    "zh": "将草稿保存为提示词片段"
+  },
+  "7f71f19da4585180": {
+    "de": "turns steps tokens cache generation speed",
+    "en": "turns steps tokens cache generation speed",
+    "es": "turns steps tokens cache generation speed",
+    "fr": "turns steps tokens cache generation speed",
+    "ja": "turns steps tokens cache generation speed",
+    "ko": "turns steps tokens cache generation speed",
+    "pl": "turns steps tokens cache generation speed",
+    "pt-BR": "turns steps tokens cache generation speed",
+    "ru": "turns steps tokens cache generation speed",
+    "sv": "turns steps tokens cache generation speed",
+    "zh": "轮次 步骤 令牌 缓存 生成速率 tok/s turns steps tokens cache generation speed"
+  },
+  "7f90ca642610d11f": {
+    "de": "Orchestrator executor effort",
+    "en": "Orchestrator executor effort",
+    "es": "Orchestrator executor effort",
+    "fr": "Orchestrator executor effort",
+    "ja": "Orchestrator executor effort",
+    "ko": "Orchestrator executor effort",
+    "pl": "Orchestrator executor effort",
+    "pt-BR": "Orchestrator executor effort",
+    "ru": "Orchestrator executor effort",
+    "sv": "Orchestrator executor effort",
+    "zh": "编排器执行思考深度"
+  },
+  "89fd15f77391f0f5": {
+    "de": "Keine weiteren offenen oder ungelesenen Chats",
+    "en": "No other pending or unread threads",
+    "es": "No hay más conversaciones pendientes o sin leer",
+    "fr": "Aucune autre conversation en attente ou non lue",
+    "ja": "他に対応待ちや未読のスレッドはありません",
+    "ko": "대기 중이거나 읽지 않은 다른 스레드가 없습니다",
+    "pl": "Brak innych oczekujących lub nieprzeczytanych wątków",
+    "pt-BR": "Não há outras conversas pendentes ou não lidas",
+    "ru": "Других ожидающих или непрочитанных чатов нет",
+    "sv": "Inga andra väntande eller olästa trådar",
+    "zh": "没有其他待处理或未读的会话"
+  },
+  "8b5d1c6d97f3417a": {
+    "de": "Exact Antigravity model slug used for the Orchestrator planner role.",
+    "en": "Exact Antigravity model slug used for the Orchestrator planner role.",
+    "es": "Exact Antigravity model slug used for the Orchestrator planner role.",
+    "fr": "Exact Antigravity model slug used for the Orchestrator planner role.",
+    "ja": "Exact Antigravity model slug used for the Orchestrator planner role.",
+    "ko": "Exact Antigravity model slug used for the Orchestrator planner role.",
+    "pl": "Exact Antigravity model slug used for the Orchestrator planner role.",
+    "pt-BR": "Exact Antigravity model slug used for the Orchestrator planner role.",
+    "ru": "Exact Antigravity model slug used for the Orchestrator planner role.",
+    "sv": "Exact Antigravity model slug used for the Orchestrator planner role.",
+    "zh": "用于编排器规划角色的完整 Antigravity 模型 ID。"
+  },
+  "8c0f2a15478d7e59": {
+    "de": "Toggle execution details",
+    "en": "Toggle execution details",
+    "es": "Toggle execution details",
+    "fr": "Toggle execution details",
+    "ja": "Toggle execution details",
+    "ko": "Toggle execution details",
+    "pl": "Toggle execution details",
+    "pt-BR": "Toggle execution details",
+    "ru": "Toggle execution details",
+    "sv": "Toggle execution details",
+    "zh": "切换执行详情"
+  },
+  "8c50364237a428a5": {
+    "de": "Belegt",
+    "en": "Used",
+    "es": "Usado",
+    "fr": "Utilisé",
+    "ja": "使用済み",
+    "ko": "사용량",
+    "pl": "Wykorzystano",
+    "pt-BR": "Usado",
+    "ru": "Использовано",
+    "sv": "Använt",
+    "zh": "已用"
+  },
+  "8d504ec318a8926a": {
+    "de": "e.g. Analyze root cause first",
+    "en": "e.g. Analyze root cause first",
+    "es": "e.g. Analyze root cause first",
+    "fr": "e.g. Analyze root cause first",
+    "ja": "e.g. Analyze root cause first",
+    "ko": "e.g. Analyze root cause first",
+    "pl": "e.g. Analyze root cause first",
+    "pt-BR": "e.g. Analyze root cause first",
+    "ru": "e.g. Analyze root cause first",
+    "sv": "e.g. Analyze root cause first",
+    "zh": "例如：先分析根因再给方案"
+  },
+  "8d98c01e61793b96": {
+    "de": "N/A",
+    "en": "N/A",
+    "es": "N/A",
+    "fr": "N/A",
+    "ja": "N/A",
+    "ko": "N/A",
+    "pl": "N/A",
+    "pt-BR": "N/A",
+    "ru": "N/A",
+    "sv": "N/A",
+    "zh": "暂无"
+  },
+  "8ee0de3804cc4544": {
+    "de": "First response (TTFT)",
+    "en": "First response (TTFT)",
+    "es": "First response (TTFT)",
+    "fr": "First response (TTFT)",
+    "ja": "First response (TTFT)",
+    "ko": "First response (TTFT)",
+    "pl": "First response (TTFT)",
+    "pt-BR": "First response (TTFT)",
+    "ru": "First response (TTFT)",
+    "sv": "First response (TTFT)",
+    "zh": "首响应（TTFT）"
+  },
+  "90c1f7e8997edc9e": {
+    "de": "Response references",
+    "en": "Response references",
+    "es": "Response references",
+    "fr": "Response references",
+    "ja": "Response references",
+    "ko": "Response references",
+    "pl": "Response references",
+    "pt-BR": "Response references",
+    "ru": "Response references",
+    "sv": "Response references",
+    "zh": "回复引用"
+  },
+  "911e7137e5df6b20": {
+    "de": "Assistant replies",
+    "en": "Assistant replies",
+    "es": "Assistant replies",
+    "fr": "Assistant replies",
+    "ja": "Assistant replies",
+    "ko": "Assistant replies",
+    "pl": "Assistant replies",
+    "pt-BR": "Assistant replies",
+    "ru": "Assistant replies",
+    "sv": "Assistant replies",
+    "zh": "助手回复"
+  },
+  "9244b4607336690b": {
+    "de": "Rückblick schließen",
+    "en": "Dismiss recap",
+    "es": "Cerrar resumen",
+    "fr": "Fermer le résumé",
+    "ja": "要約を閉じる",
+    "ko": "요약 닫기",
+    "pl": "Zamknij podsumowanie",
+    "pt-BR": "Fechar resumo",
+    "ru": "Скрыть сводку",
+    "sv": "Stäng sammanfattningen",
+    "zh": "关闭回顾"
+  },
+  "92683b372d24d602": {
+    "de": "Reported input includes cache reads and writes.",
+    "en": "Reported input includes cache reads and writes.",
+    "es": "Reported input includes cache reads and writes.",
+    "fr": "Reported input includes cache reads and writes.",
+    "ja": "Reported input includes cache reads and writes.",
+    "ko": "Reported input includes cache reads and writes.",
+    "pl": "Reported input includes cache reads and writes.",
+    "pt-BR": "Reported input includes cache reads and writes.",
+    "ru": "Reported input includes cache reads and writes.",
+    "sv": "Reported input includes cache reads and writes.",
+    "zh": "输入令牌总数包含缓存读取和写入。"
+  },
+  "92825eefe5f0174b": {
+    "de": "Environment references",
+    "en": "Environment references",
+    "es": "Environment references",
+    "fr": "Environment references",
+    "ja": "Environment references",
+    "ko": "Environment references",
+    "pl": "Environment references",
+    "pt-BR": "Environment references",
+    "ru": "Environment references",
+    "sv": "Environment references",
+    "zh": "环境引用"
+  },
+  "99dc2bc33b72657d": {
+    "de": "Accounts",
+    "en": "Accounts",
+    "es": "Accounts",
+    "fr": "Accounts",
+    "ja": "Accounts",
+    "ko": "Accounts",
+    "pl": "Accounts",
+    "pt-BR": "Accounts",
+    "ru": "Accounts",
+    "sv": "Accounts",
+    "zh": "账号明细"
+  },
+  "9b5fb6b0463a9e37": {
+    "de": "Environment",
+    "en": "Environment",
+    "es": "Environment",
+    "fr": "Environment",
+    "ja": "Environment",
+    "ko": "Environment",
+    "pl": "Environment",
+    "pt-BR": "Environment",
+    "ru": "Environment",
+    "sv": "Environment",
+    "zh": "环境"
+  },
+  "9c95c9c65d2ac455": {
+    "de": "Snippet",
+    "en": "Snippet",
+    "es": "Snippet",
+    "fr": "Snippet",
+    "ja": "Snippet",
+    "ko": "Snippet",
+    "pl": "Snippet",
+    "pt-BR": "Snippet",
+    "ru": "Snippet",
+    "sv": "Snippet",
+    "zh": "片段"
+  },
+  "9d0221b93ce87375": {
+    "de": ["Wartet seit ", ["duration"]],
+    "en": ["Waiting ", ["duration"]],
+    "es": ["En espera desde hace ", ["duration"]],
+    "fr": ["En attente depuis ", ["duration"]],
+    "ja": [["duration"], "待機中"],
+    "ko": [["duration"], " 대기 중"],
+    "pl": ["Czeka od ", ["duration"]],
+    "pt-BR": ["Aguardando há ", ["duration"]],
+    "ru": ["Ожидает ", ["duration"]],
+    "sv": ["Har väntat i ", ["duration"]],
+    "zh": ["已等 ", ["duration"]]
+  },
+  "9f443f10279b2781": {
+    "de": "Refresh usage limits",
+    "en": "Refresh usage limits",
+    "es": "Refresh usage limits",
+    "fr": "Refresh usage limits",
+    "ja": "Refresh usage limits",
+    "ko": "Refresh usage limits",
+    "pl": "Refresh usage limits",
+    "pt-BR": "Refresh usage limits",
+    "ru": "Refresh usage limits",
+    "sv": "Refresh usage limits",
+    "zh": "刷新用量限制"
+  },
+  "9fea2d2eb344a6e3": {
+    "de": "Orchestrator planner custom model ID",
+    "en": "Orchestrator planner custom model ID",
+    "es": "Orchestrator planner custom model ID",
+    "fr": "Orchestrator planner custom model ID",
+    "ja": "Orchestrator planner custom model ID",
+    "ko": "Orchestrator planner custom model ID",
+    "pl": "Orchestrator planner custom model ID",
+    "pt-BR": "Orchestrator planner custom model ID",
+    "ru": "Orchestrator planner custom model ID",
+    "sv": "Orchestrator planner custom model ID",
+    "zh": "编排器规划自定义模型 ID"
+  },
+  "a465d666d1f61a92": {
+    "de": "Chat: Nächster offener oder ungelesener Chat",
+    "en": "Thread: Next pending or unread",
+    "es": "Conversación: Siguiente pendiente o sin leer",
+    "fr": "Conversation : Suivante en attente ou non lue",
+    "ja": "スレッド：次の対応待ちまたは未読のスレッド",
+    "ko": "스레드: 대기 중이거나 읽지 않은 다음 스레드",
+    "pl": "Wątek: Następny oczekujący lub nieprzeczytany",
+    "pt-BR": "Conversa: Próxima pendente ou não lida",
+    "ru": "Чат: Следующий ожидающий или непрочитанный",
+    "sv": "Tråd: Nästa väntande eller olästa",
+    "zh": "会话：下一个待处理或未读会话"
+  },
+  "a82eaa9c0caf699a": {
+    "de": "File references",
+    "en": "File references",
+    "es": "File references",
+    "fr": "File references",
+    "ja": "File references",
+    "ko": "File references",
+    "pl": "File references",
+    "pt-BR": "File references",
+    "ru": "File references",
+    "sv": "File references",
+    "zh": "文件引用"
+  },
+  "a9dea25f04e13e11": {
+    "de": "Switch to previous thread",
+    "en": "Switch to previous thread",
+    "es": "Switch to previous thread",
+    "fr": "Switch to previous thread",
+    "ja": "Switch to previous thread",
+    "ko": "Switch to previous thread",
+    "pl": "Switch to previous thread",
+    "pt-BR": "Switch to previous thread",
+    "ru": "Switch to previous thread",
+    "sv": "Switch to previous thread",
+    "zh": "切换到上一个会话"
+  },
+  "aab92af339399c79": {
+    "de": "Low",
+    "en": "Low",
+    "es": "Low",
+    "fr": "Low",
+    "ja": "Low",
+    "ko": "Low",
+    "pl": "Low",
+    "pt-BR": "Low",
+    "ru": "Low",
+    "sv": "Low",
+    "zh": "低"
+  },
+  "ac0ed55b24729538": {
+    "de": "Gemeldete Summe abzüglich der Schätzung für sichtbare Inhalte. Dazu können noch nicht geladene Nachrichten, ausgelassene Tool-Ergebnisse und verborgene Anweisungen gehören.",
+    "en": "The reported total minus visible estimates. This can include unloaded history, omitted tool results and hidden instructions.",
+    "es": "Total informado menos la estimación del contenido visible. Puede incluir historial sin cargar, resultados de herramientas omitidos e instrucciones ocultas.",
+    "fr": "Total déclaré moins l’estimation du contenu visible. Cet écart peut inclure l’historique non chargé, les résultats d’outils omis et les instructions masquées.",
+    "ja": "報告された合計から表示内容の推定値を引いた値です。未読み込みの履歴、省略されたツール結果、非表示の指示が含まれる場合があります。",
+    "ko": "보고된 총량에서 표시된 내용의 추정치를 뺀 값입니다. 불러오지 않은 기록, 생략된 도구 결과, 숨겨진 지침이 포함될 수 있습니다.",
+    "pl": "Zgłoszona suma pomniejszona o szacowaną liczbę widocznych tokenów. Różnica może obejmować niewczytaną historię, pominięte wyniki narzędzi i ukryte instrukcje.",
+    "pt-BR": "Total informado menos a estimativa do conteúdo visível. A diferença pode incluir histórico não carregado, resultados de ferramentas omitidos e instruções ocultas.",
+    "ru": "Из общего числа вычтена оценка видимого содержимого. Разница может включать незагруженную историю, пропущенные результаты инструментов и скрытые инструкции.",
+    "sv": "Rapporterad totalsumma minus uppskattningen för synligt innehåll. Skillnaden kan omfatta historik som inte lästs in, utelämnade verktygsresultat och dolda instruktioner.",
+    "zh": "上报总量减去可见内容估算值。差额可能包括未加载的历史、已省略的工具结果和隐藏指令。"
+  },
+  "ad1802573ba5e116": {
+    "de": "Custom model ID",
+    "en": "Custom model ID",
+    "es": "Custom model ID",
+    "fr": "Custom model ID",
+    "ja": "Custom model ID",
+    "ko": "Custom model ID",
+    "pl": "Custom model ID",
+    "pt-BR": "Custom model ID",
+    "ru": "Custom model ID",
+    "sv": "Custom model ID",
+    "zh": "自定义模型 ID"
+  },
+  "ad8589ad696f0c37": {
+    "de": ["Kontext belegt: ", ["percentage"]],
+    "en": ["Context used ", ["percentage"]],
+    "es": ["Contexto usado: ", ["percentage"]],
+    "fr": ["Contexte utilisé : ", ["percentage"]],
+    "ja": ["コンテキスト使用率 ", ["percentage"]],
+    "ko": ["컨텍스트 사용량 ", ["percentage"]],
+    "pl": ["Wykorzystanie kontekstu: ", ["percentage"]],
+    "pt-BR": ["Contexto usado: ", ["percentage"]],
+    "ru": ["Использовано контекста: ", ["percentage"]],
+    "sv": ["Använd kontext: ", ["percentage"]],
+    "zh": ["上下文已用 ", ["percentage"]]
+  },
+  "adaaf45b867e232e": {
+    "de": "Chat: Prompt-Verlauf durchsuchen",
+    "en": "Chat: Search prompt history",
+    "es": "Chat: Buscar en el historial de instrucciones",
+    "fr": "Chat : Rechercher dans l’historique des prompts",
+    "ja": "チャット：プロンプト履歴を検索",
+    "ko": "채팅: 프롬프트 기록 검색",
+    "pl": "Czat: Przeszukaj historię poleceń",
+    "pt-BR": "Chat: Pesquisar histórico de prompts",
+    "ru": "Чат: Поиск по истории запросов",
+    "sv": "Chatt: Sök i prompthistoriken",
+    "zh": "聊天：搜索历史提示词"
+  },
+  "aff0e105f469e4e9": {
+    "de": [["provider"], ": ", ["remaining"], " left"],
+    "en": [["provider"], ": ", ["remaining"], " left"],
+    "es": [["provider"], ": ", ["remaining"], " left"],
+    "fr": [["provider"], ": ", ["remaining"], " left"],
+    "ja": [["provider"], ": ", ["remaining"], " left"],
+    "ko": [["provider"], ": ", ["remaining"], " left"],
+    "pl": [["provider"], ": ", ["remaining"], " left"],
+    "pt-BR": [["provider"], ": ", ["remaining"], " left"],
+    "ru": [["provider"], ": ", ["remaining"], " left"],
+    "sv": [["provider"], ": ", ["remaining"], " left"],
+    "zh": [["provider"], "：剩余 ", ["remaining"]]
+  },
+  "b1db077cc27e4b9b": {
+    "de": "Ausführung abgeschlossen",
+    "en": "Run completed",
+    "es": "Ejecución completada",
+    "fr": "Exécution terminée",
+    "ja": "実行が完了しました",
+    "ko": "실행 완료",
+    "pl": "Zakończono zadanie",
+    "pt-BR": "Execução concluída",
+    "ru": "Задача выполнена",
+    "sv": "Körning slutförd",
+    "zh": "任务已完成"
+  },
+  "b29e8a539f3e812e": {
+    "de": [["seconds"], " s"],
+    "en": [["seconds"], " s"],
+    "es": [["seconds"], " s"],
+    "fr": [["seconds"], " s"],
+    "ja": [["seconds"], " 秒"],
+    "ko": [["seconds"], "초"],
+    "pl": [["seconds"], " s"],
+    "pt-BR": [["seconds"], " s"],
+    "ru": [["seconds"], " с"],
+    "sv": [["seconds"], " s"],
+    "zh": [["seconds"], " 秒"]
+  },
+  "b2aee98efb14a01a": {
+    "de": "Save reusable prompts and insert them from the composer's / menu or command palette.",
+    "en": "Save reusable prompts and insert them from the composer's / menu or command palette.",
+    "es": "Save reusable prompts and insert them from the composer's / menu or command palette.",
+    "fr": "Save reusable prompts and insert them from the composer's / menu or command palette.",
+    "ja": "Save reusable prompts and insert them from the composer's / menu or command palette.",
+    "ko": "Save reusable prompts and insert them from the composer's / menu or command palette.",
+    "pl": "Save reusable prompts and insert them from the composer's / menu or command palette.",
+    "pt-BR": "Save reusable prompts and insert them from the composer's / menu or command palette.",
+    "ru": "Save reusable prompts and insert them from the composer's / menu or command palette.",
+    "sv": "Save reusable prompts and insert them from the composer's / menu or command palette.",
+    "zh": "保存常用提示词，在输入框输入 / 或命令面板中快速插入。"
+  },
+  "b3da7fa03cd7a7fb": {
+    "de": "References & attachments",
+    "en": "References & attachments",
+    "es": "References & attachments",
+    "fr": "References & attachments",
+    "ja": "References & attachments",
+    "ko": "References & attachments",
+    "pl": "References & attachments",
+    "pt-BR": "References & attachments",
+    "ru": "References & attachments",
+    "sv": "References & attachments",
+    "zh": "引用与附件"
+  },
+  "b57268ae70c0813b": {
+    "de": "Insert prompt snippet",
+    "en": "Insert prompt snippet",
+    "es": "Insert prompt snippet",
+    "fr": "Insert prompt snippet",
+    "ja": "Insert prompt snippet",
+    "ko": "Insert prompt snippet",
+    "pl": "Insert prompt snippet",
+    "pt-BR": "Insert prompt snippet",
+    "ru": "Insert prompt snippet",
+    "sv": "Insert prompt snippet",
+    "zh": "插入提示词片段"
+  },
+  "b738673aeace1bf9": {
+    "de": "Thread references",
+    "en": "Thread references",
+    "es": "Thread references",
+    "fr": "Thread references",
+    "ja": "Thread references",
+    "ko": "Thread references",
+    "pl": "Thread references",
+    "pt-BR": "Thread references",
+    "ru": "Thread references",
+    "sv": "Thread references",
+    "zh": "会话引用"
+  },
+  "ba1acc710b3fac6d": {
+    "de": "Subagent wartet auf eine Antwort",
+    "en": "Subagent needs an answer",
+    "es": "El subagente espera una respuesta",
+    "fr": "Le sous-agent attend une réponse",
+    "ja": "サブエージェントの回答待ち",
+    "ko": "하위 에이전트 답변 대기 중",
+    "pl": "Podagent czeka na odpowiedź",
+    "pt-BR": "O subagente aguarda uma resposta",
+    "ru": "Субагент ждёт ответа",
+    "sv": "Underagenten väntar på svar",
+    "zh": "子代理待回答"
+  },
+  "bbf6c05769f9f9a0": {
+    "de": "Write the prompt text to insert into the composer...",
+    "en": "Write the prompt text to insert into the composer...",
+    "es": "Write the prompt text to insert into the composer...",
+    "fr": "Write the prompt text to insert into the composer...",
+    "ja": "Write the prompt text to insert into the composer...",
+    "ko": "Write the prompt text to insert into the composer...",
+    "pl": "Write the prompt text to insert into the composer...",
+    "pt-BR": "Write the prompt text to insert into the composer...",
+    "ru": "Write the prompt text to insert into the composer...",
+    "sv": "Write the prompt text to insert into the composer...",
+    "zh": "输入要插入到输入框的提示词内容..."
+  },
+  "be53c2507eaf923e": {
+    "de": "Keine passenden Prompts",
+    "en": "No matching prompts",
+    "es": "No hay instrucciones coincidentes",
+    "fr": "Aucun prompt correspondant",
+    "ja": "一致するプロンプトはありません",
+    "ko": "일치하는 프롬프트가 없습니다",
+    "pl": "Brak pasujących poleceń",
+    "pt-BR": "Nenhum prompt encontrado",
+    "ru": "Подходящих запросов нет",
+    "sv": "Inga matchande promptar",
+    "zh": "没有匹配的提示词"
+  },
+  "bf20b5ebae63a8d0": {
+    "de": "Disabled",
+    "en": "Disabled",
+    "es": "Disabled",
+    "fr": "Disabled",
+    "ja": "Disabled",
+    "ko": "Disabled",
+    "pl": "Disabled",
+    "pt-BR": "Disabled",
+    "ru": "Disabled",
+    "sv": "Disabled",
+    "zh": "禁用"
+  },
+  "bf3e82e7e40e6f96": {
+    "de": "In deiner Abwesenheit",
+    "en": "While you were away",
+    "es": "Durante tu ausencia",
+    "fr": "En votre absence",
+    "ja": "離席中の更新",
+    "ko": "자리 비운 동안",
+    "pl": "Podczas nieobecności",
+    "pt-BR": "Durante sua ausência",
+    "ru": "Пока вас не было",
+    "sv": "Medan du var borta",
+    "zh": "离开期间"
+  },
+  "c07c6cd6eb11be29": {
+    "de": "Exact Antigravity model slug used for the Orchestrator executor role.",
+    "en": "Exact Antigravity model slug used for the Orchestrator executor role.",
+    "es": "Exact Antigravity model slug used for the Orchestrator executor role.",
+    "fr": "Exact Antigravity model slug used for the Orchestrator executor role.",
+    "ja": "Exact Antigravity model slug used for the Orchestrator executor role.",
+    "ko": "Exact Antigravity model slug used for the Orchestrator executor role.",
+    "pl": "Exact Antigravity model slug used for the Orchestrator executor role.",
+    "pt-BR": "Exact Antigravity model slug used for the Orchestrator executor role.",
+    "ru": "Exact Antigravity model slug used for the Orchestrator executor role.",
+    "sv": "Exact Antigravity model slug used for the Orchestrator executor role.",
+    "zh": "用于编排器执行角色的完整 Antigravity 模型 ID。"
+  },
+  "c0dd4a235f88f9ce": {
+    "de": "Chat: Next turn",
+    "en": "Chat: Next turn",
+    "es": "Chat: Next turn",
+    "fr": "Chat: Next turn",
+    "ja": "Chat: Next turn",
+    "ko": "Chat: Next turn",
+    "pl": "Chat: Next turn",
+    "pt-BR": "Chat: Next turn",
+    "ru": "Chat: Next turn",
+    "sv": "Chat: Next turn",
+    "zh": "聊天：下一轮对话"
+  },
+  "c1997dc83fe69096": {
+    "de": "Nächste öffnen",
+    "en": "Handle next",
+    "es": "Atender siguiente",
+    "fr": "Traiter la suivante",
+    "ja": "次に対応",
+    "ko": "다음 요청 열기",
+    "pl": "Otwórz następne",
+    "pt-BR": "Atender próxima",
+    "ru": "Открыть следующий",
+    "sv": "Öppna nästa",
+    "zh": "处理下一条"
+  },
+  "c28c53f83c0a4379": {
+    "de": "Antwort erforderlich",
+    "en": "Answer needed",
+    "es": "Respuesta pendiente",
+    "fr": "Réponse attendue",
+    "ja": "回答待ち",
+    "ko": "답변 대기 중",
+    "pl": "Potrzebna odpowiedź",
+    "pt-BR": "Aguardando resposta",
+    "ru": "Нужен ответ",
+    "sv": "Väntar på svar",
+    "zh": "待回答"
+  },
+  "c39a701b18e054e2": {
+    "de": "Failed to discard file changes",
+    "en": "Failed to discard file changes",
+    "es": "Failed to discard file changes",
+    "fr": "Failed to discard file changes",
+    "ja": "Failed to discard file changes",
+    "ko": "Failed to discard file changes",
+    "pl": "Failed to discard file changes",
+    "pt-BR": "Failed to discard file changes",
+    "ru": "Failed to discard file changes",
+    "sv": "Failed to discard file changes",
+    "zh": "撤销文件更改失败"
+  },
+  "c4dbb6883ec24931": {
+    "de": "Andere Chats",
+    "en": "Other threads",
+    "es": "Otras conversaciones",
+    "fr": "Autres conversations",
+    "ja": "他のスレッド",
+    "ko": "다른 스레드",
+    "pl": "Inne wątki",
+    "pt-BR": "Outras conversas",
+    "ru": "Другие чаты",
+    "sv": "Andra trådar",
+    "zh": "其他会话"
+  },
+  "c6a5525db5bf244a": {
+    "de": "e.g. gemini-4-hydrogen",
+    "en": "e.g. gemini-4-hydrogen",
+    "es": "e.g. gemini-4-hydrogen",
+    "fr": "e.g. gemini-4-hydrogen",
+    "ja": "e.g. gemini-4-hydrogen",
+    "ko": "e.g. gemini-4-hydrogen",
+    "pl": "e.g. gemini-4-hydrogen",
+    "pt-BR": "e.g. gemini-4-hydrogen",
+    "ru": "e.g. gemini-4-hydrogen",
+    "sv": "e.g. gemini-4-hydrogen",
+    "zh": "例如：gemini-4-hydrogen"
+  },
+  "c8b8a95acd6ac990": {
+    "de": "Turns and steps",
+    "en": "Turns and steps",
+    "es": "Turns and steps",
+    "fr": "Turns and steps",
+    "ja": "Turns and steps",
+    "ko": "Turns and steps",
+    "pl": "Turns and steps",
+    "pt-BR": "Turns and steps",
+    "ru": "Turns and steps",
+    "sv": "Turns and steps",
+    "zh": "轮次与步骤"
+  },
+  "c90cb10d4593c80e": {
+    "de": "Prompt snippets",
+    "en": "Prompt snippets",
+    "es": "Prompt snippets",
+    "fr": "Prompt snippets",
+    "ja": "Prompt snippets",
+    "ko": "Prompt snippets",
+    "pl": "Prompt snippets",
+    "pt-BR": "Prompt snippets",
+    "ru": "Prompt snippets",
+    "sv": "Prompt snippets",
+    "zh": "提示词片段"
+  },
+  "caf5bc211e3247cd": {
+    "de": "Custom",
+    "en": "Custom",
+    "es": "Custom",
+    "fr": "Custom",
+    "ja": "Custom",
+    "ko": "Custom",
+    "pl": "Custom",
+    "pt-BR": "Custom",
+    "ru": "Custom",
+    "sv": "Custom",
+    "zh": "自定义"
+  },
+  "cbf20496aaefbbe7": {
+    "de": ["Saved prompt snippet \"", ["title"], "\""],
+    "en": ["Saved prompt snippet \"", ["title"], "\""],
+    "es": ["Saved prompt snippet \"", ["title"], "\""],
+    "fr": ["Saved prompt snippet \"", ["title"], "\""],
+    "ja": ["Saved prompt snippet \"", ["title"], "\""],
+    "ko": ["Saved prompt snippet \"", ["title"], "\""],
+    "pl": ["Saved prompt snippet \"", ["title"], "\""],
+    "pt-BR": ["Saved prompt snippet \"", ["title"], "\""],
+    "ru": ["Saved prompt snippet \"", ["title"], "\""],
+    "sv": ["Saved prompt snippet \"", ["title"], "\""],
+    "zh": ["已保存提示词片段「", ["title"], "」"]
+  },
+  "ce06666d9510bde4": {
+    "de": "Conversation only",
+    "en": "Conversation only",
+    "es": "Conversation only",
+    "fr": "Conversation only",
+    "ja": "Conversation only",
+    "ko": "Conversation only",
+    "pl": "Conversation only",
+    "pt-BR": "Conversation only",
+    "ru": "Conversation only",
+    "sv": "Conversation only",
+    "zh": "仅对话内容"
+  },
+  "cf72bebf829f1bc6": {
+    "de": "Aus dem zeitlichen Ablauf der Durchgänge geschätzt. Wartezeiten auf eine Antwort können die Rate senken.",
+    "en": "Estimated from turn timelines. Waiting for a response can lower this rate.",
+    "es": "Estimación basada en los tiempos de los turnos. La espera de una respuesta puede reducir esta velocidad.",
+    "fr": "Estimation basée sur la chronologie des tours. L’attente d’une réponse peut réduire ce débit.",
+    "ja": "ターンのタイムラインから推定した値です。応答の待ち時間によって速度が低く表示される場合があります。",
+    "ko": "턴 타임라인을 바탕으로 추정한 값입니다. 응답 대기 시간이 길면 속도가 낮게 표시될 수 있습니다.",
+    "pl": "Oszacowanie na podstawie osi czasu tur. Oczekiwanie na odpowiedź może obniżyć tę wartość.",
+    "pt-BR": "Estimativa baseada na linha do tempo dos turnos. A espera por uma resposta pode reduzir essa taxa.",
+    "ru": "Оценка по хронологии ходов. Время ожидания ответа может снижать эту скорость.",
+    "sv": "Uppskattning utifrån turernas tidslinjer. Väntan på svar kan sänka hastigheten.",
+    "zh": "根据各轮时间线估算，等待响应的时间可能会拉低速率。"
+  },
+  "d14553b60f0ed059": {
+    "de": "Saved snippet",
+    "en": "Saved snippet",
+    "es": "Saved snippet",
+    "fr": "Saved snippet",
+    "ja": "Saved snippet",
+    "ko": "Saved snippet",
+    "pl": "Saved snippet",
+    "pt-BR": "Saved snippet",
+    "ru": "Saved snippet",
+    "sv": "Saved snippet",
+    "zh": "已保存片段"
+  },
+  "d378987077bac1c3": {
+    "de": "Prompt-Verlauf durchsuchen",
+    "en": "Search prompt history",
+    "es": "Buscar en el historial de instrucciones",
+    "fr": "Rechercher dans l’historique des prompts",
+    "ja": "プロンプト履歴を検索",
+    "ko": "프롬프트 기록 검색",
+    "pl": "Przeszukaj historię poleceń",
+    "pt-BR": "Pesquisar histórico de prompts",
+    "ru": "Поиск по истории запросов",
+    "sv": "Sök i prompthistoriken",
+    "zh": "搜索历史提示词"
+  },
+  "d52f3032577e3d5a": {
+    "de": "Estimated from completed turn timelines after excluding recorded tools, approvals and compaction.",
+    "en": "Estimated from completed turn timelines after excluding recorded tools, approvals and compaction.",
+    "es": "Estimated from completed turn timelines after excluding recorded tools, approvals and compaction.",
+    "fr": "Estimated from completed turn timelines after excluding recorded tools, approvals and compaction.",
+    "ja": "Estimated from completed turn timelines after excluding recorded tools, approvals and compaction.",
+    "ko": "Estimated from completed turn timelines after excluding recorded tools, approvals and compaction.",
+    "pl": "Estimated from completed turn timelines after excluding recorded tools, approvals and compaction.",
+    "pt-BR": "Estimated from completed turn timelines after excluding recorded tools, approvals and compaction.",
+    "ru": "Estimated from completed turn timelines after excluding recorded tools, approvals and compaction.",
+    "sv": "Estimated from completed turn timelines after excluding recorded tools, approvals and compaction.",
+    "zh": "根据已完成轮次的时间线估算，扣除已记录的工具执行、审批等待和压缩耗时。"
+  },
+  "d7a3b6acca106b49": {
+    "de": "No previous thread to switch to",
+    "en": "No previous thread to switch to",
+    "es": "No previous thread to switch to",
+    "fr": "No previous thread to switch to",
+    "ja": "No previous thread to switch to",
+    "ko": "No previous thread to switch to",
+    "pl": "No previous thread to switch to",
+    "pt-BR": "No previous thread to switch to",
+    "ru": "No previous thread to switch to",
+    "sv": "No previous thread to switch to",
+    "zh": "没有可切换的上一个会话"
+  },
+  "d843161d6911eac3": {
+    "de": "Thinking effort for the Orchestrator planner role.",
+    "en": "Thinking effort for the Orchestrator planner role.",
+    "es": "Thinking effort for the Orchestrator planner role.",
+    "fr": "Thinking effort for the Orchestrator planner role.",
+    "ja": "Thinking effort for the Orchestrator planner role.",
+    "ko": "Thinking effort for the Orchestrator planner role.",
+    "pl": "Thinking effort for the Orchestrator planner role.",
+    "pt-BR": "Thinking effort for the Orchestrator planner role.",
+    "ru": "Thinking effort for the Orchestrator planner role.",
+    "sv": "Thinking effort for the Orchestrator planner role.",
+    "zh": "编排器规划角色的思考深度。"
+  },
+  "d8fadd2365fd1c5d": {
+    "de": "Effektive Ausgaberate",
+    "en": "Effective output rate",
+    "es": "Velocidad efectiva de salida",
+    "fr": "Débit de sortie effectif",
+    "ja": "実効出力速度",
+    "ko": "실효 출력 속도",
+    "pl": "Efektywna szybkość generowania",
+    "pt-BR": "Taxa efetiva de saída",
+    "ru": "Эффективная скорость вывода",
+    "sv": "Effektiv utdatahastighet",
+    "zh": "有效输出速率"
+  },
+  "dab38e73919a18d7": {
+    "de": "Extra High",
+    "en": "Extra High",
+    "es": "Extra High",
+    "fr": "Extra High",
+    "ja": "Extra High",
+    "ko": "Extra High",
+    "pl": "Extra High",
+    "pt-BR": "Extra High",
+    "ru": "Extra High",
+    "sv": "Extra High",
+    "zh": "超高"
+  },
+  "dad4492165f22e19": {
+    "de": "Ausgabetokens geteilt durch die Gesamtdauer der Durchgänge einschließlich Wartezeiten und Werkzeugausführung.",
+    "en": "Output tokens divided by total turn time, including waits and tools.",
+    "es": "Tokens de salida divididos por la duración total de los turnos, incluidas las esperas y la ejecución de herramientas.",
+    "fr": "Nombre de jetons de sortie divisé par la durée totale des tours, temps d’attente et d’exécution des outils inclus.",
+    "ja": "出力トークン数を、待機時間とツールの実行時間を含むターンの合計時間で割った値です。",
+    "ko": "출력 토큰 수를 대기 및 도구 실행 시간을 포함한 전체 턴 소요 시간으로 나눈 값입니다.",
+    "pl": "Liczba tokenów wyjściowych podzielona przez łączny czas tur, w tym oczekiwanie i działanie narzędzi.",
+    "pt-BR": "Tokens de saída divididos pelo tempo total dos turnos, incluindo esperas e execução de ferramentas.",
+    "ru": "Число выходных токенов, делённое на общую длительность ходов, включая ожидание и работу инструментов.",
+    "sv": "Antalet utdatatoken delat med den totala tiden för turerna, inklusive väntetid och verktygskörning.",
+    "zh": "输出 token 数除以各轮总耗时，包含等待和工具执行时间。"
+  },
+  "dcc777fc1bee54a4": {
+    "de": "Ältere Nachrichten laden",
+    "en": "Load earlier messages",
+    "es": "Cargar mensajes anteriores",
+    "fr": "Charger les messages précédents",
+    "ja": "過去のメッセージを読み込む",
+    "ko": "이전 메시지 불러오기",
+    "pl": "Wczytaj wcześniejsze wiadomości",
+    "pt-BR": "Carregar mensagens anteriores",
+    "ru": "Загрузить предыдущие сообщения",
+    "sv": "Läs in tidigare meddelanden",
+    "zh": "加载更早的消息"
+  },
+  "deb061b9760b022a": {
+    "de": ["Exported ", ["filename"]],
+    "en": ["Exported ", ["filename"]],
+    "es": ["Exported ", ["filename"]],
+    "fr": ["Exported ", ["filename"]],
+    "ja": ["Exported ", ["filename"]],
+    "ko": ["Exported ", ["filename"]],
+    "pl": ["Exported ", ["filename"]],
+    "pt-BR": ["Exported ", ["filename"]],
+    "ru": ["Exported ", ["filename"]],
+    "sv": ["Exported ", ["filename"]],
+    "zh": ["已导出 ", ["filename"]]
+  },
+  "df6d008926d2532a": {
+    "de": "Review comments",
+    "en": "Review comments",
+    "es": "Review comments",
+    "fr": "Review comments",
+    "ja": "Review comments",
+    "ko": "Review comments",
+    "pl": "Review comments",
+    "pt-BR": "Review comments",
+    "ru": "Review comments",
+    "sv": "Review comments",
+    "zh": "审查评论"
+  },
+  "df869355f6c8c49f": {
+    "de": "Orchestrator executor model",
+    "en": "Orchestrator executor model",
+    "es": "Orchestrator executor model",
+    "fr": "Orchestrator executor model",
+    "ja": "Orchestrator executor model",
+    "ko": "Orchestrator executor model",
+    "pl": "Orchestrator executor model",
+    "pt-BR": "Orchestrator executor model",
+    "ru": "Orchestrator executor model",
+    "sv": "Orchestrator executor model",
+    "zh": "编排器执行模型"
+  },
+  "e0951773ab32dda0": {
+    "de": [
+      "Discard all uncommitted changes in ",
+      ["path"],
+      "? Staged and unstaged edits will be reverted, and an untracked file will be deleted."
+    ],
+    "en": [
+      "Discard all uncommitted changes in ",
+      ["path"],
+      "? Staged and unstaged edits will be reverted, and an untracked file will be deleted."
+    ],
+    "es": [
+      "Discard all uncommitted changes in ",
+      ["path"],
+      "? Staged and unstaged edits will be reverted, and an untracked file will be deleted."
+    ],
+    "fr": [
+      "Discard all uncommitted changes in ",
+      ["path"],
+      "? Staged and unstaged edits will be reverted, and an untracked file will be deleted."
+    ],
+    "ja": [
+      "Discard all uncommitted changes in ",
+      ["path"],
+      "? Staged and unstaged edits will be reverted, and an untracked file will be deleted."
+    ],
+    "ko": [
+      "Discard all uncommitted changes in ",
+      ["path"],
+      "? Staged and unstaged edits will be reverted, and an untracked file will be deleted."
+    ],
+    "pl": [
+      "Discard all uncommitted changes in ",
+      ["path"],
+      "? Staged and unstaged edits will be reverted, and an untracked file will be deleted."
+    ],
+    "pt-BR": [
+      "Discard all uncommitted changes in ",
+      ["path"],
+      "? Staged and unstaged edits will be reverted, and an untracked file will be deleted."
+    ],
+    "ru": [
+      "Discard all uncommitted changes in ",
+      ["path"],
+      "? Staged and unstaged edits will be reverted, and an untracked file will be deleted."
+    ],
+    "sv": [
+      "Discard all uncommitted changes in ",
+      ["path"],
+      "? Staged and unstaged edits will be reverted, and an untracked file will be deleted."
+    ],
+    "zh": [
+      "撤销 ",
+      ["path"],
+      " 中所有未提交的更改？已暂存和未暂存的修改将被还原，未跟踪的文件将被删除。"
+    ]
+  },
+  "e1828bdd9f38b0b8": {
+    "de": "Prompt text",
+    "en": "Prompt text",
+    "es": "Prompt text",
+    "fr": "Prompt text",
+    "ja": "Prompt text",
+    "ko": "Prompt text",
+    "pl": "Prompt text",
+    "pt-BR": "Prompt text",
+    "ru": "Prompt text",
+    "sv": "Prompt text",
+    "zh": "提示词内容"
+  },
+  "e1cac7d66b715d7d": {
+    "de": "Output tokens",
+    "en": "Output tokens",
+    "es": "Output tokens",
+    "fr": "Output tokens",
+    "ja": "Output tokens",
+    "ko": "Output tokens",
+    "pl": "Output tokens",
+    "pt-BR": "Output tokens",
+    "ru": "Output tokens",
+    "sv": "Output tokens",
+    "zh": "输出令牌"
+  },
+  "e1ec90f3c9e8521c": {
+    "de": [
+      [
+        "count",
+        "plural",
+        {
+          "one": ["Show ", ["count"], " limit notice"],
+          "other": ["Show ", ["count"], " limit notices"]
+        }
+      ]
+    ],
+    "en": [
+      [
+        "count",
+        "plural",
+        {
+          "one": ["Show ", ["count"], " limit notice"],
+          "other": ["Show ", ["count"], " limit notices"]
+        }
+      ]
+    ],
+    "es": [
+      [
+        "count",
+        "plural",
+        {
+          "one": ["Show ", ["count"], " limit notice"],
+          "other": ["Show ", ["count"], " limit notices"]
+        }
+      ]
+    ],
+    "fr": [
+      [
+        "count",
+        "plural",
+        {
+          "one": ["Show ", ["count"], " limit notice"],
+          "other": ["Show ", ["count"], " limit notices"]
+        }
+      ]
+    ],
+    "ja": [
+      [
+        "count",
+        "plural",
+        {
+          "one": ["Show ", ["count"], " limit notice"],
+          "other": ["Show ", ["count"], " limit notices"]
+        }
+      ]
+    ],
+    "ko": [
+      [
+        "count",
+        "plural",
+        {
+          "one": ["Show ", ["count"], " limit notice"],
+          "other": ["Show ", ["count"], " limit notices"]
+        }
+      ]
+    ],
+    "pl": [
+      [
+        "count",
+        "plural",
+        {
+          "one": ["Show ", ["count"], " limit notice"],
+          "other": ["Show ", ["count"], " limit notices"]
+        }
+      ]
+    ],
+    "pt-BR": [
+      [
+        "count",
+        "plural",
+        {
+          "one": ["Show ", ["count"], " limit notice"],
+          "other": ["Show ", ["count"], " limit notices"]
+        }
+      ]
+    ],
+    "ru": [
+      [
+        "count",
+        "plural",
+        {
+          "one": ["Show ", ["count"], " limit notice"],
+          "other": ["Show ", ["count"], " limit notices"]
+        }
+      ]
+    ],
+    "sv": [
+      [
+        "count",
+        "plural",
+        {
+          "one": ["Show ", ["count"], " limit notice"],
+          "other": ["Show ", ["count"], " limit notices"]
+        }
+      ]
+    ],
+    "zh": [
+      [
+        "count",
+        "plural",
+        {
+          "other": ["显示 ", ["count"], " 条限额提示"]
+        }
+      ]
+    ]
+  },
+  "e3496a342cac2641": {
+    "de": "Show generation speed and token cache stats in the composer bar when available.",
+    "en": "Show generation speed and token cache stats in the composer bar when available.",
+    "es": "Show generation speed and token cache stats in the composer bar when available.",
+    "fr": "Show generation speed and token cache stats in the composer bar when available.",
+    "ja": "Show generation speed and token cache stats in the composer bar when available.",
+    "ko": "Show generation speed and token cache stats in the composer bar when available.",
+    "pl": "Show generation speed and token cache stats in the composer bar when available.",
+    "pt-BR": "Show generation speed and token cache stats in the composer bar when available.",
+    "ru": "Show generation speed and token cache stats in the composer bar when available.",
+    "sv": "Show generation speed and token cache stats in the composer bar when available.",
+    "zh": "有数据时在输入框底栏显示生成速率和缓存统计。"
+  },
+  "e388bdba12171549": {
+    "de": "Cache reads divided by input tokens across turns with valid cache counts.",
+    "en": "Cache reads divided by input tokens across turns with valid cache counts.",
+    "es": "Cache reads divided by input tokens across turns with valid cache counts.",
+    "fr": "Cache reads divided by input tokens across turns with valid cache counts.",
+    "ja": "Cache reads divided by input tokens across turns with valid cache counts.",
+    "ko": "Cache reads divided by input tokens across turns with valid cache counts.",
+    "pl": "Cache reads divided by input tokens across turns with valid cache counts.",
+    "pt-BR": "Cache reads divided by input tokens across turns with valid cache counts.",
+    "ru": "Cache reads divided by input tokens across turns with valid cache counts.",
+    "sv": "Cache reads divided by input tokens across turns with valid cache counts.",
+    "zh": "在缓存计数有效的轮次中，用缓存读取令牌总数除以输入令牌总数。"
+  },
+  "e5aa12abcf38d213": {
+    "de": "Tool execution",
+    "en": "Tool execution",
+    "es": "Tool execution",
+    "fr": "Tool execution",
+    "ja": "Tool execution",
+    "ko": "Tool execution",
+    "pl": "Tool execution",
+    "pt-BR": "Tool execution",
+    "ru": "Tool execution",
+    "sv": "Tool execution",
+    "zh": "工具执行"
+  },
+  "e723a870aa1c7c0c": {
+    "de": "Default",
+    "en": "Default",
+    "es": "Default",
+    "fr": "Default",
+    "ja": "Default",
+    "ko": "Default",
+    "pl": "Default",
+    "pt-BR": "Default",
+    "ru": "Default",
+    "sv": "Default",
+    "zh": "默认"
+  },
+  "e95161defa48b74f": {
+    "de": "Reset composer session stats to default",
+    "en": "Reset composer session stats to default",
+    "es": "Reset composer session stats to default",
+    "fr": "Reset composer session stats to default",
+    "ja": "Reset composer session stats to default",
+    "ko": "Reset composer session stats to default",
+    "pl": "Reset composer session stats to default",
+    "pt-BR": "Reset composer session stats to default",
+    "ru": "Reset composer session stats to default",
+    "sv": "Reset composer session stats to default",
+    "zh": "将输入框会话统计重置为默认值"
+  },
+  "ea309cad80aeed1e": {
+    "de": "Include tool summary",
+    "en": "Include tool summary",
+    "es": "Include tool summary",
+    "fr": "Include tool summary",
+    "ja": "Include tool summary",
+    "ko": "Include tool summary",
+    "pl": "Include tool summary",
+    "pt-BR": "Include tool summary",
+    "ru": "Include tool summary",
+    "sv": "Include tool summary",
+    "zh": "包含工具调用摘要"
+  },
+  "ea744e72b40e8ee9": {
+    "de": "Genehmigung für Subagenten erforderlich",
+    "en": "Subagent approval needed",
+    "es": "El subagente necesita aprobación",
+    "fr": "Approbation requise pour le sous-agent",
+    "ja": "サブエージェントの承認待ち",
+    "ko": "하위 에이전트 승인 필요",
+    "pl": "Podagent wymaga zatwierdzenia",
+    "pt-BR": "O subagente precisa de aprovação",
+    "ru": "Субагенту нужно разрешение",
+    "sv": "Underagenten behöver godkännande",
+    "zh": "子代理待批准"
+  },
+  "ec01af7ff9e753be": {
+    "de": "Image references",
+    "en": "Image references",
+    "es": "Image references",
+    "fr": "Image references",
+    "ja": "Image references",
+    "ko": "Image references",
+    "pl": "Image references",
+    "pt-BR": "Image references",
+    "ru": "Image references",
+    "sv": "Image references",
+    "zh": "图片引用"
+  },
+  "eec23eeefce523c4": {
+    "de": "Orchestrator planner model",
+    "en": "Orchestrator planner model",
+    "es": "Orchestrator planner model",
+    "fr": "Orchestrator planner model",
+    "ja": "Orchestrator planner model",
+    "ko": "Orchestrator planner model",
+    "pl": "Orchestrator planner model",
+    "pt-BR": "Orchestrator planner model",
+    "ru": "Orchestrator planner model",
+    "sv": "Orchestrator planner model",
+    "zh": "编排器规划模型"
+  },
+  "eed1b732c12c248a": {
+    "de": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+    "en": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+    "es": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+    "fr": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+    "ja": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+    "ko": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+    "pl": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+    "pt-BR": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+    "ru": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+    "sv": "Reported output divided by captured streaming time. Buffered or missing stream events can affect this rate.",
+    "zh": "用已报告的输出令牌数除以记录到的流式生成时长。事件缓冲或缺失会影响读数。"
+  },
+  "ef2deb41bc77a7a1": {
+    "de": "Visible tool results",
+    "en": "Visible tool results",
+    "es": "Visible tool results",
+    "fr": "Visible tool results",
+    "ja": "Visible tool results",
+    "ko": "Visible tool results",
+    "pl": "Visible tool results",
+    "pt-BR": "Visible tool results",
+    "ru": "Visible tool results",
+    "sv": "Visible tool results",
+    "zh": "可见工具结果"
+  },
+  "ef5edd2b47698b04": {
+    "de": "Antwort ausstehend",
+    "en": "Waiting for your answer",
+    "es": "Esperando tu respuesta",
+    "fr": "En attente de votre réponse",
+    "ja": "回答待ち",
+    "ko": "답변 대기 중",
+    "pl": "Oczekiwanie na odpowiedź",
+    "pt-BR": "Aguardando sua resposta",
+    "ru": "Ожидается ваш ответ",
+    "sv": "Väntar på ditt svar",
+    "zh": "等待你回答"
+  },
+  "f04336b25e1afefa": {
+    "de": "Based on loaded history.",
+    "en": "Based on loaded history.",
+    "es": "Based on loaded history.",
+    "fr": "Based on loaded history.",
+    "ja": "Based on loaded history.",
+    "ko": "Based on loaded history.",
+    "pl": "Based on loaded history.",
+    "pt-BR": "Based on loaded history.",
+    "ru": "Based on loaded history.",
+    "sv": "Based on loaded history.",
+    "zh": "根据已加载的历史记录统计。"
+  },
+  "f12ed22419c08cc7": {
+    "de": "Orchestrator planner effort",
+    "en": "Orchestrator planner effort",
+    "es": "Orchestrator planner effort",
+    "fr": "Orchestrator planner effort",
+    "ja": "Orchestrator planner effort",
+    "ko": "Orchestrator planner effort",
+    "pl": "Orchestrator planner effort",
+    "pt-BR": "Orchestrator planner effort",
+    "ru": "Orchestrator planner effort",
+    "sv": "Orchestrator planner effort",
+    "zh": "编排器规划思考深度"
+  },
+  "f453ed63ea8cacbb": {
+    "de": "None",
+    "en": "None",
+    "es": "None",
+    "fr": "None",
+    "ja": "None",
+    "ko": "None",
+    "pl": "None",
+    "pt-BR": "None",
+    "ru": "None",
+    "sv": "None",
+    "zh": "无"
+  },
+  "f4be7b4695a68f91": {
+    "de": "↑ ↓ Auswählen · Enter Einfügen · Esc Abbrechen",
+    "en": "↑ ↓ to select · Enter to insert · Esc to cancel",
+    "es": "↑ ↓ Seleccionar · Enter Insertar · Esc Cancelar",
+    "fr": "↑ ↓ Sélectionner · Entrée Insérer · Échap Annuler",
+    "ja": "↑ ↓ 選択 · Enter 挿入 · Esc キャンセル",
+    "ko": "↑ ↓ 선택 · Enter 삽입 · Esc 취소",
+    "pl": "↑ ↓ Wybierz · Enter Wstaw · Esc Anuluj",
+    "pt-BR": "↑ ↓ Selecionar · Enter Inserir · Esc Cancelar",
+    "ru": "↑ ↓ Выбрать · Enter Вставить · Esc Отмена",
+    "sv": "↑ ↓ Välj · Enter Infoga · Esc Avbryt",
+    "zh": "↑ ↓ 选择 · Enter 填入 · Esc 取消"
+  },
+  "f4faffb44e9734b2": {
+    "de": "The total is reported. The split is estimated from visible text.",
+    "en": "The total is reported. The split is estimated from visible text.",
+    "es": "The total is reported. The split is estimated from visible text.",
+    "fr": "The total is reported. The split is estimated from visible text.",
+    "ja": "The total is reported. The split is estimated from visible text.",
+    "ko": "The total is reported. The split is estimated from visible text.",
+    "pl": "The total is reported. The split is estimated from visible text.",
+    "pt-BR": "The total is reported. The split is estimated from visible text.",
+    "ru": "The total is reported. The split is estimated from visible text.",
+    "sv": "The total is reported. The split is estimated from visible text.",
+    "zh": "总量来自用量报告，明细根据可见文本估算。"
+  },
+  "f67d6a3881503ed6": {
+    "de": "Tool entries with omitted text",
+    "en": "Tool entries with omitted text",
+    "es": "Tool entries with omitted text",
+    "fr": "Tool entries with omitted text",
+    "ja": "Tool entries with omitted text",
+    "ko": "Tool entries with omitted text",
+    "pl": "Tool entries with omitted text",
+    "pt-BR": "Tool entries with omitted text",
+    "ru": "Tool entries with omitted text",
+    "sv": "Tool entries with omitted text",
+    "zh": "正文已省略的工具条目"
+  },
+  "f7ac5250636f5042": {
+    "de": "Mentions",
+    "en": "Mentions",
+    "es": "Mentions",
+    "fr": "Mentions",
+    "ja": "Mentions",
+    "ko": "Mentions",
+    "pl": "Mentions",
+    "pt-BR": "Mentions",
+    "ru": "Mentions",
+    "sv": "Mentions",
+    "zh": "提及"
+  },
+  "f835ecb0e52abd9d": {
+    "de": "Visible text estimates were scaled to fit reported usage.",
+    "en": "Visible text estimates were scaled to fit reported usage.",
+    "es": "Visible text estimates were scaled to fit reported usage.",
+    "fr": "Visible text estimates were scaled to fit reported usage.",
+    "ja": "Visible text estimates were scaled to fit reported usage.",
+    "ko": "Visible text estimates were scaled to fit reported usage.",
+    "pl": "Visible text estimates were scaled to fit reported usage.",
+    "pt-BR": "Visible text estimates were scaled to fit reported usage.",
+    "ru": "Visible text estimates were scaled to fit reported usage.",
+    "sv": "Visible text estimates were scaled to fit reported usage.",
+    "zh": "可见文本的估算值已按报告用量等比例缩放。"
+  },
+  "f877c1f9022837ea": {
+    "de": "Input after subtracting reported cache reads and writes.",
+    "en": "Input after subtracting reported cache reads and writes.",
+    "es": "Input after subtracting reported cache reads and writes.",
+    "fr": "Input after subtracting reported cache reads and writes.",
+    "ja": "Input after subtracting reported cache reads and writes.",
+    "ko": "Input after subtracting reported cache reads and writes.",
+    "pl": "Input after subtracting reported cache reads and writes.",
+    "pt-BR": "Input after subtracting reported cache reads and writes.",
+    "ru": "Input after subtracting reported cache reads and writes.",
+    "sv": "Input after subtracting reported cache reads and writes.",
+    "zh": "输入令牌总数扣除已报告的缓存读取和写入。"
+  },
+  "f981ee43a5110cb4": {
+    "de": ["Discard changes in ", ["path"]],
+    "en": ["Discard changes in ", ["path"]],
+    "es": ["Discard changes in ", ["path"]],
+    "fr": ["Discard changes in ", ["path"]],
+    "ja": ["Discard changes in ", ["path"]],
+    "ko": ["Discard changes in ", ["path"]],
+    "pl": ["Discard changes in ", ["path"]],
+    "pt-BR": ["Discard changes in ", ["path"]],
+    "ru": ["Discard changes in ", ["path"]],
+    "sv": ["Discard changes in ", ["path"]],
+    "zh": ["撤销 ", ["path"], " 的更改"]
+  },
+  "f9f000c0a7408eff": {
+    "de": "Executor model for Antigravity Orchestrator mode.",
+    "en": "Executor model for Antigravity Orchestrator mode.",
+    "es": "Executor model for Antigravity Orchestrator mode.",
+    "fr": "Executor model for Antigravity Orchestrator mode.",
+    "ja": "Executor model for Antigravity Orchestrator mode.",
+    "ko": "Executor model for Antigravity Orchestrator mode.",
+    "pl": "Executor model for Antigravity Orchestrator mode.",
+    "pt-BR": "Executor model for Antigravity Orchestrator mode.",
+    "ru": "Executor model for Antigravity Orchestrator mode.",
+    "sv": "Executor model for Antigravity Orchestrator mode.",
+    "zh": "Antigravity 编排器模式的执行模型。"
+  },
+  "fbf193d542f83c9f": {
+    "de": "Hide limit notices",
+    "en": "Hide limit notices",
+    "es": "Hide limit notices",
+    "fr": "Hide limit notices",
+    "ja": "Hide limit notices",
+    "ko": "Hide limit notices",
+    "pl": "Hide limit notices",
+    "pt-BR": "Hide limit notices",
+    "ru": "Hide limit notices",
+    "sv": "Hide limit notices",
+    "zh": "隐藏限额提示"
+  },
+  "fc316030d2aec795": {
+    "de": "Kapazität",
+    "en": "Limit",
+    "es": "Capacidad",
+    "fr": "Capacité",
+    "ja": "上限",
+    "ko": "한도",
+    "pl": "Limit",
+    "pt-BR": "Capacidade",
+    "ru": "Лимит",
+    "sv": "Kapacitet",
+    "zh": "总容量"
+  },
+  "fc3be03c41432028": {
+    "de": "Thread: Switch to previous",
+    "en": "Thread: Switch to previous",
+    "es": "Thread: Switch to previous",
+    "fr": "Thread: Switch to previous",
+    "ja": "Thread: Switch to previous",
+    "ko": "Thread: Switch to previous",
+    "pl": "Thread: Switch to previous",
+    "pt-BR": "Thread: Switch to previous",
+    "ru": "Thread: Switch to previous",
+    "sv": "Thread: Switch to previous",
+    "zh": "会话：切换到上一个会话"
+  },
+  "fcb921ddbb38b54d": {
+    "de": [
+      [
+        "turns",
+        "plural",
+        {
+          "one": [["turnCount"], " turn"],
+          "other": [["turnCount"], " turns"]
+        }
+      ],
+      " ",
+      [
+        "steps",
+        "plural",
+        {
+          "one": [["stepCount"], " step"],
+          "other": [["stepCount"], " steps"]
+        }
+      ]
+    ],
+    "en": [
+      [
+        "turns",
+        "plural",
+        {
+          "one": [["turnCount"], " turn"],
+          "other": [["turnCount"], " turns"]
+        }
+      ],
+      " ",
+      [
+        "steps",
+        "plural",
+        {
+          "one": [["stepCount"], " step"],
+          "other": [["stepCount"], " steps"]
+        }
+      ]
+    ],
+    "es": [
+      [
+        "turns",
+        "plural",
+        {
+          "one": [["turnCount"], " turn"],
+          "other": [["turnCount"], " turns"]
+        }
+      ],
+      " ",
+      [
+        "steps",
+        "plural",
+        {
+          "one": [["stepCount"], " step"],
+          "other": [["stepCount"], " steps"]
+        }
+      ]
+    ],
+    "fr": [
+      [
+        "turns",
+        "plural",
+        {
+          "one": [["turnCount"], " turn"],
+          "other": [["turnCount"], " turns"]
+        }
+      ],
+      " ",
+      [
+        "steps",
+        "plural",
+        {
+          "one": [["stepCount"], " step"],
+          "other": [["stepCount"], " steps"]
+        }
+      ]
+    ],
+    "ja": [
+      [
+        "turns",
+        "plural",
+        {
+          "one": [["turnCount"], " turn"],
+          "other": [["turnCount"], " turns"]
+        }
+      ],
+      " ",
+      [
+        "steps",
+        "plural",
+        {
+          "one": [["stepCount"], " step"],
+          "other": [["stepCount"], " steps"]
+        }
+      ]
+    ],
+    "ko": [
+      [
+        "turns",
+        "plural",
+        {
+          "one": [["turnCount"], " turn"],
+          "other": [["turnCount"], " turns"]
+        }
+      ],
+      " ",
+      [
+        "steps",
+        "plural",
+        {
+          "one": [["stepCount"], " step"],
+          "other": [["stepCount"], " steps"]
+        }
+      ]
+    ],
+    "pl": [
+      [
+        "turns",
+        "plural",
+        {
+          "one": [["turnCount"], " turn"],
+          "other": [["turnCount"], " turns"]
+        }
+      ],
+      " ",
+      [
+        "steps",
+        "plural",
+        {
+          "one": [["stepCount"], " step"],
+          "other": [["stepCount"], " steps"]
+        }
+      ]
+    ],
+    "pt-BR": [
+      [
+        "turns",
+        "plural",
+        {
+          "one": [["turnCount"], " turn"],
+          "other": [["turnCount"], " turns"]
+        }
+      ],
+      " ",
+      [
+        "steps",
+        "plural",
+        {
+          "one": [["stepCount"], " step"],
+          "other": [["stepCount"], " steps"]
+        }
+      ]
+    ],
+    "ru": [
+      [
+        "turns",
+        "plural",
+        {
+          "one": [["turnCount"], " turn"],
+          "other": [["turnCount"], " turns"]
+        }
+      ],
+      " ",
+      [
+        "steps",
+        "plural",
+        {
+          "one": [["stepCount"], " step"],
+          "other": [["stepCount"], " steps"]
+        }
+      ]
+    ],
+    "sv": [
+      [
+        "turns",
+        "plural",
+        {
+          "one": [["turnCount"], " turn"],
+          "other": [["turnCount"], " turns"]
+        }
+      ],
+      " ",
+      [
+        "steps",
+        "plural",
+        {
+          "one": [["stepCount"], " step"],
+          "other": [["stepCount"], " steps"]
+        }
+      ]
+    ],
+    "zh": [
+      [
+        "turns",
+        "plural",
+        {
+          "one": [["turnCount"], " 轮"],
+          "other": [["turnCount"], " 轮"]
+        }
+      ],
+      " ",
+      [
+        "steps",
+        "plural",
+        {
+          "one": [["stepCount"], " 步"],
+          "other": [["stepCount"], " 步"]
+        }
+      ]
+    ]
+  },
+  "fd31b5ac9991bc2c": {
+    "de": "Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.",
+    "en": "Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.",
+    "es": "Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.",
+    "fr": "Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.",
+    "ja": "Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.",
+    "ko": "Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.",
+    "pl": "Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.",
+    "pt-BR": "Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.",
+    "ru": "Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.",
+    "sv": "Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.",
+    "zh": "从本轮开始到 T3 收到首个流式内容或工具信号的平均耗时，包含服务商与传输延迟。"
+  },
+  "fdd091d7d4dc5948": {
+    "de": "Manage prompt snippets",
+    "en": "Manage prompt snippets",
+    "es": "Manage prompt snippets",
+    "fr": "Manage prompt snippets",
+    "ja": "Manage prompt snippets",
+    "ko": "Manage prompt snippets",
+    "pl": "Manage prompt snippets",
+    "pt-BR": "Manage prompt snippets",
+    "ru": "Manage prompt snippets",
+    "sv": "Manage prompt snippets",
+    "zh": "管理提示词片段"
+  },
+  "fe1c1f28d52ecb5c": {
+    "de": "Your messages",
+    "en": "Your messages",
+    "es": "Your messages",
+    "fr": "Your messages",
+    "ja": "Your messages",
+    "ko": "Your messages",
+    "pl": "Your messages",
+    "pt-BR": "Your messages",
+    "ru": "Your messages",
+    "sv": "Your messages",
+    "zh": "你的消息"
+  }
+}

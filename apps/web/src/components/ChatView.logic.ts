@@ -1012,7 +1012,6 @@ export async function waitForRevertedMessage(
   requestId: CommandId,
   revert: () => Promise<void>,
   timeoutMs = 120_000,
-  filesOnly = false,
 ): Promise<ReadonlyArray<string>> {
   const threadAtom = environmentThreadDetails.stateAtom(threadRef);
   const readProjection = () => Option.getOrNull(appAtomRegistry.get(threadAtom).data);
@@ -1059,10 +1058,6 @@ export async function waitForRevertedMessage(
       const failure = thread.thread.rollbackFailure;
       if (failure?.requestId === requestId) {
         finish(new Error(failure.message));
-        return;
-      }
-      if (filesOnly) {
-        if (accepted && thread.thread.rollbackUnrestored?.requestId === requestId) finish();
         return;
       }
       if (

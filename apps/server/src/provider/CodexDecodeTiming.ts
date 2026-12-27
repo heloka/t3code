@@ -1,4 +1,20 @@
 import * as NodeSqlite from "node:sqlite";
+import * as DateTime from "effect/DateTime";
+import type * as Path from "effect/Path";
+
+export function resolveCodexLogPath(
+  hostPath: Path.Path,
+  environment: Readonly<Record<string, string | undefined>>,
+  homePath: string | undefined,
+  defaultCodexHome: string | undefined,
+): string | undefined {
+  const sqliteHome =
+    environment.CODEX_SQLITE_HOME?.trim() ||
+    homePath ||
+    environment.CODEX_HOME?.trim() ||
+    defaultCodexHome;
+  return sqliteHome ? hostPath.join(sqliteHome, "logs_2.sqlite") : undefined;
+}
 
 type Step = {
   start?: number;
@@ -75,9 +91,31 @@ function nativeSteps(file: string, thread: string, turn: string, from: number, r
 }
 
 export class CodexDecodeTiming {
+  private hostTurnStartedAtMs: number | undefined;
+  private firstTokenLatencyMs: number | undefined;
   private current: Step = {};
   private readonly steps: Report[] = [];
   private incomplete = false;
+
+  constructor(hostTurnStartedAt?: DateTime.Utc) {
+    if (hostTurnStartedAt !== undefined) {
+      this.hostTurnStartedAtMs = DateTime.toEpochMillis(hostTurnStartedAt);
+    }
+  }
+
+  markHostTurnStarted(at: DateTime.Utc | undefined): void {
+    if (at !== undefined && this.hostTurnStartedAtMs === undefined) {
+      this.hostTurnStartedAtMs = DateTime.toEpochMillis(at);
+    }
+  }
+
+  recordFirstToken(receivedAt: DateTime.Utc): void {
+    if (this.hostTurnStartedAtMs === undefined) return;
+    const elapsed = DateTime.toEpochMillis(receivedAt) - this.hostTurnStartedAtMs;
+    if (elapsed >= 0) {
+      this.firstTokenLatencyMs = Math.min(this.firstTokenLatencyMs ?? elapsed, elapsed);
+    }
+  }
 
   started(type: string, at: number) {
     if (streamedItem(type)) {
@@ -163,5 +201,27 @@ export class CodexDecodeTiming {
       previous = step.reportedAt;
     }
     return total;
+  }
+
+  turnTimingFields(
+    status: string,
+    file: string | undefined,
+    thread: string | null | undefined,
+    turn: string,
+    startedAt: DateTime.Utc,
+  ): {
+    readonly decodeDurationMs?: number;
+    readonly firstTokenLatencyMs?: number;
+  } {
+    const decodeDurationMs =
+      status === "completed" && thread != null
+        ? this.duration(file, thread, turn, DateTime.toEpochMillis(startedAt))
+        : undefined;
+    return {
+      ...(decodeDurationMs === undefined ? {} : { decodeDurationMs }),
+      ...(this.firstTokenLatencyMs === undefined
+        ? {}
+        : { firstTokenLatencyMs: this.firstTokenLatencyMs }),
+    };
   }
 }

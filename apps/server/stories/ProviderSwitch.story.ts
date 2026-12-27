@@ -29,39 +29,6 @@ describe("Spec: Provider Switch & Context Handoff", () => {
   });
   const { codex, claude } = story.providers;
 
-  for (const direction of ["from", "before"] as const) {
-    it.effect(`compacts only the selected history ${direction} a turn`, () => {
-      const thread = Thread.ref("compact-range");
-      const first = "first topic " + "a".repeat(450) + " first-end";
-      const second = "second topic " + "b".repeat(450) + " second-end";
-      return story(
-        Story.runningTurn(thread, first),
-        Story.emit(Provider.turnCompleted(thread)),
-        Story.when(Thread.send(thread, second)),
-        Story.turnStarts(thread, second),
-        Story.emit(Provider.turnCompleted(thread)),
-        Story.when(Thread.send(thread, "third topic")),
-        Story.turnStarts(thread, "third topic"),
-        Story.emit(Provider.turnCompleted(thread)),
-        Story.when(Thread.send(thread, "continue", { compactRange: { direction, runIndex: 1 } })),
-        Story.turnStarts(thread, /continue/),
-        Story.emit(Provider.turnCompleted(thread)),
-        Story.runs(thread, ["completed", "completed", "completed", "completed"]),
-        Story.projection(thread, ({ runs, contextHandoffs, messages }) => {
-          assert.notEqual(runs[3]?.providerThreadId, runs[1]?.providerThreadId);
-          assert.isTrue(messages.some((message) => message.text === first));
-          assert.isTrue(messages.some((message) => message.text === second));
-          const summary = contextHandoffs.at(-1)?.summaryText ?? "";
-          assert.include(summary, "first topic");
-          assert.include(summary, "second topic");
-          assert.include(summary, "third topic");
-          assert.include(summary, direction === "from" ? "first-end" : "second-end");
-          assert.notInclude(summary, direction === "from" ? "second-end" : "first-end");
-        }),
-      );
-    });
-  }
-
   it.effect("keeps the scheduled question through a refused reply until acceptance", () => {
     const t = Thread.ref("scheduled-question");
     return story(

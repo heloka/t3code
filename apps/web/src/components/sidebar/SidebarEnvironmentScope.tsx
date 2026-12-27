@@ -16,29 +16,32 @@ import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 export function SidebarEnvironmentScope({
   environments,
   machineByEnvironmentId,
-  environmentScopeId,
-  onChange,
+  excludedEnvironmentIds,
+  onChangeExcluded,
 }: {
   readonly environments: readonly {
     readonly environmentId: EnvironmentId;
     readonly label: string;
   }[];
   readonly machineByEnvironmentId: ReadonlyMap<EnvironmentId, EnvironmentMachineKind>;
-  readonly environmentScopeId: EnvironmentId | null;
-  readonly onChange: (environmentId: EnvironmentId | null) => void;
+  readonly excludedEnvironmentIds: ReadonlySet<EnvironmentId>;
+  readonly onChangeExcluded: (next: ReadonlySet<EnvironmentId>) => void;
 }) {
   const gt = useGT();
   if (environments.length <= 1) return null;
-  const selected = environments.find(({ environmentId }) => environmentId === environmentScopeId);
+  const included = environments.filter(
+    ({ environmentId }) => !excludedEnvironmentIds.has(environmentId),
+  );
+  const selected =
+    excludedEnvironmentIds.size > 0 && included.length === 1 ? included[0] : undefined;
+  const isFiltered = excludedEnvironmentIds.size > 0 && included.length < environments.length;
   const allLabel = gt`All environments`;
   const label = selected
     ? gt`Environment: ${{ environment: selected.label }}`
     : gt({ context: "filter menu heading" })`Environment`;
   return (
     <Menu>
-      <MenuTrigger
-        render={<SidebarHeaderIconButton label={label} isActive={selected !== undefined} />}
-      >
+      <MenuTrigger render={<SidebarHeaderIconButton label={label} isActive={isFiltered} />}>
         {selected ? (
           <EnvironmentMachineIcon
             kind={machineByEnvironmentId.get(selected.environmentId) ?? "desktop"}
@@ -49,13 +52,21 @@ export function SidebarEnvironmentScope({
       </MenuTrigger>
       <MenuPopup align="end" finalFocus={(closeType) => closeType === "keyboard"}>
         <MenuRadioGroup
-          value={selected?.environmentId ?? ""}
-          onValueChange={(value) =>
-            onChange(
-              environments.find(({ environmentId }) => environmentId === value)?.environmentId ??
-                null,
-            )
-          }
+          value={selected?.environmentId ?? (isFiltered ? "__partial__" : "")}
+          onValueChange={(value) => {
+            if (value === "") {
+              onChangeExcluded(new Set());
+              return;
+            }
+            if (!environments.some(({ environmentId }) => environmentId === value)) return;
+            onChangeExcluded(
+              new Set(
+                environments
+                  .filter(({ environmentId }) => environmentId !== value)
+                  .map(({ environmentId }) => environmentId),
+              ),
+            );
+          }}
         >
           <MenuRadioItem value="" label={allLabel} closeOnClick>
             <span className="flex items-center gap-2">

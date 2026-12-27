@@ -30,6 +30,7 @@ import {
   type TurnTokenUsage,
 } from "@t3tools/contracts";
 import type { PiSettings } from "../settings.ts";
+import { PiTurnTiming } from "./decodeTiming.ts";
 import * as Cause from "effect/Cause";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -290,14 +291,12 @@ function compactionTitle(status: PiCompactionStatus): string {
   }
 }
 
-const PI_MESSAGE_USAGE_FIELDS = [
-  "inputTokens",
-  "cachedInputTokens",
-  "cacheCreationTokens",
-  "outputTokens",
-  "reasoningTokens",
-] as const;
-type PiMessageTokenUsage = Partial<Record<(typeof PI_MESSAGE_USAGE_FIELDS)[number], number>>;
+type PiMessageTokenUsage = Pick<
+  OrchestrationV2ProviderTurnTokenUsage,
+  "inputTokens" | "cachedInputTokens" | "outputTokens"
+> & {
+  readonly reasoningOutputTokens?: number;
+};
 
 interface OpenPiSubagentTask {
   readonly agent: string;
@@ -325,12 +324,18 @@ interface ActivePiTurn {
   latestCompactionAfterTokens: number | null;
   lastLiveUsedTokens: number | null;
   lastMessageUsage: PiMessageTokenUsage | undefined;
-  readonly turnTokenUsage: PiMessageTokenUsage;
-  hasIncompleteMessageUsage: boolean;
+  /** Summed over the turn's assistant messages; `counted` of `messages` reported their tokens. */
+  readonly usage: {
+    messages: number;
+    counted: number;
+    input: number;
+    cacheRead: number;
+    cacheWrite: number;
+    output: number;
+    reasoning: number;
+  };
+  readonly timing: PiTurnTiming;
   usedSubagents: boolean;
-  firstTokenLatencyMs?: number;
-  stepFirstTokenAt?: DateTime.Utc | undefined;
-  decodeDurationMs?: number;
   settleProbeGeneration: number;
   /** An extension may start compaction immediately after Pi emits agent_settled. */
   settleWhenIdle: boolean;
@@ -958,7 +963,6 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
       const piMessageTokenUsage = (usage: unknown): PiMessageTokenUsage => {
         const uncachedInputTokens = nonNegativeInteger(usage, "input");
         const cachedInputTokens = nonNegativeInteger(usage, "cacheRead");
-        const cacheCreationTokens = nonNegativeInteger(usage, "cacheWrite");
         const outputTokens = nonNegativeInteger(usage, "output");
         const reasoningTokens = nonNegativeInteger(usage, "reasoning");
         return {
@@ -966,69 +970,57 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             ? {}
             : {
                 inputTokens:
-                  uncachedInputTokens + (cachedInputTokens ?? 0) + (cacheCreationTokens ?? 0),
+                  uncachedInputTokens +
+                  (cachedInputTokens ?? 0) +
+                  (nonNegativeInteger(usage, "cacheWrite") ?? 0),
               }),
           ...(cachedInputTokens === undefined ? {} : { cachedInputTokens }),
-          ...(cacheCreationTokens === undefined ? {} : { cacheCreationTokens }),
           ...(outputTokens === undefined ? {} : { outputTokens }),
           ...(reasoningTokens === undefined || outputTokens === undefined
             ? {}
-            : { reasoningTokens: Math.min(reasoningTokens, outputTokens) }),
+            : { reasoningOutputTokens: Math.min(reasoningTokens, outputTokens) }),
         };
       };
 
-      const piContextMessageUsage = (usage: PiMessageTokenUsage | undefined) => ({
-        ...(usage?.inputTokens === undefined ? {} : { inputTokens: usage.inputTokens }),
-        ...(usage?.cachedInputTokens === undefined
-          ? {}
-          : { cachedInputTokens: usage.cachedInputTokens }),
-        ...(usage?.outputTokens === undefined ? {} : { outputTokens: usage.outputTokens }),
-        ...(usage?.reasoningTokens === undefined
-          ? {}
-          : { reasoningOutputTokens: usage.reasoningTokens }),
-      });
-
-      const recordPiMessageUsage = (turn: ActivePiTurn, usage: unknown) => {
-        const messageUsage = piMessageTokenUsage(usage);
-        turn.hasIncompleteMessageUsage ||=
-          messageUsage.inputTokens === undefined || messageUsage.outputTokens === undefined;
-        if (!PI_MESSAGE_USAGE_FIELDS.some((key) => messageUsage[key] !== undefined)) return;
-        turn.lastMessageUsage = messageUsage;
-        for (const key of PI_MESSAGE_USAGE_FIELDS) {
-          const value = messageUsage[key];
-          if (value !== undefined) {
-            turn.turnTokenUsage[key] = (turn.turnTokenUsage[key] ?? 0) + value;
-          }
-        }
+      const addMessageUsage = (turn: ActivePiTurn, usage: unknown) => {
+        const input = nonNegativeInteger(usage, "input");
+        const output = nonNegativeInteger(usage, "output");
+        turn.usage.messages += 1;
+        if (input === undefined || output === undefined) return;
+        turn.usage.counted += 1;
+        turn.usage.input += input;
+        turn.usage.cacheRead += nonNegativeInteger(usage, "cacheRead") ?? 0;
+        turn.usage.cacheWrite += nonNegativeInteger(usage, "cacheWrite") ?? 0;
+        turn.usage.output += output;
+        const reasoning = nonNegativeInteger(usage, "reasoning");
+        if (reasoning !== undefined) turn.usage.reasoning += Math.min(reasoning, output);
       };
 
-      const piTurnTokenUsage = (
+      const turnTokenUsage = (
         turn: ActivePiTurn,
         status: OrchestrationV2ProviderTurn["status"],
       ): TurnTokenUsage => {
-        const usage = {
-          usageScope: "main_agent" as const,
-          hasSubagents: turn.usedSubagents,
-          ...turn.turnTokenUsage,
-        };
-        if (!PI_MESSAGE_USAGE_FIELDS.some((key) => usage[key] !== undefined)) {
-          return { ...usage, usageStatus: "unavailable" };
-        }
-        if (
-          status === "completed" &&
-          !turn.hasIncompleteMessageUsage &&
-          usage.inputTokens !== undefined &&
-          usage.outputTokens !== undefined
-        ) {
+        const { usage } = turn;
+        if (usage.counted === 0) {
           return {
-            ...usage,
-            usageStatus: "complete",
-            inputTokens: usage.inputTokens,
-            outputTokens: usage.outputTokens,
+            usageScope: "main_agent",
+            usageStatus: "unavailable",
+            hasSubagents: turn.usedSubagents,
           };
         }
-        return { ...usage, usageStatus: "partial" };
+        return {
+          usageScope: "main_agent",
+          usageStatus:
+            status === "completed" && usage.counted === usage.messages ? "complete" : "partial",
+          inputTokens: usage.input + usage.cacheRead + usage.cacheWrite,
+          cachedInputTokens: usage.cacheRead,
+          cacheCreationTokens: usage.cacheWrite,
+          outputTokens: usage.output,
+          ...(usage.reasoning > 0 ? { reasoningTokens: usage.reasoning } : {}),
+          hasSubagents: turn.usedSubagents,
+        };
       };
+
       const rememberModelContextWindow = (model: unknown): number | null => {
         const provider = recordString(model, "provider");
         const id = recordString(model, "id");
@@ -1129,12 +1121,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         if (usedTokens === undefined || maxTokens === undefined || maxTokens === 0)
           return undefined;
         // Stats `tokens` are whole-session totals; the breakdown comes from the turn's last message.
-        return {
-          usedTokens,
-          maxTokens,
-          ...piContextMessageUsage(messageUsage),
-          updatedAt: DateTime.formatIso(updatedAt),
-        };
+        return { usedTokens, maxTokens, ...messageUsage, updatedAt: DateTime.formatIso(updatedAt) };
       };
 
       const readTokenUsage = (turn: ActivePiTurn, updatedAt: DateTime.Utc) =>
@@ -1180,7 +1167,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               tokenUsage: {
                 usedTokens,
                 maxTokens: contextWindow,
-                ...piContextMessageUsage(turn.lastMessageUsage),
+                ...turn.lastMessageUsage,
                 updatedAt: DateTime.formatIso(updatedAt),
               },
             },
@@ -2298,13 +2285,8 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             status,
             completedAt,
             ...(tokenUsage === undefined ? {} : { tokenUsage }),
-            turnTokenUsage: piTurnTokenUsage(turn, status),
-            ...(turn.firstTokenLatencyMs === undefined
-              ? {}
-              : { firstTokenLatencyMs: turn.firstTokenLatencyMs }),
-            ...(turn.decodeDurationMs === undefined
-              ? {}
-              : { decodeDurationMs: turn.decodeDurationMs }),
+            turnTokenUsage: turnTokenUsage(turn, status),
+            ...turn.timing.turnTimingFields(),
             ...(turn.reportedModel === undefined ? {} : { model: turn.reportedModel }),
           },
         });
@@ -2571,7 +2553,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               turn.sawAgentActivity = true;
               turn.messageOrdinal += 1;
               turn.lastMessageUsage = undefined;
-              turn.stepFirstTokenAt = undefined;
+              turn.timing.resetStep();
             }
             const readSteer = role === "user" ? turn?.unreadSteers.shift() : undefined;
             if (turn !== null && readSteer !== undefined) {
@@ -2582,30 +2564,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           case "message_update": {
             if (turn === null) return;
             turn.sawAgentActivity = true;
-            const delta = event["assistantMessageEvent"];
-            const deltaType = recordString(delta, "type");
-            const contentIndex = recordNumber(delta, "contentIndex") ?? 0;
-            const hasContentDelta =
-              (deltaType === "text_delta" || deltaType === "thinking_delta") &&
-              (recordString(delta, "delta") ?? "").length > 0;
-            const hasStepToken =
-              hasContentDelta ||
-              deltaType === "toolcall_start" ||
-              (deltaType === "toolcall_delta" && (recordString(delta, "delta") ?? "").length > 0);
-            if (
-              (turn.firstTokenLatencyMs === undefined && hasContentDelta) ||
-              (turn.stepFirstTokenAt === undefined && hasStepToken)
-            ) {
-              const receivedAt = yield* DateTime.now;
-              if (turn.firstTokenLatencyMs === undefined && hasContentDelta) {
-                const elapsed =
-                  DateTime.toEpochMillis(receivedAt) - DateTime.toEpochMillis(turn.startedAt);
-                if (elapsed >= 0) turn.firstTokenLatencyMs = Math.trunc(elapsed);
-              }
-              if (turn.stepFirstTokenAt === undefined && hasStepToken) {
-                turn.stepFirstTokenAt = receivedAt;
-              }
-            }
+            yield* turn.timing.onMessageUpdate(event["assistantMessageEvent"]);
             // Pi sends auto_retry_end only after the message ends; streamed output is recovery.
             if (turn.activeProviderRetry !== null) {
               const recoveredAt = yield* DateTime.now;
@@ -2613,6 +2572,9 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               turn.activeProviderRetry = null;
             }
             yield* reportLiveUsage(turn, event["usage"]);
+            const delta = event["assistantMessageEvent"];
+            const deltaType = recordString(delta, "type");
+            const contentIndex = recordNumber(delta, "contentIndex") ?? 0;
             if (deltaType === "text_start" || deltaType === "thinking_start") {
               // A provider that reconnects mid-block starts it again; its earlier text is abandoned.
               const restarted = turn.streamItems.get(streamItemId(turn, contentIndex));
@@ -2664,30 +2626,20 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             }
             if (turn === null) return;
             if (recordString(message, "role") !== "assistant") return;
-            const stepFirstTokenAt = turn.stepFirstTokenAt;
-            turn.stepFirstTokenAt = undefined;
-            const stopReason = recordString(message, "stopReason");
-            if (stepFirstTokenAt !== undefined && stopReason !== "error") {
-              const endedAt = yield* DateTime.now;
-              const elapsed =
-                DateTime.toEpochMillis(endedAt) - DateTime.toEpochMillis(stepFirstTokenAt);
-              if (elapsed > 0) {
-                turn.decodeDurationMs = (turn.decodeDurationMs ?? 0) + Math.trunc(elapsed);
-              }
-            }
+            yield* turn.timing.onMessageEnd(recordString(message, "stopReason"));
             yield* completeOpenStreamItems(turn);
-            recordPiMessageUsage(turn, recordField(message, "usage"));
             const reportedProvider = recordString(message, "provider");
             const reportedModelId = recordString(message, "model");
             if (reportedProvider && reportedModelId) {
               turn.reportedModel = `${reportedProvider}/${reportedModelId}`;
             }
-            if (stopReason === "error" && turn.failure === null) {
+            if (recordString(message, "stopReason") === "error" && turn.failure === null) {
               turn.failure = makeProviderFailure({
                 message: recordString(message, "errorMessage") ?? "Pi reported a model error.",
                 class: "provider_error",
               });
             }
+            addMessageUsage(turn, recordField(message, "usage"));
             // Some providers stream zero usage and report it only on the finished message, whose
             // totalTokens is the context Pi compares to its compaction point.
             if (yield* backgroundCompactionEnabled) {
@@ -2782,7 +2734,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           }
           case "auto_retry_start": {
             if (turn === null) return;
-            turn.stepFirstTokenAt = undefined;
+            turn.timing.resetStep();
             const emittedAt = yield* DateTime.now;
             const attempt = Math.max(1, Math.trunc(recordNumber(event, "attempt") ?? 1));
             const maxAttempts = Math.max(
@@ -4351,8 +4303,16 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               latestCompactionAfterTokens: null,
               lastLiveUsedTokens: null,
               lastMessageUsage: undefined,
-              turnTokenUsage: {},
-              hasIncompleteMessageUsage: false,
+              usage: {
+                messages: 0,
+                counted: 0,
+                input: 0,
+                cacheRead: 0,
+                cacheWrite: 0,
+                output: 0,
+                reasoning: 0,
+              },
+              timing: new PiTurnTiming(startedAt),
               usedSubagents: false,
               settleProbeGeneration: 0,
               settleWhenIdle: false,

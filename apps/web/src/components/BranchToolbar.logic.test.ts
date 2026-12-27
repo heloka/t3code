@@ -11,7 +11,6 @@ import {
   resolveLocalCheckoutBranchMismatch,
   sanitizeNewRefName,
   shouldIncludeBranchPickerItem,
-  shouldShowComposerContextStrip,
   isBranchHoldCurrent,
 } from "./BranchToolbar.logic";
 
@@ -293,30 +292,5 @@ describe("resolveConfirmedSelectedRef", () => {
     expect(resolveConfirmedSelectedRef(listed, refs === null ? null : { refs }).worktreePath).toBe(
       expected,
     );
-  });
-});
-
-describe("shouldShowComposerContextStrip", () => {
-  it("keeps the strip visible in active threads when session stats or centered footer apply", () => {
-    expect(
-      shouldShowComposerContextStrip({
-        isDraftHeroState: false,
-        persistInActiveThreads: false,
-        hasActiveProject: true,
-        isGitRepo: false,
-        showEnvironmentIndicator: false,
-        showSessionStats: true,
-      }),
-    ).toBe(true);
-    expect(
-      shouldShowComposerContextStrip({
-        isDraftHeroState: false,
-        persistInActiveThreads: false,
-        hasActiveProject: true,
-        isGitRepo: true,
-        showEnvironmentIndicator: true,
-        showSessionStats: false,
-      }),
-    ).toBe(false);
   });
 });

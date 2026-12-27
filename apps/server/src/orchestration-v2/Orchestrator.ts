@@ -8482,7 +8482,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     let projection = yield* getProjectionWithPendingEvents(
       command.threadId,
       events,
-      command.idleCompaction === undefined && command.compactRange === undefined
+      command.idleCompaction === undefined
         ? {
             keepRunIds,
             keepMessageId: command.messageId,
@@ -8976,20 +8976,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     ) {
       dispatchMode = { type: "queue_after_active" };
     }
-    const range = command.compactRange;
-    const freshContext = command.freshContext === true || range !== undefined;
-    if (
-      range &&
-      (command.freshContext ||
-        command.scheduledTaskId !== undefined ||
-        dispatchMode.type !== "start_immediately")
-    ) {
-      return yield* new OrchestratorDispatchError({
-        commandId: command.commandId,
-        commandType: command.type,
-        cause: "Send a regular message in an idle thread to compact a range.",
-      });
-    }
+    const freshContext = command.freshContext === true;
     // A result is asked of one whole turn, so a send that declares one never joins a running turn.
     // A run that continues one cut short still owes that run's result.
     const continuedRunId =
@@ -9456,13 +9443,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         providerInstanceId: held.providerInstanceId,
         occurredAt: releasedAt,
         payload: { ...held, queueHeld: false },
-      });
-    }
-    if (shouldQueue && range) {
-      return yield* new OrchestratorDispatchError({
-        commandId: command.commandId,
-        commandType: command.type,
-        cause: "Wait for the active turn before compacting context.",
       });
     }
     if (shouldQueue) {
@@ -9942,20 +9922,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     const runId = idAllocator.derive.run({ threadId: command.threadId, ordinal });
     const attemptId = idAllocator.derive.runAttempt({ runId, attemptOrdinal: 1 });
     const rootNodeId = idAllocator.derive.rootNode({ runId });
-    const contextBoundary = command.freshContext ? ordinal : contextBoundaryOrdinal(projection);
-    const pivot =
-      range &&
-      projection.runs.find(
-        (run) =>
-          run.id === range.runId && isHandoffSourceRun(run) && run.ordinal >= contextBoundary,
-      );
-    if (range && !pivot) {
-      return yield* new OrchestratorDispatchError({
-        commandId: command.commandId,
-        commandType: command.type,
-        cause: "The selected turn is outside the current session. Choose another turn.",
-      });
-    }
+    const contextBoundary = freshContext ? ordinal : contextBoundaryOrdinal(projection);
     const latestCompletedRun = projection.runs.findLast((run) => run.status === "completed");
     const latestHandoffRun = projection.runs.findLast(isHandoffSourceRun);
     const legacyImportItems =
@@ -10021,7 +9988,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     if (
       pendingForkTransfer === undefined &&
       pendingMergeBackTransfer === undefined &&
-      !range &&
       (!isProviderSwitch || freshContext)
     ) {
       const reusableProviderThread = freshContext ? undefined : activeProviderThread;
@@ -10472,9 +10438,8 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           }),
       ),
     );
-    const targetProviderThread = range
-      ? undefined
-      : isProviderSwitch && !canResumeAcrossInstances
+    const targetProviderThread =
+      isProviderSwitch && !canResumeAcrossInstances
         ? rootProviderThreadsForProvider(
             projection,
             modelSelection.instanceId,
@@ -10715,7 +10680,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         ? undefined
         : lastDeliveredRunForProviderThread(projection, targetProviderThread.id);
     const providerSwitchCoveredRuns =
-      (!isProviderSwitch && !range) || canResumeAcrossInstances || latestHandoffRun === undefined
+      !isProviderSwitch || canResumeAcrossInstances || latestHandoffRun === undefined
         ? []
         : projection.runs.filter(
             (run) =>
@@ -10729,25 +10694,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       targetProviderThread === undefined ||
       targetProviderThread.nativeThreadRef === null ||
       requiresFullProviderSwitchContext;
-    const compactRunIds =
-      range && pivot
-        ? new Set(
-            providerSwitchCoveredRuns
-              .filter((run) =>
-                range.direction === "from"
-                  ? run.ordinal >= pivot.ordinal
-                  : run.ordinal < pivot.ordinal,
-              )
-              .map((run) => run.id),
-          )
-        : undefined;
-    if (compactRunIds?.size === 0) {
-      return yield* new OrchestratorDispatchError({
-        commandId: command.commandId,
-        commandType: command.type,
-        cause: "There are no earlier turns in this session to compact.",
-      });
-    }
     const providerSwitchInheritedItems =
       isProviderSwitch &&
       !canResumeAcrossInstances &&
@@ -10831,7 +10777,6 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
                 ? "full_thread_summary"
                 : "delta_since_target_last_seen",
               items: providerSwitchItems,
-              ...(compactRunIds ? { compactRunIds } : {}),
               runs: projection.runs,
               createdAt: now,
             })
@@ -11492,11 +11437,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       });
     }
 
-    const detachDetail = range
-      ? FRESH_CONTEXT_DETACH_REASON
-      : canResumeAcrossInstances
-        ? "Provider account changed; continuing the native thread."
-        : "Provider or model selection changed.";
+    const detachDetail = canResumeAcrossInstances
+      ? "Provider account changed; continuing the native thread."
+      : "Provider or model selection changed.";
     for (const session of sessionsToDetach) {
       yield* emitEvent({
         type: "provider-session.detached",
@@ -17121,22 +17064,14 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             }),
         ),
       );
-      if (command.restoreFiles === "only" && projection.runs.some(isActiveRun)) {
-        return yield* new OrchestratorDispatchError({
+      yield* mapDispatchError(command)(
+        commandPolicy.ensureRollback({
           commandId: command.commandId,
-          commandType: command.type,
-          cause: "Finish the active turn before restoring files.",
-        });
-      }
-      if (command.restoreFiles !== "only")
-        yield* mapDispatchError(command)(
-          commandPolicy.ensureRollback({
-            commandId: command.commandId,
-            threadId: command.threadId,
-            providerInstanceId: modelSelection.instanceId,
-            capabilities,
-          }),
-        );
+          threadId: command.threadId,
+          providerInstanceId: modelSelection.instanceId,
+          capabilities,
+        }),
+      );
 
       const targetCheckpoint = projection.checkpoints.find(
         (candidate) => candidate.id === command.checkpointId,

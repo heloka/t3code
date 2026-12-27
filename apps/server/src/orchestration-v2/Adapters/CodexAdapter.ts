@@ -1,4 +1,4 @@
-import { CodexDecodeTiming } from "../../provider/CodexDecodeTiming.ts";
+import { CodexDecodeTiming, resolveCodexLogPath } from "../../provider/CodexDecodeTiming.ts";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import {
   recordCodexSteers,
@@ -1513,8 +1513,6 @@ function failureResetAt(
 }
 
 interface ActiveCodexTurnContext extends CodexSteerState {
-  hostTurnStartedAt?: DateTime.Utc;
-  firstTokenLatencyMs?: number;
   readonly decode: CodexDecodeTiming;
   promptPending?: boolean;
   modelOutputSinceLateInterrupt?: true;
@@ -1561,15 +1559,6 @@ interface ActiveCodexTurnContext extends CodexSteerState {
     string,
     { readonly ordinal: number; readonly startedAt: DateTime.Utc }
   >;
-}
-
-function recordFirstToken(context: ActiveCodexTurnContext, receivedAt: DateTime.Utc): void {
-  if (context.hostTurnStartedAt === undefined) return;
-  const elapsed =
-    DateTime.toEpochMillis(receivedAt) - DateTime.toEpochMillis(context.hostTurnStartedAt);
-  if (elapsed >= 0) {
-    context.firstTokenLatencyMs = Math.min(context.firstTokenLatencyMs ?? elapsed, elapsed);
-  }
 }
 
 interface ActiveCodexProviderRetry {
@@ -2466,12 +2455,12 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
               );
         const settings = resolvedRuntime?.config ?? adapterOptions.settings;
         const environment = resolvedRuntime?.environment ?? adapterOptions.environment;
-        const sqliteHome =
-          environment.CODEX_SQLITE_HOME?.trim() ||
-          settings.homePath ||
-          environment.CODEX_HOME?.trim() ||
-          adapterOptions.defaultCodexHome;
-        const codexLogPath = sqliteHome ? hostPath.join(sqliteHome, "logs_2.sqlite") : undefined;
+        const codexLogPath = resolveCodexLogPath(
+          hostPath,
+          environment,
+          settings.homePath,
+          adapterOptions.defaultCodexHome,
+        );
         const client = yield* clientFactory.open({
           instanceId: adapterOptions.instanceId,
           threadId: input.threadId,
@@ -3237,9 +3226,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
         }) {
           const existing = (yield* Ref.get(activeTurns)).get(input.nativeTurnId);
           if (existing !== undefined) {
-            if (input.hostTurnStartedAt !== undefined) {
-              existing.hostTurnStartedAt ??= input.hostTurnStartedAt;
-            }
+            existing.decode.markHostTurnStarted(input.hostTurnStartedAt);
             return existing;
           }
           const openingNativeThreadId = input.turnInput.providerThread.nativeThreadRef?.nativeId;
@@ -3251,9 +3238,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             nativeTurnId: input.nativeTurnId,
           });
           const context: ActiveCodexTurnContext = {
-            ...(input.hostTurnStartedAt === undefined
-              ? {}
-              : { hostTurnStartedAt: input.hostTurnStartedAt }),
             ...(input.waitForNativeStart ? { nativeStartReady: yield* Deferred.make<void>() } : {}),
             ...(input.hasPrompt ? { promptPending: true } : {}),
             input: input.turnInput,
@@ -3274,7 +3258,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             fileChangeKindsByItem: new Map(),
             messagePhases: new Map(),
             asyncMessageIds: new Set(),
-            decode: new CodexDecodeTiming(),
+            decode: new CodexDecodeTiming(input.hostTurnStartedAt),
             compactionStartUsage: new Map(),
             runningWebSearchItems: new Map(),
           };
@@ -4931,7 +4915,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
           const now = yield* DateTime.now;
           const context = yield* awaitActiveTurn(payload.turnId);
           if (context === undefined) return;
-          recordFirstToken(context, now);
+          context.decode.recordFirstToken(now);
           yield* completeProviderRetry(context, now);
           const itemId = reasoningPartKey(payload.turnId, payload.itemId, stream, index);
           // Reserve positions before delayed flushes so later tools stay after them.
@@ -5938,7 +5922,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             const now = yield* DateTime.now;
             const context = yield* awaitActiveTurn(payload.turnId);
             if (context !== undefined) {
-              recordFirstToken(context, now);
+              context.decode.recordFirstToken(now);
               yield* completeProviderRetry(context, now);
               // Whitespace alone shows nothing, so it must not supersede a reply that showed text.
               if (!context.asyncMessageIds.has(payload.itemId) && payload.delta.trim().length > 0) {
@@ -6224,7 +6208,7 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
             const hostTurnStartedAt = yield* DateTime.now;
             const context = (yield* Ref.get(activeTurns)).get(payload.turn.id);
             if (context !== undefined) {
-              context.hostTurnStartedAt ??= hostTurnStartedAt;
+              context.decode.markHostTurnStarted(hostTurnStartedAt);
               if (context.nativeStartReady !== undefined) {
                 yield* Deferred.succeed(context.nativeStartReady, undefined);
               }
@@ -8297,15 +8281,6 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 (goalsByNativeThread.get(nativeThreadId)?.status === "active" ||
                   (activation !== undefined && !activation.stopped));
               const executedModel = reportedTurnModel(nativeThreadId ?? "", input.nativeTurnId);
-              const decodeDurationMs =
-                input.status === "completed" && nativeThreadId != null
-                  ? input.context.decode.duration(
-                      codexLogPath,
-                      nativeThreadId,
-                      input.nativeTurnId,
-                      DateTime.toEpochMillis(input.context.startedAt),
-                    )
-                  : undefined;
               const completedTurn: OrchestrationV2ProviderTurn = {
                 id: input.context.providerTurnId,
                 providerThreadId: input.context.providerThread.id,
@@ -8321,10 +8296,13 @@ export const makeCodexAdapter = Effect.fn("makeCodexAdapter")(function* (
                 status: input.status,
                 startedAt: input.context.startedAt,
                 completedAt: input.completedAt,
-                ...(decodeDurationMs === undefined ? {} : { decodeDurationMs }),
-                ...(input.context.firstTokenLatencyMs === undefined
-                  ? {}
-                  : { firstTokenLatencyMs: input.context.firstTokenLatencyMs }),
+                ...input.context.decode.turnTimingFields(
+                  input.status,
+                  codexLogPath,
+                  nativeThreadId,
+                  input.nativeTurnId,
+                  input.context.startedAt,
+                ),
                 ...(input.promptDropped === true ? { promptDropped: true } : {}),
                 turnTokenUsage: completeCodexTurnTokenUsage(
                   usageStateForThread(

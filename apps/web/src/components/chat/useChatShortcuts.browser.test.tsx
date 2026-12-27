@@ -17,7 +17,6 @@ import {
   compileResolvedKeybindingsConfig,
   DEFAULT_RESOLVED_KEYBINDINGS,
 } from "@t3tools/shared/keybindings";
-import { isMacPlatform } from "~/lib/utils";
 import { isEditableFocused } from "~/lib/editableFocus";
 import { isElementOfAnyWindow, OwnerWindowContext } from "~/lib/ownerWindow";
 import { isPreviewFocused } from "~/lib/previewFocus";
@@ -82,8 +81,6 @@ const stopBindings = DEFAULT_RESOLVED_KEYBINDINGS.filter(
 function Chat(props: {
   disabled?: boolean;
   composerKeys: string[];
-  rewind?: Parameters<typeof useChatShortcuts>[0]["rewind"];
-  draft?: boolean;
   launcher?: { keys: string; received: string[] };
   finds?: string[];
   toggles?: string[];
@@ -112,7 +109,6 @@ function Chat(props: {
       ]),
     ],
     scriptKeybindings: props.scriptKeybindings ?? [],
-    rewind: props.rewind,
     getShortcutContext: (target) => {
       props.contextReads?.push("read");
       const composer =
@@ -123,9 +119,7 @@ function Chat(props: {
         previewFocus: props.previewFocus ?? shortcutContext.previewFocus,
         editableFocus: isEditableFocused(target),
         composerFocus: composer,
-        composerEmpty: props.rewind
-          ? !props.draft
-          : composer && ("value" in target ? !target.value : !target.textContent),
+        composerEmpty: composer && ("value" in target ? !target.value : !target.textContent),
       };
     },
     threadFindActive: props.findCloses !== undefined,
@@ -146,7 +140,7 @@ function Chat(props: {
     commands: {
       "chat.find": () => void props.finds?.push("main"),
       "thread.copyReference": () => void props.copied?.push("main"),
-      "thread.stop": () => (props.rewind ? false : void props.stops?.push("main")),
+      "thread.stop": () => void props.stops?.push("main"),
       "thread.steerQueuedMessage": () => void props.queued?.push("main steer"),
       "thread.editQueuedMessage": () => void props.queued?.push("main edit"),
     },
@@ -158,22 +152,6 @@ function Chat(props: {
 
 // router: false because the chat shortcuts and the launcher stand-in never navigate.
 const options = { router: false } as const;
-
-it("keeps double Escape for rewind only after the chat is idle", async () => {
-  const calls: string[] = [];
-  const idle = { threadKey: "chat", open: () => void calls.push("open") };
-  await using screen = await render(<Chat composerKeys={[]} stops={calls} />, options);
-  await userEvent.keyboard("{Escape}");
-  expect(calls).toEqual(["main"]);
-  await screen.rerender(<Chat composerKeys={[]} rewind={idle} draft />);
-  await userEvent.keyboard("{Escape}{Escape}");
-  expect(calls).toEqual(["main"]);
-  await screen.rerender(<Chat composerKeys={[]} rewind={idle} />);
-  await userEvent.keyboard("{Escape}");
-  expect(calls).toEqual(["main"]);
-  await userEvent.keyboard("{Escape}");
-  expect(calls).toEqual(["main", "open"]);
-});
 
 it("leaves the launcher's letters to the launcher, in either case", async () => {
   const composerKeys: string[] = [];
@@ -600,14 +578,10 @@ it("consumes bare Escape when dismissing a live citation before stopping the run
   expect(stops).toEqual(["main"]);
 });
 
-const mod = isMacPlatform(navigator.platform) ? "Meta" : "Control";
-
 function ChatWithFindBar(props: { branchOpens: string[]; steps: number[]; closed?: boolean }) {
   const stepRef = useChatShortcuts({
     enabled: true,
-    keybindings: compileResolvedKeybindingsConfig([
-      { key: "mod+shift+g", command: "composer.branch" },
-    ]),
+    keybindings: [ctrl("g", "composer.branch", true)],
     scriptKeybindings: [],
     getShortcutContext: () => shortcutContext,
     threadFindActive: !props.closed,
@@ -667,26 +641,26 @@ it("steps an open find before the branch picker even after focus leaves the inpu
     options,
   );
   await userEvent.click(screen.getByRole("searchbox", { name: "Find in thread" }));
-  await userEvent.keyboard(`{${mod}>}g{/${mod}}`);
-  await userEvent.keyboard(`{${mod}>}{Shift>}G{/Shift}{/${mod}}`);
+  await userEvent.keyboard("{Control>}g{/Control}");
+  await userEvent.keyboard("{Control>}{Shift>}G{/Shift}{/Control}");
   expect(steps).toEqual([1, -1]);
   expect(branchOpens).toEqual([]);
 
   await userEvent.click(screen.getByRole("button", { name: "Previous match" }));
   steps.length = 0;
-  await userEvent.keyboard(`{${mod}>}{Shift>}G{/Shift}{/${mod}}`);
+  await userEvent.keyboard("{Control>}{Shift>}G{/Shift}{/Control}");
   expect(steps).toEqual([-1]);
 
   const composer = screen.getByRole("textbox", { name: "Composer" });
   await userEvent.click(composer);
-  await userEvent.keyboard(`{${mod}>}g{/${mod}}`);
-  await userEvent.keyboard(`{${mod}>}{Shift>}G{/Shift}{/${mod}}`);
+  await userEvent.keyboard("{Control>}g{/Control}");
+  await userEvent.keyboard("{Control>}{Shift>}G{/Shift}{/Control}");
   expect(steps).toEqual([-1, 1, -1]);
   await expect.element(composer).toHaveFocus();
   expect(branchOpens).toEqual([]);
 
   await screen.rerender(<ChatWithFindBar closed branchOpens={branchOpens} steps={steps} />);
-  await userEvent.keyboard(`{${mod}>}{Shift>}G{/Shift}{/${mod}}`);
+  await userEvent.keyboard("{Control>}{Shift>}G{/Shift}{/Control}");
   expect(branchOpens).toEqual(["open"]);
 });
 

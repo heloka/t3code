@@ -1,4 +1,5 @@
 import * as Layer from "effect/Layer";
+import { ClaudeDecodeTimingTracker } from "../../provider/ClaudeDecodeTiming.ts";
 import * as DocumentText from "../../provider/DocumentText.ts";
 import {
   compactDynamicToolOutput,
@@ -5785,10 +5786,6 @@ function formatClaudeUsageLimitWait(waitMs: number): string {
 }
 
 interface ActiveClaudeTurnContext {
-  firstTokenLatencyMs?: number;
-  decodeDurationMs?: number;
-  stepFirstTokenAt?: DateTime.Utc | undefined;
-  arrivalStepFirstTokenRecorded?: boolean | undefined;
   retryBudgetFailure?: OrchestrationV2ProviderFailure;
   // Set when the prompt starts or a request goes out; cleared by the turn's next frame.
   unansweredRequestSince?: DateTime.Utc | undefined;
@@ -8528,6 +8525,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             return ordinal;
           });
 
+        const decodeTiming = new ClaudeDecodeTimingTracker();
+
         const providerTurnPayload = (input: {
           readonly context: ActiveClaudeTurnContext;
           readonly status: OrchestrationV2ProviderTurn["status"];
@@ -8546,12 +8545,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           status: input.status,
           startedAt: input.context.startedAt,
           completedAt: input.completedAt,
-          ...(input.context.firstTokenLatencyMs === undefined
-            ? {}
-            : { firstTokenLatencyMs: input.context.firstTokenLatencyMs }),
-          ...(input.context.decodeDurationMs === undefined
-            ? {}
-            : { decodeDurationMs: input.context.decodeDurationMs }),
+          ...decodeTiming.turnTimingFields(input.context),
           ...(input.context.executedModel === undefined
             ? {}
             : { model: input.context.executedModel }),
@@ -12578,9 +12572,6 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           return subagent?.task.status === "running" ? settled : null;
         });
 
-        const firstContentFrameArrival = new WeakMap<SDKMessage, DateTime.Utc>();
-        const stepDecodeFrameArrival = new WeakMap<SDKMessage, DateTime.Utc>();
-
         const handleSdkMessageFrame = Effect.fnUntraced(function* (input: {
           readonly query: ClaudeAgentSdkQuerySession;
           readonly message: SDKMessage;
@@ -12918,14 +12909,8 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           if (message.type === "stream_event" && !message.parent_tool_use_id) {
             const event = message.event;
             const reasoning = context.reasoning;
-            const receivedAt = firstContentFrameArrival.get(message);
-            if (context.firstTokenLatencyMs === undefined && receivedAt !== undefined) {
-              const ms =
-                DateTime.toEpochMillis(receivedAt) - DateTime.toEpochMillis(context.startedAt);
-              if (ms >= 0) context.firstTokenLatencyMs = ms;
-            }
+            yield* decodeTiming.observeStreamEvent(context, message);
             if (event.type === "message_start") {
-              context.stepFirstTokenAt = undefined;
               reasoning.messageId = event.message.id;
               reasoning.streamBlocks.clear();
               context.assistant.streamBlocks.clear();
@@ -12933,123 +12918,104 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               context.streamUsage = { messageId: event.message.id, usage };
               yield* emitContextUsage(context, usage, true);
             } else if (event.type === "message_stop") {
-              const stepFirstTokenAt = context.stepFirstTokenAt;
-              context.stepFirstTokenAt = undefined;
-              if (stepFirstTokenAt !== undefined) {
-                const endedAt = stepDecodeFrameArrival.get(message) ?? (yield* DateTime.now);
-                const elapsed =
-                  DateTime.toEpochMillis(endedAt) - DateTime.toEpochMillis(stepFirstTokenAt);
-                if (elapsed > 0) {
-                  context.decodeDurationMs = (context.decodeDurationMs ?? 0) + Math.trunc(elapsed);
-                }
-              }
               if (reasoning.messageId !== null) {
                 context.assistant.abandonedMessageIds.add(reasoning.messageId);
               }
-            } else {
-              if (context.stepFirstTokenAt === undefined) {
-                const stepArrival = stepDecodeFrameArrival.get(message);
-                if (stepArrival !== undefined) context.stepFirstTokenAt = stepArrival;
+            } else if (event.type === "message_delta") {
+              const usage: typeof event.usage | null | undefined = event.usage;
+              const stream = context.streamUsage;
+              if (stream?.usage && usage != null) {
+                stream.usage = mergeClaudeStreamUsage(stream.usage, usage);
+                yield* emitContextUsage(context, stream.usage);
               }
-              if (event.type === "message_delta") {
-                const usage: typeof event.usage | null | undefined = event.usage;
-                const stream = context.streamUsage;
-                if (stream?.usage && usage != null) {
-                  stream.usage = mergeClaudeStreamUsage(stream.usage, usage);
-                  yield* emitContextUsage(context, stream.usage);
-                }
-              } else if (
-                event.type === "content_block_start" &&
-                event.content_block.type === "thinking" &&
-                reasoning.messageId !== null
-              ) {
-                const index = reasoning.nextBlockIndex.get(reasoning.messageId) ?? 0;
-                reasoning.nextBlockIndex.set(reasoning.messageId, index + 1);
-                const itemId = `${reasoning.messageId}:thinking:${index}`;
-                reasoning.streamBlocks.set(event.index, itemId);
-                yield* ensureReasoningBlock(context, itemId);
+            } else if (
+              event.type === "content_block_start" &&
+              event.content_block.type === "thinking" &&
+              reasoning.messageId !== null
+            ) {
+              const index = reasoning.nextBlockIndex.get(reasoning.messageId) ?? 0;
+              reasoning.nextBlockIndex.set(reasoning.messageId, index + 1);
+              const itemId = `${reasoning.messageId}:thinking:${index}`;
+              reasoning.streamBlocks.set(event.index, itemId);
+              yield* ensureReasoningBlock(context, itemId);
+              yield* reasoningDeltas.append({
+                turnId: context.nativeTurnId,
+                itemId,
+                delta: event.content_block.thinking,
+              });
+            } else if (
+              event.type === "content_block_delta" &&
+              event.delta.type === "thinking_delta"
+            ) {
+              const itemId = reasoning.streamBlocks.get(event.index);
+              if (itemId !== undefined) {
                 yield* reasoningDeltas.append({
                   turnId: context.nativeTurnId,
                   itemId,
-                  delta: event.content_block.thinking,
+                  delta: event.delta.thinking,
                 });
-              } else if (
-                event.type === "content_block_delta" &&
-                event.delta.type === "thinking_delta"
+              }
+            } else if (
+              event.type === "content_block_start" &&
+              event.content_block.type === "text" &&
+              reasoning.messageId !== null
+            ) {
+              const assistant = context.assistant;
+              const index = assistant.nextBlockIndex.get(reasoning.messageId) ?? 0;
+              assistant.nextBlockIndex.set(reasoning.messageId, index + 1);
+              const itemId = `${reasoning.messageId}:text:${index}`;
+              assistant.streamBlocks.set(event.index, itemId);
+              assistant.lastReply = null;
+              assistant.streamItems.set(itemId, {
+                startedAt: yield* DateTime.now,
+                status: "completed",
+                text: null,
+              });
+              yield* resolveItemOrdinal(context, itemId);
+              yield* assistantDeltas.append({
+                turnId: context.nativeTurnId,
+                itemId,
+                delta: event.content_block.text,
+              });
+            } else if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
+              const itemId = context.assistant.streamBlocks.get(event.index);
+              // The retry replaces the abandoned text only once it shows its own.
+              if (
+                context.assistant.abandonedMessageIds.size > 0 &&
+                reasoning.messageId !== null &&
+                event.delta.text.trim().length > 0
               ) {
-                const itemId = reasoning.streamBlocks.get(event.index);
-                if (itemId !== undefined) {
-                  yield* reasoningDeltas.append({
-                    turnId: context.nativeTurnId,
-                    itemId,
-                    delta: event.delta.thinking,
-                  });
-                }
-              } else if (
-                event.type === "content_block_start" &&
-                event.content_block.type === "text" &&
-                reasoning.messageId !== null
-              ) {
-                const assistant = context.assistant;
-                const index = assistant.nextBlockIndex.get(reasoning.messageId) ?? 0;
-                assistant.nextBlockIndex.set(reasoning.messageId, index + 1);
-                const itemId = `${reasoning.messageId}:text:${index}`;
-                assistant.streamBlocks.set(event.index, itemId);
-                assistant.lastReply = null;
-                assistant.streamItems.set(itemId, {
-                  startedAt: yield* DateTime.now,
-                  status: "completed",
-                  text: null,
-                });
-                yield* resolveItemOrdinal(context, itemId);
+                yield* withdrawAbandonedText(context, reasoning.messageId);
+              }
+              if (itemId !== undefined) {
                 yield* assistantDeltas.append({
                   turnId: context.nativeTurnId,
                   itemId,
-                  delta: event.content_block.text,
+                  delta: event.delta.text,
                 });
-              } else if (
-                event.type === "content_block_delta" &&
-                event.delta.type === "text_delta"
-              ) {
-                const itemId = context.assistant.streamBlocks.get(event.index);
-                // The retry replaces the abandoned text only once it shows its own.
-                if (
-                  context.assistant.abandonedMessageIds.size > 0 &&
-                  reasoning.messageId !== null &&
-                  event.delta.text.trim().length > 0
-                ) {
-                  yield* withdrawAbandonedText(context, reasoning.messageId);
-                }
-                if (itemId !== undefined) {
-                  yield* assistantDeltas.append({
-                    turnId: context.nativeTurnId,
-                    itemId,
-                    delta: event.delta.text,
-                  });
-                }
-              } else if (event.type === "content_block_stop") {
-                const itemId = reasoning.streamBlocks.get(event.index);
-                if (itemId !== undefined) {
-                  yield* reasoningDeltas.complete({
-                    turnId: context.nativeTurnId,
-                    itemId,
-                    emitEmpty: false,
-                  });
-                  reasoning.streamBlocks.delete(event.index);
-                }
-                const textItemId = context.assistant.streamBlocks.get(event.index);
-                const textItem =
-                  textItemId === undefined
-                    ? undefined
-                    : context.assistant.streamItems.get(textItemId);
-                if (textItemId !== undefined && textItem !== undefined) {
-                  textItem.text = yield* assistantDeltas.complete({
-                    turnId: context.nativeTurnId,
-                    itemId: textItemId,
-                    emitEmpty: false,
-                  });
-                  context.assistant.streamBlocks.delete(event.index);
-                }
+              }
+            } else if (event.type === "content_block_stop") {
+              const itemId = reasoning.streamBlocks.get(event.index);
+              if (itemId !== undefined) {
+                yield* reasoningDeltas.complete({
+                  turnId: context.nativeTurnId,
+                  itemId,
+                  emitEmpty: false,
+                });
+                reasoning.streamBlocks.delete(event.index);
+              }
+              const textItemId = context.assistant.streamBlocks.get(event.index);
+              const textItem =
+                textItemId === undefined
+                  ? undefined
+                  : context.assistant.streamItems.get(textItemId);
+              if (textItemId !== undefined && textItem !== undefined) {
+                textItem.text = yield* assistantDeltas.complete({
+                  turnId: context.nativeTurnId,
+                  itemId: textItemId,
+                  emitEmpty: false,
+                });
+                context.assistant.streamBlocks.delete(event.index);
               }
             }
             return;
@@ -14524,46 +14490,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           const message = input.message;
           const context = yield* Ref.get(activeTurn);
           const liveQuery = yield* Ref.get(queryContext);
-          if (message.type === "stream_event" && !message.parent_tool_use_id && context !== null) {
-            const event = message.event;
-            if (event.type === "message_start") {
-              context.arrivalStepFirstTokenRecorded = false;
-            } else if (event.type === "message_stop") {
-              if (context.arrivalStepFirstTokenRecorded === true) {
-                stepDecodeFrameArrival.set(message, yield* DateTime.now);
-              }
-            } else {
-              const isFirstContentFrame =
-                (event.type === "content_block_start" &&
-                  ((event.content_block.type === "thinking" &&
-                    event.content_block.thinking.length > 0) ||
-                    (event.content_block.type === "text" &&
-                      event.content_block.text.length > 0))) ||
-                (event.type === "content_block_delta" &&
-                  ((event.delta.type === "thinking_delta" && event.delta.thinking.length > 0) ||
-                    (event.delta.type === "text_delta" && event.delta.text.length > 0)));
-              const isStepDecodeFrame =
-                isFirstContentFrame ||
-                (event.type === "content_block_start" && event.content_block.type === "tool_use") ||
-                (event.type === "content_block_delta" &&
-                  event.delta.type === "input_json_delta" &&
-                  event.delta.partial_json.length > 0);
-              if (
-                (context.firstTokenLatencyMs === undefined && isFirstContentFrame) ||
-                (context.arrivalStepFirstTokenRecorded !== true && isStepDecodeFrame)
-              ) {
-                // Prompt-echo gating may hold these frames until much later.
-                const now = yield* DateTime.now;
-                if (context.firstTokenLatencyMs === undefined && isFirstContentFrame) {
-                  firstContentFrameArrival.set(message, now);
-                }
-                if (context.arrivalStepFirstTokenRecorded !== true && isStepDecodeFrame) {
-                  context.arrivalStepFirstTokenRecorded = true;
-                  stepDecodeFrameArrival.set(message, now);
-                }
-              }
-            }
-          }
+          if (context !== null) yield* decodeTiming.recordArrival(context, message);
           // The API answering again is recovery; a long text or tool input block emits nothing
           // else. Judged here, in arrival order: held and buffered frames are handled later.
           if (
