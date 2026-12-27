@@ -1000,9 +1000,9 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           ...(cachedInputTokens === undefined ? {} : { cachedInputTokens }),
           ...(cacheCreationTokens === undefined ? {} : { cacheCreationTokens }),
           ...(outputTokens === undefined ? {} : { outputTokens }),
-          ...(reasoningTokens === undefined || outputTokens === undefined
+          ...(reasoningTokens === undefined
             ? {}
-            : { reasoningTokens: Math.min(reasoningTokens, outputTokens) }),
+            : { reasoningTokens: Math.min(reasoningTokens, outputTokens ?? reasoningTokens) }),
         };
       };
 
@@ -1023,6 +1023,18 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           messageUsage.inputTokens === undefined || messageUsage.outputTokens === undefined;
         if (!PI_MESSAGE_USAGE_FIELDS.some((key) => messageUsage[key] !== undefined)) return;
         turn.lastMessageUsage = messageUsage;
+        // The partial total includes all known cache reads/writes, even if Pi omitted
+        // the uncached input count for this step.
+        if (
+          messageUsage.inputTokens === undefined &&
+          (messageUsage.cachedInputTokens !== undefined ||
+            messageUsage.cacheCreationTokens !== undefined)
+        ) {
+          turn.turnTokenUsage.inputTokens =
+            (turn.turnTokenUsage.inputTokens ?? 0) +
+            (messageUsage.cachedInputTokens ?? 0) +
+            (messageUsage.cacheCreationTokens ?? 0);
+        }
         for (const key of PI_MESSAGE_USAGE_FIELDS) {
           const value = messageUsage[key];
           if (value !== undefined) {
@@ -1187,7 +1199,10 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         Effect.fnUntraced(function* (turn: ActivePiTurn, usage: unknown) {
           const usedTokens = nonNegativeInteger(usage, "totalTokens");
           if (usedTokens !== undefined && usedTokens > 0) {
-            turn.lastMessageUsage = piMessageTokenUsage(usage);
+            const details = piMessageTokenUsage(usage);
+            if (PI_MESSAGE_USAGE_FIELDS.some((key) => details[key] !== undefined)) {
+              turn.lastMessageUsage = details;
+            }
           }
           if (
             usedTokens === undefined ||
