@@ -189,6 +189,8 @@ export function useReviewFilePatches({
   const fileStates = new Map(
     files.map((file, index) => {
       const patch = patches.get(index);
+      // A failed refresh can still render the previous successful patch.
+      const shown = patch && Option.getOrUndefined(AsyncResult.value(patch));
       return [
         file.path,
         {
@@ -200,10 +202,9 @@ export function useReviewFilePatches({
                   (candidate) => resolveFileDiffPath(candidate) === file.path,
                 ))),
           truncated: patch?._tag === "Success" && patch.value.source.truncated,
-          fingerprint:
-            patch?._tag === "Success"
-              ? patch.value.source.files?.find((entry) => entry.path === file.path)?.fingerprint
-              : file.fingerprint,
+          fingerprint: shown
+            ? shown.source.files?.find((entry) => entry.path === file.path)?.fingerprint
+            : file.fingerprint,
         },
       ] as const;
     }),

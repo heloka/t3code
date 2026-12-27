@@ -93,7 +93,11 @@ function Probe({
       <button onClick={() => files.loadNextFiles()}>Load next</button>
       <output>Pending files: {files.remainingFileCount}</output>
       {files.renderableFiles.map((file) => (
-        <div key={`${file.name}:${file.type}`}>
+        <div
+          key={`${file.name}:${file.type}`}
+          data-testid={file.name}
+          data-version={files.fileStates.get(file.name)?.fingerprint}
+        >
           <span>
             {file.name}:{file.hunks.length ? "loaded" : "pending"}
           </span>
@@ -120,7 +124,9 @@ it("retains automatic and explicitly opened files through metadata insertion, re
   const loaded = AsyncResult.success({
     ...tracked,
     diff: "diff --git a/f.txt b/f.txt\n--- a/f.txt\n+++ b/f.txt\n@@ -1 +1 @@\n-old\n+new\n",
-    files: tracked.files!.filter((f) => f.path === "f.txt"),
+    files: tracked
+      .files!.filter((f) => f.path === "f.txt")
+      .map((file) => ({ ...file, fingerprint: "v1" })),
   });
   await act(() => registry.set(atom, loaded));
   await expect.element(screen.getByText("f.txt:loaded")).toBeVisible();
@@ -141,7 +147,7 @@ it("retains automatic and explicitly opened files through metadata insertion, re
     view({
       ...complete,
       files: complete.files!.map((file) =>
-        file.path === "a-new.txt" ? { ...file, changeType: "new" } : file,
+        file.path === "a-new.txt" ? { ...file, changeType: "new" } : { ...file, fingerprint: "v2" },
       ),
     }),
   );
@@ -156,8 +162,19 @@ it("retains automatic and explicitly opened files through metadata insertion, re
     ),
   );
   await expect.element(screen.getByText("f.txt:loaded")).toBeVisible();
-  await act(() => registry.set(atom, loaded));
+  await expect.element(screen.getByTestId("f.txt")).toHaveAttribute("data-version", "v1");
+  await act(() =>
+    registry.set(
+      atom,
+      AsyncResult.success({
+        ...loaded.value,
+        files: loaded.value.files!.map((file) => ({ ...file, fingerprint: "v2" })),
+        diff: loaded.value.diff.replace("+new", "+updated"),
+      }),
+    ),
+  );
   await expect.element(screen.getByText("f.txt:loaded")).toBeVisible();
+  await expect.element(screen.getByTestId("f.txt")).toHaveAttribute("data-version", "v2");
 });
 
 it("restores a deep cached diff without exhausting React's update depth or loading the cold tail", async () => {
