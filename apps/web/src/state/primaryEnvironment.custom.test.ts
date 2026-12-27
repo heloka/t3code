@@ -125,6 +125,20 @@ describe("localEnvironmentIdAtom loopback fallback", () => {
       label: "Loopback",
       connectionId: "saved-1",
     });
+    const isLocal = (serverOs?: "darwin" | "windows") =>
+      isClientHostEnvironment(
+        LOOPBACK,
+        "other",
+        loopbackBearer,
+        true,
+        { target: loopbackBearer, httpBaseUrl: "http://localhost:3774" },
+        true,
+        "darwin",
+        serverOs,
+      );
+    expect(isLocal("windows")).toBe(false);
+    expect(isLocal()).toBe(false);
+    expect(isLocal("darwin")).toBe(true);
     expect(
       isClientHostEnvironment(
         LOOPBACK,

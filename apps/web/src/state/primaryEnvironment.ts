@@ -28,9 +28,9 @@ export const hostEnvironmentIdAtom = Atom.make<string | null>(null).pipe(
   Atom.withLabel("web-host-environment-id"),
 );
 
-type HostPlatformOs = ServerConfig["environment"]["platform"]["os"];
+export type HostPlatformOs = ServerConfig["environment"]["platform"]["os"];
 
-function currentDesktopHostOs(): HostPlatformOs | null {
+export function currentDesktopHostOs(): HostPlatformOs | null {
   if (typeof navigator === "undefined") return null;
   switch (
     browserClientOs({

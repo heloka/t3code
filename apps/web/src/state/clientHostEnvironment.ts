@@ -7,7 +7,11 @@ import { isSavedLoopbackConnection } from "../connection/desktopLocal";
 import { isLoopbackHostname } from "../environments/primary/target";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { environmentPresentations } from "./presentation";
-import { hostEnvironmentIdAtom } from "./primaryEnvironment";
+import {
+  currentDesktopHostOs,
+  hostEnvironmentIdAtom,
+  type HostPlatformOs,
+} from "./primaryEnvironment";
 import { environmentSession } from "./session";
 
 export function isClientHostEnvironment(
@@ -17,13 +21,16 @@ export function isClientHostEnvironment(
   isDesktopRenderer: boolean,
   preparedConnection?: Pick<PreparedConnection, "target" | "httpBaseUrl"> | null,
   localEnvironmentDisabled = false,
+  hostOs: HostPlatformOs | null = null,
+  serverOs?: HostPlatformOs,
 ): boolean {
   if (isDesktopRenderer && environmentId === hostEnvironmentId) return true;
   if (
     isDesktopRenderer &&
     localEnvironmentDisabled &&
     preparedConnection != null &&
-    isSavedLoopbackConnection(preparedConnection)
+    isSavedLoopbackConnection(preparedConnection) &&
+    (hostOs === null || hostOs === serverOs)
   ) {
     return true;
   }
@@ -47,6 +54,7 @@ export const clientHostEnvironmentAtom = Atom.family((environmentId: Environment
       isDesktopRenderer && localEnvironmentDisabled && target?._tag === "BearerConnectionTarget"
         ? Option.getOrNull(get(environmentSession.preparedConnectionValueAtom(environmentId)))
         : null;
+    const hostOs = preparedConnection === null ? null : currentDesktopHostOs();
     return isClientHostEnvironment(
       environmentId,
       get(hostEnvironmentIdAtom),
@@ -54,6 +62,10 @@ export const clientHostEnvironmentAtom = Atom.family((environmentId: Environment
       isDesktopRenderer,
       preparedConnection,
       localEnvironmentDisabled,
+      hostOs,
+      hostOs === null
+        ? undefined
+        : get(environmentSession.initialConfigValueAtom(environmentId))?.environment.platform.os,
     );
   }),
 );
