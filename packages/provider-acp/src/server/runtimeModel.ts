@@ -276,6 +276,10 @@ const boundedContentUri = (value: string | null | undefined): string => {
   return uri.toLowerCase().startsWith("data:") ? "" : uri;
 };
 
+export function isAcpTokenText(content: EffectAcpSchema.ContentBlock): boolean {
+  return content.type === "text" && content.text.length > 0;
+}
+
 export function acpContentBlockDisplayText(
   content: EffectAcpSchema.ContentBlock,
 ): string | undefined {

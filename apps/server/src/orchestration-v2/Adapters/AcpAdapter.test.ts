@@ -621,6 +621,138 @@ describe("AcpAdapter", () => {
     }).pipe(Effect.provide(layerTest)),
   );
 
+  it.effect.each([true, false])(
+    "settles streamed usage and timing at the protocol boundary (v2 idle: %s)",
+    (idle) =>
+      Effect.gen(function* () {
+        const usage = { inputTokens: 10, outputTokens: 5, totalTokens: 15 };
+        const acp = yield* openAcpHarness({
+          continuation: idle,
+          flavor: { followAgentWorkState: idle },
+          runtime: {
+            initializeResult: acpInit({ protocolVersion: idle ? 2 : 1 }),
+            onPrompt: Effect.fn("acpTiming.boundary")(function* (_p, _o, ctrl) {
+              if (idle) yield* emit(ctrl, u.user("go"));
+              yield* emit(
+                ctrl,
+                {
+                  sessionUpdate: "agent_message_chunk",
+                  content: { type: "image", data: "YQ==", mimeType: "image/png" },
+                },
+                {
+                  sessionUpdate: "agent_thought_chunk",
+                  content: { type: "audio", data: "YQ==", mimeType: "audio/wav" },
+                },
+                {
+                  sessionUpdate: "agent_message",
+                  messageId: "resource",
+                  content: [{ type: "resource_link", name: "readme", uri: "file:///README" }],
+                },
+                {
+                  sessionUpdate: "agent_thought",
+                  messageId: "empty",
+                  content: [
+                    { type: "text", text: "" },
+                    { type: "text", text: "" },
+                  ],
+                },
+                u.msgAuth("reply", ""),
+                u.msg(""),
+              );
+              yield* TestClock.adjust("2 seconds");
+              yield* emit(ctrl, u.msg("ab", "reply"));
+              yield* TestClock.adjust("1 second");
+              yield* emit(ctrl, u.msg("cd", "reply"));
+              if (idle) {
+                yield* emit(ctrl, u.state("idle", { stopReason: "end_turn", usage }));
+                return END_TURN;
+              }
+              return { ...END_TURN, usage };
+            }),
+          },
+        });
+        yield* acp.thread.turn("go");
+        const turn = acp
+          .eventsOf("provider_turn.updated")
+          .find((e) => e.providerTurn.status === "completed")?.providerTurn;
+        assert.equal(turn?.firstTokenLatencyMs, 2000);
+        assert.equal(turn?.decodeDurationMs, 1000);
+        assert.equal(turn?.turnTokenUsage?.outputTokens, 5);
+      }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("preserves first text but drops a decode interval interrupted by retry backoff", () =>
+    Effect.gen(function* () {
+      const acp = yield* openAcpHarness({
+        flavor: {
+          driver: ProviderDriverKind.make("acpRegistry"),
+          registerExtensions: registerMistralVibeAcpExtensions,
+        },
+        runtime: {
+          onPrompt: Effect.fn("acpTiming.retry")(function* (_p, _o, ctrl) {
+            yield* TestClock.adjust("1 second");
+            yield* emit(ctrl, u.msg("before"));
+            yield* TestClock.adjust("500 millis");
+            yield* emit(ctrl, u.msg(" failure"));
+            yield* ctrl.emitExtNotification("_session/retrying", {
+              sessionId: SESSION_ID,
+              category: "rate_limited",
+              detail: "retrying",
+            });
+            yield* TestClock.adjust("5 seconds");
+            yield* emit(ctrl, u.msg("after"));
+            yield* TestClock.adjust("500 millis");
+            yield* emit(ctrl, u.msg(" retry"));
+            return { ...END_TURN, usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 } };
+          }),
+        },
+      });
+      yield* acp.thread.turn("go");
+      const turn = acp
+        .eventsOf("provider_turn.updated")
+        .find((e) => e.providerTurn.status === "completed")?.providerTurn;
+      assert.equal(turn?.firstTokenLatencyMs, 1000);
+      assert.isUndefined(turn?.decodeDurationMs);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("a late prompt usage response cannot close a newer steer's stream", () =>
+    Effect.gen(function* () {
+      const firstStarted = yield* Deferred.make<void>();
+      const firstGate = yield* Deferred.make<EffectAcpSchema.PromptResponse>();
+      const acp = yield* openAcpHarness({
+        flavor: { steersWithPrompt: () => true, steerPromptMeta: { agent: { steer: true } } },
+        runtime: {
+          onPrompt: Effect.fn("acpTiming.steer")(function* (payload, _options, ctrl) {
+            if (payload._meta === undefined) {
+              yield* Deferred.succeed(firstStarted, undefined);
+              return yield* Deferred.await(firstGate);
+            }
+            yield* TestClock.adjust("1 second");
+            yield* emit(ctrl, u.msg("a"));
+            yield* TestClock.adjust("1 second");
+            yield* Deferred.succeed(firstGate, {
+              stopReason: "cancelled",
+              usage: { inputTokens: 10, outputTokens: 5, totalTokens: 15 },
+            });
+            yield* TestClock.adjust("1 second");
+            yield* emit(ctrl, u.msg("b"));
+            return { ...END_TURN, usage: { inputTokens: 20, outputTokens: 3, totalTokens: 23 } };
+          }),
+        },
+      });
+      const active = yield* acp.thread.startTurn("go");
+      yield* Deferred.await(firstStarted);
+      yield* active.steer("continue");
+      yield* active.awaitTerminal();
+      const turn = acp
+        .eventsOf("provider_turn.updated")
+        .find((e) => e.providerTurn.status === "completed")?.providerTurn;
+      assert.equal(turn?.turnTokenUsage?.outputTokens, 8);
+      assert.equal(turn?.decodeDurationMs, 2000);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
   it.effect("reports per-turn usage unavailable on a continuation turn that never prompts", () =>
     Effect.gen(function* () {
       let promptOrdinal = 0;

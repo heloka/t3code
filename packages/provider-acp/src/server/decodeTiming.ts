@@ -31,6 +31,13 @@ export class AcpTurnTiming {
     if (this.start === undefined) this.incomplete = true;
   }
 
+  interruptStep(): void {
+    if (this.start === undefined) return;
+    this.incomplete = true;
+    this.start = undefined;
+    this.streamed = false;
+  }
+
   close(at: number, boundary: "tool" | "usage"): void {
     if (this.start === undefined) {
       // A tool without a preceding stream has no observable argument generation time.

@@ -113,6 +113,7 @@ import {
   decodeAcpAgentTerminalChunk,
   MAX_AGENT_TERMINAL_OUTPUT_CHARS,
   acpContentBlockDisplayText,
+  isAcpTokenText,
   boundedContentText,
   embeddedTerminalIdsFromSessionUpdate,
   extractMcpToolCallIdentity,
@@ -4393,6 +4394,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             (yield* Ref.get(stoppedRunQuarantine))
           )
             return;
+          context.timing.interruptStep();
           const previous = context.providerRetry;
           context.providerRetry = {
             failure: notice.failure,
@@ -4880,7 +4882,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           messageId?: string | null,
         ) {
           if (text.length === 0) return;
-          if (kind !== "user") context.timing.chunk(yield* Clock.currentTimeMillis, kind);
           for (const other of ["user", "reasoning", "assistant"] as const) {
             if (other !== kind) yield* closeTextStream(context, other);
           }
@@ -4914,8 +4915,6 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           for (const other of ["user", "reasoning", "assistant"] as const) {
             if (other !== kind) yield* closeTextStream(context, other);
           }
-          if (kind !== "user" && text.length > 0)
-            context.timing.snapshot(yield* Clock.currentTimeMillis);
           let segment = textStreamFor(context, kind).current;
           if (segment?.sourceMessageId !== messageId) {
             yield* closeTextStream(context, kind);
@@ -8492,6 +8491,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             case "agent_message_chunk": {
               const text = acpContentBlockDisplayText(update.content);
               if (text !== undefined) {
+                if (isAcpTokenText(update.content))
+                  context.timing.chunk(yield* Clock.currentTimeMillis, "assistant");
                 yield* appendText(context, "assistant", text, update.messageId);
               }
               break;
@@ -8499,6 +8500,8 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             case "agent_thought_chunk": {
               const text = acpContentBlockDisplayText(update.content);
               if (text !== undefined) {
+                if (isAcpTokenText(update.content))
+                  context.timing.chunk(yield* Clock.currentTimeMillis, "reasoning");
                 yield* appendText(context, "reasoning", text, update.messageId);
               }
               break;
@@ -8520,6 +8523,9 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
                   return shown.length === 0 ? [] : [shown];
                 })
                 .join("\n");
+              if (update.sessionUpdate !== "user_message" && update.content?.some(isAcpTokenText)) {
+                context.timing.snapshot(yield* Clock.currentTimeMillis);
+              }
               yield* replaceText(
                 context,
                 update.sessionUpdate === "user_message"
@@ -12235,6 +12241,7 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
           },
         ): Effect.Effect<void> => {
           const sequence = ++context.promptSequence;
+          if (sequence > 1) context.timing.interruptStep();
           const toolsBefore = context.tools.size;
           const superseded = () => context.promptSequence !== sequence;
           const rollbackOfferedAppContext = () => {
@@ -12264,7 +12271,9 @@ export const makeAcpAdapter = Effect.fn("makeAcpAdapter")(function* (options: Ac
             Effect.tap((result) =>
               Effect.gen(function* () {
                 if (!context.finalized && !followsAgentWorkState && result.usage != null) {
-                  context.timing.close(yield* Clock.currentTimeMillis, "usage");
+                  // A superseded prompt still contributes usage, but cannot end its successor's stream.
+                  const at = yield* Clock.currentTimeMillis;
+                  if (!superseded()) context.timing.close(at, "usage");
                   context.promptUsage = addAcpUsage(context.promptUsage, result.usage);
                   context.promptUsageCount += 1;
                 }
