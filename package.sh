@@ -31,6 +31,18 @@ case "$1" in
   mac)
     app="../desktop/mac-arm64/T3 Code (Beta).app"
     test ! -e "$app/Contents/Resources/app-update.yml"
+    for bin in "$app/Contents/MacOS/T3 Code (Beta)" \
+               "$app/Contents/Frameworks/Electron Framework.framework/Electron Framework" \
+               "$app/Contents/Resources/resource-monitor/t3-resource-monitor" \
+               "$app/Contents/Resources/apple-speech/t3-apple-speech"; do
+      lipo "$bin" -verify_arch arm64
+    done
+    # Native add-ons built for the Intel host cannot load in the ARM64 app.
+    while IFS= read -r -d '' bin; do
+      if [[ $(file -b "$bin") == Mach-O* ]]; then
+        lipo "$bin" -verify_arch arm64 || { echo "No arm64 slice in $bin"; exit 1; }
+      fi
+    done < <(find "$app/Contents/Resources" -type f \( -name '*.node' -o -name '*.dylib' \) -print0)
     codesign --deep --force --preserve-metadata=entitlements --sign - "$app"
     codesign --verify --deep --strict "$app"
     COPYFILE_DISABLE=1 tar -czf "$out/mac-arm64.tar.gz" -C ../desktop/mac-arm64 'T3 Code (Beta).app' ;;

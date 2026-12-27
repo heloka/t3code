@@ -15,6 +15,7 @@ jobs:
     outputs:
       version: ${{ steps.check.outputs.version }}
       source: ${{ steps.check.outputs.source }}
+      attempt: ${{ steps.check.outputs.attempt }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -30,11 +31,13 @@ jobs:
           fi
           version=$(jq -er '.version' request.json)
           source=$(jq -er '.sha' request.json)
+          attempt=$(jq -er 'if has("attempt") then .attempt else 1 end | select(. == 1 or . == 2 or . == 3)' request.json)
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]{8}\.[1-9][0-9]*$ ]]
           [[ "$source" =~ ^[0-9a-f]{40}$ ]]
           test "$(git ls-remote --exit-code origin refs/heads/custom | cut -f1)" = "$source"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "source=$source" >> "$GITHUB_OUTPUT"
+          echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
   draft:
     needs: request
     if: needs.request.outputs.version != ''
@@ -51,6 +54,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.request.outputs.version }}
           SOURCE: ${{ needs.request.outputs.source }}
+          ATTEMPT: ${{ needs.request.outputs.attempt }}
         run: |
           set -euo pipefail
           tag="custom-v$VERSION"
@@ -58,14 +62,18 @@ jobs:
           platforms='[{"runner":"ubuntu-24.04","platform":"linux"},{"runner":"windows-2025","platform":"win"},{"runner":"macos-26","platform":"mac"}]'
           if [[ -n "$id" ]]; then
             info=$(gh api "repos/$GH_REPO/releases/$id")
-            jq -e --arg sha "$SOURCE" '.draft and .target_commitish==$sha and .author.login=="github-actions[bot]"' <<<"$info"
-            # When only the Mac package is missing, retry on another hosted image.
-            if jq -e '
+            jq -e --arg sha "$SOURCE" --arg tag "$tag" '
+              .draft and .prerelease and .target_commitish==$sha and .tag_name==$tag and .author.login=="github-actions[bot]" and
               ([.assets[].name]|sort)==["linux-x64.AppImage","linux-x64.tar.gz","win-x64-desktop.zip","win-x64-server.zip"] and
-              all(.assets[]; .state=="uploaded" and .uploader.login=="github-actions[bot]" and (.digest|test("^sha256:[0-9a-f]{64}$")))' <<<"$info" >/dev/null; then
-              platforms='[{"runner":"macos-15","platform":"mac"}]'
-            fi
+              all(.assets[]; .state=="uploaded" and .uploader.login=="github-actions[bot]" and .size>0 and .size<2147483648 and (.digest|test("^sha256:[0-9a-f]{64}$")))' <<<"$info" >/dev/null
+            case "$ATTEMPT" in
+              2) platforms='[{"runner":"macos-15","platform":"mac"}]' ;;
+              3) platforms='[{"runner":"macos-26-intel","platform":"mac"}]' ;;
+              *) exit 1 ;;
+            esac
           else
+            # The second request may replace a push that never started. The third only repairs a draft.
+            test "$ATTEMPT" != 3
             id=$(gh api -X POST "repos/$GH_REPO/releases" -f tag_name="$tag" -f target_commitish="$SOURCE" \
               -f name="Custom $VERSION" -f body="Unofficial personal build of $SOURCE. These binaries are not notarized or publisher-signed." \
               -F draft=true -F prerelease=true --jq .id)
@@ -101,6 +109,9 @@ jobs:
         with:
           node-version-file: src/package.json
           package-manager-cache: false
+      - if: matrix.runner == 'macos-26-intel'
+        name: Install the Apple Silicon Rust target for cross-compilation
+        run: rustup target add aarch64-apple-darwin
       - if: matrix.runner == 'macos-15'
         name: Use Xcode with the macOS 26 SDK
         run: |
@@ -139,7 +150,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api "repos/$GH_REPO/releases/$RELEASE" --jq .draft | grep -qx true
-          gh release upload "custom-v$VERSION" packages/* --clobber
+          gh release upload "custom-v$VERSION" packages/*
   publish:
     needs: [request, draft, build]
     runs-on: ubuntu-24.04
