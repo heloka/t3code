@@ -14,7 +14,7 @@ it("reveals the copy control on hover and copies the original command", async ()
   const control = copy.element().parentElement!;
   expect(getComputedStyle(control).opacity).toBe("0");
   await screen.getByText("first", { exact: true }).hover();
-  expect(getComputedStyle(control).opacity).toBe("1");
+  await expect.poll(() => getComputedStyle(control).opacity).toBe("1");
   await copy.click();
   expect(writeText).toHaveBeenCalledExactlyOnceWith(command);
 });
