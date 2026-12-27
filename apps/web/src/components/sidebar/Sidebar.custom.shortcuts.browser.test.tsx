@@ -1,8 +1,12 @@
-import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  scopeProjectRef,
+  scopedThreadKey,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { compileResolvedKeybindingsConfig } from "@t3tools/shared/keybindings";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -11,7 +15,13 @@ import { environmentThreadShells } from "~/state/threads";
 import { useUiStateStore } from "~/uiStateStore";
 import { render } from "../../../test/render";
 import { makeThreadFixture } from "../../test-fixtures";
-import { resetRecentThreadHistory } from "./recentThreadHistory";
+import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import { navigateToPreviousThread } from "./previousThreadNavigation";
+import {
+  draftRecencyKey,
+  recordRecentThreadKey,
+  resetRecentThreadHistory,
+} from "./recentThreadHistory";
 import { useCustomSidebarShortcuts } from "./useCustomSidebarShortcuts";
 
 const remote = EnvironmentId.make("remote");
@@ -30,6 +40,7 @@ function ShortcutHarness() {
     scopeThreadRef(remote, ThreadId.make("thread-a")),
   );
   const routeKey = scopedThreadKey(active);
+  const path = useRef("");
   useCustomSidebarShortcuts({
     routeRowKey: routeKey,
     routeRowThreadKey: routeKey,
@@ -39,7 +50,11 @@ function ShortcutHarness() {
     operableEnvironments: new Set([envId]),
     keybindings,
     navigateToDraft: () => {},
-    navigateToThread: (ref) => setActive(ref),
+    getPathname: () => path.current,
+    navigateToThread: (ref) => {
+      path.current = `/${ref.environmentId}/${ref.threadId}`;
+      setActive(ref);
+    },
     onNeedsYouThreadActivate: (ref) => setActive(ref),
   });
   return (
@@ -87,4 +102,39 @@ it("toggles back and forth between the two most recently visited threads with Al
   input.focus();
   await userEvent.keyboard("{Alt>}w{/Alt}");
   await expect.element(screen.getByTestId("active-thread")).toHaveTextContent("thread-c");
+});
+
+it("reveals a previous draft only after the router reaches its environment", async () => {
+  const initial = useComposerDraftStore.getState();
+  const ui = useUiStateStore.getState();
+  using _restore = {
+    [Symbol.dispose]: () => {
+      resetRecentThreadHistory();
+      useComposerDraftStore.setState(initial);
+      useUiStateStore.setState(ui);
+    },
+  };
+  resetRecentThreadHistory();
+  const draftId = DraftId.make("previous-draft");
+  initial.setProjectDraftThreadId(
+    scopeProjectRef(remote, ProjectId.make("remote-project")),
+    draftId,
+    { threadId: ThreadId.make("draft-thread") },
+  );
+  recordRecentThreadKey(draftRecencyKey(draftId));
+  useUiStateStore.setState({ sidebarExcludedEnvironmentIds: [remote, envId] });
+  let pathname = "/";
+  const routes = {
+    getPathname: () => pathname,
+    navigateToThread: () => {},
+    navigateToDraft: vi.fn(),
+  };
+  await expect(navigateToPreviousThread(null, routes)).resolves.toBe(false);
+  routes.navigateToDraft.mockRejectedValueOnce(new Error("blocked"));
+  await expect(navigateToPreviousThread(null, routes)).rejects.toThrow("blocked");
+  expect(useUiStateStore.getState().sidebarExcludedEnvironmentIds).toEqual([remote, envId]);
+  pathname = "/draft/previous-draft";
+  await expect(navigateToPreviousThread(null, routes)).resolves.toBe(true);
+  expect(routes.navigateToDraft).toHaveBeenCalledWith(draftId);
+  expect(useUiStateStore.getState().sidebarExcludedEnvironmentIds).toEqual([envId]);
 });

@@ -5,7 +5,7 @@ import {
   MAX_PROMPT_SNIPPET_CONTENT_LENGTH,
   MAX_PROMPT_SNIPPET_TITLE_LENGTH,
 } from "@t3tools/contracts/settings";
-import { useNavigate } from "@tanstack/react-router";
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { msg, useGT, useMessages } from "gt-react";
 import {
   ArrowLeftRightIcon,
@@ -30,7 +30,7 @@ import {
   TOOL_CALL_VISIBILITY_LABELS,
   toggleToolCallVisibility,
 } from "./chat/toolCallVisibilityToggle";
-import { revealPreviousThread } from "./sidebar/previousThreadNavigation";
+import { navigateToPreviousThread } from "./sidebar/previousThreadNavigation";
 import { draftRecencyKey } from "./sidebar/recentThreadHistory";
 import { toastManager } from "./ui/toast";
 
@@ -52,6 +52,7 @@ export function useCustomCommandPaletteActions({
   const gt = useGT();
   const messages = useMessages();
   const navigate = useNavigate();
+  const router = useRouter();
   const promptSnippets = useClientSettings((settings) => settings.promptSnippets);
   const toolCallVisibility = useClientSettings((settings) => settings.toolCallVisibility);
 
@@ -171,19 +172,16 @@ export function useCustomCommandPaletteActions({
         : paletteRouteTarget?.kind === "draft"
           ? draftRecencyKey(paletteRouteTarget.draftId)
           : null;
-      const target = revealPreviousThread(currentKey);
-      if (!target) {
-        toastManager.add({ type: "info", title: gt`No previous thread to switch to` });
-        return;
-      }
-      if (target.kind === "draft") {
-        await navigate({ to: "/draft/$draftId", params: { draftId: target.draftId } });
-        return;
-      }
-      await navigate({
-        to: "/$environmentId/$threadId",
-        params: buildThreadRouteParams(target.threadRef),
+      const landed = await navigateToPreviousThread(currentKey, {
+        getPathname: () => router.state.location.pathname,
+        navigateToDraft: (draftId) => navigate({ to: "/draft/$draftId", params: { draftId } }),
+        navigateToThread: (threadRef) =>
+          navigate({
+            to: "/$environmentId/$threadId",
+            params: buildThreadRouteParams(threadRef),
+          }),
       });
+      if (!landed) toastManager.add({ type: "info", title: gt`No previous thread to switch to` });
     },
   };
 

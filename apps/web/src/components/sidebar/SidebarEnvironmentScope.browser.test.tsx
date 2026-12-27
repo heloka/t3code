@@ -1,6 +1,6 @@
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { type EnvironmentMachineKind } from "@t3tools/contracts/environment";
-import { useState } from "react";
+import { applySidebarEnvironmentFilter } from "./sidebarEnvironmentFilter";
 import { describe, expect, it } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
@@ -17,21 +17,23 @@ function Harness({
     readonly label: string;
   }[];
 }) {
-  const [excluded, setExcluded] = useState<ReadonlySet<EnvironmentId>>(() => new Set());
+  const excluded = new Set(useUiStateStore((s) => s.sidebarExcludedEnvironmentIds));
   const machines = new Map<EnvironmentId, EnvironmentMachineKind>(
     environments.map(({ environmentId }) => [environmentId, "desktop"]),
   );
   return (
     <SidebarProvider>
       <SidebarEnvironmentScope
+        key={[...excluded].join(",")}
         environments={environments}
         machineByEnvironmentId={machines}
         excludedEnvironmentIds={excluded}
         onChangeExcluded={(next) => {
-          setExcluded(next);
-          if (next.has(EnvironmentId.make("local"))) {
-            useUiStateStore.getState().setSidebarProjectScopeKeys([]);
-          }
+          applySidebarEnvironmentFilter(next, (keys) =>
+            keys.filter(
+              (key) => !next.has(EnvironmentId.make(key === "project-a" ? "local" : "remote")),
+            ),
+          );
         }}
       />
       <output data-testid="excluded">{[...excluded].toSorted().join(",")}</output>
@@ -93,6 +95,13 @@ describe("SidebarEnvironmentScope", () => {
     store.setSidebarProjectScopeKeys(["project-b"]);
     await userEvent.click(activeSelector);
     await userEvent.click(page.getByRole("menuitemradio", { name: "All environments" }));
+    expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual(["project-b"]);
+    await userEvent.click(selector);
+    await userEvent.click(page.getByRole("menuitemradio", { name: "Build machine" }));
+    await userEvent.click(activeSelector);
+    await userEvent.click(page.getByRole("menuitemradio", { name: "This Mac" }));
+    expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual([]);
+    applySidebarEnvironmentFilter(new Set());
     expect(useUiStateStore.getState().sidebarProjectScopeKeys).toEqual(["project-b"]);
     store.setSidebarProjectScopeKeys(store.sidebarProjectScopeKeys);
   });

@@ -18,7 +18,7 @@ import { useUiStateStore } from "~/uiStateStore";
 import { threadShortcutContext } from "../Sidebar.logic";
 import { TYPE_TO_FOCUS_FLOATING_LAYER_SELECTOR } from "../chat/composerFocusRedirect";
 import { toastManager } from "../ui/toast";
-import { revealPreviousThread } from "./previousThreadNavigation";
+import { navigateToPreviousThread } from "./previousThreadNavigation";
 import { draftRecencyKey, recordRecentThreadKey } from "./recentThreadHistory";
 import { nextAttentionThread } from "./SidebarNeedsYou";
 
@@ -30,6 +30,7 @@ export function useCustomSidebarShortcuts({
   threads,
   operableEnvironments,
   keybindings,
+  getPathname,
   navigateToDraft,
   navigateToThread,
   onNeedsYouThreadActivate,
@@ -41,7 +42,8 @@ export function useCustomSidebarShortcuts({
   readonly threads: readonly EnvironmentThreadShell[];
   readonly operableEnvironments: ReadonlySet<EnvironmentId>;
   readonly keybindings: ResolvedKeybindingsConfig;
-  readonly navigateToDraft: (draftId: DraftId) => void;
+  readonly getPathname: () => string;
+  readonly navigateToDraft: (draftId: DraftId) => Promise<unknown> | void;
   readonly navigateToThread: (ref: ScopedThreadRef) => Promise<unknown> | void;
   readonly onNeedsYouThreadActivate: (ref: ScopedThreadRef) => void;
 }): void {
@@ -68,16 +70,15 @@ export function useCustomSidebarShortcuts({
   });
 
   const switchToPreviousThread = useStableCallback(() => {
-    const target = revealPreviousThread(currentRecencyKey);
-    if (!target) {
-      toastManager.add({ type: "info", title: gt`No previous thread to switch to` });
-      return;
-    }
-    if (target.kind === "draft") {
-      navigateToDraft(target.draftId);
-      return;
-    }
-    void navigateToThread(target.threadRef);
+    void navigateToPreviousThread(currentRecencyKey, {
+      navigateToDraft,
+      navigateToThread,
+      getPathname,
+    })
+      .catch(() => false)
+      .then((landed) => {
+        if (!landed) toastManager.add({ type: "info", title: gt`No previous thread to switch to` });
+      });
   });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to window keydown for custom attention and previous-thread shortcuts

@@ -280,6 +280,7 @@ import { SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
 import { SidebarProjectScopeMenu } from "./sidebar/SidebarProjectScopeMenu";
 import { SidebarEnvironmentScope } from "./sidebar/SidebarEnvironmentScope";
 import { SidebarNeedsYou } from "./sidebar/SidebarNeedsYou";
+import { applySidebarEnvironmentFilter } from "./sidebar/sidebarEnvironmentFilter";
 import { useCustomSidebarShortcuts } from "./sidebar/useCustomSidebarShortcuts";
 import {
   composerDraftHasUserContent,
@@ -1314,20 +1315,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     : resolveProjectScope(widenedProjectScopeKeys);
   const projectScopeKey = JSON.stringify([projectScopeKeys, excludedIds]);
   const changeEnvironmentFilter = useStableCallback((next: ReadonlySet<EnvironmentId>) => {
-    const keys = filterSidebarProjectScopeKeysByEnvironment({
-      groups: projectGroups,
-      environmentIds: environments.map((environment) => environment.environmentId),
-      keys: persistedProjectScopeKeys,
-      settings: projectGroupingSettings,
-      excludedEnvironmentIds: next,
-    });
     clearSelection();
     clearSearchHighlight();
     scrollSidebarToTop(sidebarContentRef.current);
-    useUiStateStore.setState({
-      sidebarExcludedEnvironmentIds: [...next],
-      sidebarProjectScopeKeys: [...keys],
-    });
+    applySidebarEnvironmentFilter(next, (keys) =>
+      filterSidebarProjectScopeKeysByEnvironment({
+        groups: projectGroups,
+        environmentIds: environments.map((environment) => environment.environmentId),
+        keys,
+        settings: projectGroupingSettings,
+        excludedEnvironmentIds: next,
+      }),
+    );
   });
   const toggleProjectScopeKey = useStableCallback((key: string) =>
     setProjectScopeKeys(
@@ -3680,6 +3679,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     threads,
     operableEnvironments,
     keybindings,
+    getPathname: () => router.state.location.pathname,
     navigateToDraft,
     navigateToThread,
     onNeedsYouThreadActivate: handleNeedsYouThreadActivate,
