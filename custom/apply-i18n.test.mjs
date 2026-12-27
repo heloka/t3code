@@ -81,6 +81,12 @@ it("validates overrides against Git and rolls back GT and formatter writes on fa
   ]) {
     run({ custom: { en, zh: invalid } }, "Invalid zh");
   }
+  const select = [["mode", "select", { on: ["On"], off: ["Off"], other: ["Default"] }]];
+  run(
+    { custom: { en: select, zh: [["mode", "select", { on: ["开"], other: ["默认"] }]] } },
+    "Invalid zh",
+    { official: "Hello", custom: select },
+  );
   const formatter = "node_modules/vite-plus/bin/vp";
   write(formatter, 'throw new Error("format failed")');
   run(good, "format failed");

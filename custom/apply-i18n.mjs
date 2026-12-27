@@ -70,6 +70,12 @@ function validTranslation(source, translation) {
       !Object.hasOwn(choices, "other")
     )
       return false;
+    if (
+      part[1] === "select" &&
+      Object.keys(token[2]).some((name) => !Object.hasOwn(choices, name))
+    ) {
+      return false;
+    }
     for (const [key, branch] of Object.entries(choices)) {
       // A locale may use different plural categories from English.
       if (part[1] !== "select" && !/^(zero|one|two|few|many|other|=\d+)$/.test(key)) return false;
