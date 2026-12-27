@@ -5,11 +5,13 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
+import * as PlatformError from "effect/PlatformError";
 import * as Stream from "effect/Stream";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../config.ts";
+import { makeGitDiscardFile } from "./gitDiscardFile.ts";
 import * as GitVcsDriver from "./GitVcsDriver.ts";
 
 const layerServerConfig = ServerConfig.layerTest(process.cwd(), {
@@ -226,6 +228,138 @@ it.layer(layerTest)("gitDiscardFile", (it) => {
         assert.equal(yield* fs.readFileString(path.join(cwd, "other")), "unrelated");
         assert.isFalse(yield* fs.exists(source));
       }),
+  );
+
+  it.effect(
+    "refuses ignored files and a stale untracked spelling even if the filesystem resolves it",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const driver = yield* GitVcsDriver.GitVcsDriver;
+        const cwd = yield* fs.makeTempDirectoryScoped();
+        yield* git(cwd, ["init", "-b", "main"]);
+        const actual = path.join(cwd, "OLD.txt");
+        const stale = path.join(cwd, "old.txt");
+        yield* fs.writeFileString(actual, "preserve");
+        const discard = makeGitDiscardFile({
+          path,
+          executeGit: (operation, cwd, args, options) =>
+            driver.execute({ operation, cwd, args, ...options }),
+          fileSystem: {
+            ...fs,
+            lstat: (file) => fs.lstat(file === stale ? actual : file),
+            remove: (file, options) => fs.remove(file === stale ? actual : file, options),
+          },
+        });
+        yield* Effect.flip(discard({ cwd, path: "old.txt" }));
+        yield* fs.writeFileString(path.join(cwd, ".gitignore"), "OLD.txt\n");
+        yield* Effect.flip(driver.discardFile({ cwd, path: "OLD.txt" }));
+        assert.equal(yield* fs.readFileString(actual), "preserve");
+      }),
+  );
+
+  it.effect("restores the exact staged mode and blob if worktree deletion fails", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      const cwd = yield* fs.makeTempDirectoryScoped();
+      yield* git(cwd, ["init", "-b", "main"]);
+      const name = path.sep === "/" ? "added\tfile\n.txt" : "added.txt";
+      const file = path.join(cwd, name);
+      yield* fs.writeFileString(file, "staged version");
+      yield* git(cwd, ["add", "--chmod=+x", "--", name]);
+      const before = yield* git(cwd, ["ls-files", "-z", "--stage"]);
+      yield* fs.writeFileString(file, "independent edit");
+      let attempted = false;
+      const discard = makeGitDiscardFile({
+        path,
+        executeGit: (operation, cwd, args, options) =>
+          driver.execute({ operation, cwd, args, ...options }),
+        fileSystem: {
+          ...fs,
+          remove: () => {
+            attempted = true;
+            return Effect.fail(
+              PlatformError.systemError({
+                _tag: "PermissionDenied",
+                module: "FileSystem",
+                method: "remove",
+              }),
+            );
+          },
+        },
+      });
+      yield* Effect.flip(discard({ cwd, path: name }));
+      assert.isTrue(attempted);
+      assert.equal(yield* git(cwd, ["ls-files", "-z", "--stage"]), before);
+      assert.equal(yield* fs.readFileString(file), "independent edit");
+    }),
+  );
+
+  it.effect("rechecks the parent after unstaging and rejects a redirected destination", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      if (path.sep !== "/") return;
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      const cwd = yield* fs.makeTempDirectoryScoped();
+      const external = yield* fs.makeTempDirectoryScoped();
+      const dir = path.join(cwd, "dir");
+      yield* git(cwd, ["init", "-b", "main"]);
+      yield* fs.makeDirectory(dir);
+      yield* fs.writeFileString(path.join(dir, "file"), "staged");
+      yield* git(cwd, ["add", "dir/file"]);
+      const before = yield* git(cwd, ["ls-files", "--stage"]);
+      const discard = makeGitDiscardFile({
+        path,
+        fileSystem: fs,
+        executeGit: (operation, root, args, options) =>
+          driver.execute({ operation, cwd: root, args, ...options }).pipe(
+            Effect.tap(() =>
+              args.includes("rm")
+                ? Effect.gen(function* () {
+                    yield* fs.rename(path.join(dir, "file"), path.join(external, "file"));
+                    yield* fs.remove(dir, { recursive: true });
+                    yield* fs.symlink(external, dir);
+                  }).pipe(Effect.orDie)
+                : Effect.void,
+            ),
+          ),
+      });
+      yield* Effect.flip(discard({ cwd, path: "dir/file" }));
+      assert.equal(yield* fs.readFileString(path.join(external, "file")), "staged");
+      assert.equal(yield* git(cwd, ["ls-files", "--stage"]), before);
+    }),
+  );
+
+  it.effect("restores a deep deleted file without scanning its large top-level directory", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      const cwd = yield* fs.makeTempDirectoryScoped();
+      yield* git(cwd, ["init", "-b", "main"]);
+      const name = "top/deep/sub/file.txt";
+      const file = path.join(cwd, name);
+      yield* fs.makeDirectory(path.dirname(file), { recursive: true });
+      yield* fs.writeFileString(file, "restore");
+      yield* git(cwd, ["add", name]);
+      yield* git(cwd, ["commit", "-m", "initial"]);
+      yield* git(cwd, ["rm", name]);
+      const oid = (yield* git(cwd, ["rev-parse", `HEAD:${name}`])).trim();
+      const prefix = "top/" + "a".repeat(200);
+      // One index write creates over 1 MiB of sibling names without materializing any files.
+      yield* driver.execute({
+        operation: "seed-siblings",
+        cwd,
+        args: ["update-index", "-z", "--index-info"],
+        stdin: Array.from({ length: 5200 }, (_, i) => `100644 ${oid}\t${prefix}-${i}\0`).join(""),
+      });
+      yield* driver.discardFile({ cwd, path: name });
+      assert.equal(yield* fs.readFileString(file), "restore");
+    }),
   );
 
   it.effect("discards new files before the first commit and keeps them on Git failures", () =>

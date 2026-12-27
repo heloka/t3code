@@ -1,5 +1,6 @@
 import * as Effect from "effect/Effect";
 import type * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import type * as Path from "effect/Path";
 
 import { GitCommandError, type GitDiscardFileInput } from "@t3tools/contracts/git";
@@ -11,6 +12,7 @@ export interface GitDiscardFileDeps {
     cwd: string,
     args: readonly string[],
     options?: {
+      readonly stdin?: string;
       readonly timeoutMs?: number;
       readonly allowNonZeroExit?: boolean;
       readonly fallbackErrorDetail?: string;
@@ -90,14 +92,16 @@ export const makeGitDiscardFile = ({
           ),
           Effect.mapError((cause) => invalid("Unable to inspect the worktree path.", cause)),
         );
-        if (info === null) return false;
+        if (info === null) return null;
         if (index === parts.length - 1) {
           if (info.type !== "File" && info.type !== "SymbolicLink") return yield* refresh();
-        } else if (info.type !== "Directory") return yield* refresh();
+          return info;
+        }
+        if (info.type !== "Directory") return yield* refresh();
       }
-      return true;
+      return null;
     });
-    const exists = yield* inspect(normalizedPath);
+    const original = yield* inspect(normalizedPath);
     if (normalizedPreviousPath && (yield* inspect(normalizedPreviousPath))) return yield* refresh();
 
     const head = yield* executeGit(
@@ -149,36 +153,40 @@ export const makeGitDiscardFile = ({
           return yield* refresh();
         }
       }
-      for (const entry of index) {
-        const tab = entry.indexOf("\t");
-        if (
-          tab < 0 ||
-          !/^(100644|100755|120000) [0-9a-f]+ 0$/.test(entry.slice(0, tab)) ||
-          entry.slice(tab + 1) !== file
-        ) {
-          return yield* refresh();
+      if (tree.length > 1 || index.length > 1) return yield* refresh();
+      const entry = index[0];
+      const stage = entry?.match(/^((?:100644|100755|120000) [0-9a-f]+) 0\t/);
+      if (entry !== undefined && (!stage || entry.slice(stage[0].length) !== file)) {
+        return yield* refresh();
+      }
+      if (tree.length && !stage) {
+        // Checkout can silently remove a staged ancestor. Exact index lookups avoid
+        // listing every sibling in a large subtree just to check its parent.
+        for (let end = file.indexOf("/"); end !== -1; end = file.indexOf("/", end + 1)) {
+          const ancestor = file.slice(0, end);
+          for (const slot of [0, 1, 2, 3]) {
+            const result = yield* executeGit(
+              operation,
+              repoRoot,
+              ["rev-parse", "--quiet", "--verify", "--end-of-options", `:${slot}:${ancestor}`],
+              { allowNonZeroExit: true, timeoutMs: 5_000 },
+            );
+            if (result.exitCode !== 1 || result.stderr || result.stdout) return yield* refresh();
+          }
         }
       }
-      if (tree.length > 1 || index.length > 1) return yield* refresh();
-      if (tree.length && !index.length && file.includes("/")) {
-        // Restoring a deleted leaf can silently unstage an added file at any ancestor,
-        // even when that file has already been removed from the worktree.
-        const prefix = file.slice(0, file.indexOf("/"));
-        const paths = yield* readGitPaths(["ls-files", "-z", "--", prefix]);
-        if (paths.some((name) => file.startsWith(name + "/"))) return yield* refresh();
-      }
-      return { tracked: tree.length === 1, indexed: index.length === 1 };
+      return { tracked: tree.length === 1, indexInfo: stage?.[1] };
     });
     const target = yield* checkFile(normalizedPath);
     if (normalizedPreviousPath) {
       const source = yield* checkFile(normalizedPreviousPath);
       if (
         !revision ||
-        !exists ||
+        !original ||
         target.tracked ||
-        !target.indexed ||
+        !target.indexInfo ||
         !source.tracked ||
-        source.indexed
+        source.indexInfo
       ) {
         return yield* refresh();
       }
@@ -225,16 +233,72 @@ export const makeGitDiscardFile = ({
         { timeoutMs: 10_000 },
       );
     } else {
-      yield* executeGit(
-        operation,
-        repoRoot,
-        ["--literal-pathspecs", "rm", "--cached", "--ignore-unmatch", "-f", "--", normalizedPath],
-        { timeoutMs: 10_000 },
-      );
-      if (exists) {
-        yield* fileSystem
-          .remove(path.join(repoRoot, normalizedPath))
-          .pipe(Effect.mapError((cause) => invalid("Failed to remove untracked file.", cause)));
+      const { indexInfo } = target;
+      if (!indexInfo) {
+        const others = yield* readGitPaths([
+          "ls-files",
+          "-z",
+          "--others",
+          "--exclude-standard",
+          "--",
+          normalizedPath,
+        ]);
+        if (!original || others.length !== 1 || others[0] !== normalizedPath)
+          return yield* refresh();
       }
+      const absolutePath = path.join(repoRoot, normalizedPath);
+      const root = yield* fileSystem
+        .realPath(repoRoot)
+        .pipe(Effect.mapError((cause) => invalid("Unable to resolve the worktree root.", cause)));
+      const remove = Effect.gen(function* () {
+        if (!original) return;
+        const parent = yield* fileSystem.realPath(path.dirname(absolutePath)).pipe(
+          Effect.catchIf(
+            (error) => error.reason._tag === "NotFound",
+            () => Effect.succeed(null),
+          ),
+          Effect.mapError((cause) => invalid("Unable to resolve the worktree parent.", cause)),
+        );
+        if (parent === null) return;
+        if (path.relative(path.dirname(path.join(root, normalizedPath)), parent) !== "")
+          return yield* refresh();
+        const current = yield* inspect(normalizedPath);
+        if (!current) return;
+        if (
+          current.type !== original.type ||
+          current.dev !== original.dev ||
+          Option.getOrUndefined(current.ino) !== Option.getOrUndefined(original.ino)
+        )
+          return yield* refresh();
+        yield* fileSystem.remove(absolutePath).pipe(
+          Effect.catchIf(
+            (error) => error.reason._tag === "NotFound",
+            () => Effect.void,
+          ),
+          Effect.mapError((cause) => invalid("Failed to remove the worktree file.", cause)),
+        );
+      });
+      if (!indexInfo) return yield* remove;
+
+      // The worktree may differ from the staged blob. Restore its exact index entry on failure.
+      yield* Effect.uninterruptible(
+        Effect.gen(function* () {
+          yield* executeGit(
+            operation,
+            repoRoot,
+            ["--literal-pathspecs", "rm", "--cached", "-f", "--", normalizedPath],
+            { timeoutMs: 10_000 },
+          );
+          yield* remove.pipe(
+            Effect.tapError(() =>
+              executeGit(operation, repoRoot, ["update-index", "-z", "--index-info"], {
+                stdin: `${indexInfo}\t${normalizedPath}\0`,
+                timeoutMs: 10_000,
+                fallbackErrorDetail: "Failed to restore the staged file after removal failed.",
+              }),
+            ),
+          );
+        }),
+      );
     }
   });
