@@ -1006,7 +1006,15 @@ export default function DiffPanel({
     }
   }
   const pathOccurrences = new Map<string, number>();
-  const renderableFileEntries = buildFileDiffEntries(renderableFiles).map((entry) => {
+  const renderableFileEntries = buildFileDiffEntries(renderableFiles).map((fileEntry) => {
+    const path = resolveFileDiffPath(fileEntry.fileDiff);
+    const entry = {
+      ...fileEntry,
+      reviewFingerprint: diffFileReviewFingerprint(
+        fileEntry.fileDiff,
+        repeatedStatPaths.has(path) ? undefined : fileStates.get(path)?.fingerprint,
+      ),
+    };
     if (!isGitSelection) return entry;
     const { fileDiff } = entry;
     // Metadata's change type can be missing or differ from the patch's; key each path's identity by path.
@@ -1827,7 +1835,6 @@ export default function DiffPanel({
         <CustomDiffReviewProgress
           reviewScopeKey={customFileActions.reviewScopeKey}
           shownFileEntries={shownFileEntries}
-          fileStats={fileStats}
           className={narrowHeaderHidden}
         />
         {codeViewFiles.length > 0 || (isGitSelection && selectedGitSource?.files?.length) ? (
@@ -2150,7 +2157,10 @@ export default function DiffPanel({
                         lazySource && !repeatedStatPaths.has(path)
                           ? fileStats.get(path)
                           : undefined;
-                      const fingerprint = diffFileReviewFingerprint(fileDiff, fileStats.get(path));
+                      const fingerprint = diffFileReviewFingerprint(
+                        fileDiff,
+                        repeatedStatPaths.has(path) ? undefined : fileStates.get(path)?.fingerprint,
+                      );
                       return (
                         <DiffFileHeaderMetadata
                           filePath={path}

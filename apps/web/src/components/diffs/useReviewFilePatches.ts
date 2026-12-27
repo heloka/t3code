@@ -200,6 +200,10 @@ export function useReviewFilePatches({
                   (candidate) => resolveFileDiffPath(candidate) === file.path,
                 ))),
           truncated: patch?._tag === "Success" && patch.value.source.truncated,
+          fingerprint:
+            patch?._tag === "Success"
+              ? patch.value.source.files?.find((entry) => entry.path === file.path)?.fingerprint
+              : file.fingerprint,
         },
       ] as const;
     }),
