@@ -81,6 +81,20 @@ it.layer(NodeServices.layer)("Antigravity orchestrator profile settings", (it) =
           orchestrator: { enabled: false },
         });
 
+        yield* fs.writeFileString(
+          cliSettingsPath,
+          JSON.stringify({ orchestrator: { enabled: false } }),
+        );
+        yield* prepareAntigravityProfile({
+          profileDirectory: temporaryDirectory,
+          userHome: isolatedHome,
+          orchestrator: { mode: "", plannerModel: "gemini-4-neon" },
+        });
+        expect(decodeJson(yield* fs.readFileString(settingsPath))).toEqual({
+          auth: { type: "oauth-personal" },
+          orchestrator: { enabled: false },
+        });
+
         // Resetting back to Default clears previous profile overrides when global CLI has none.
         yield* fs.remove(cliSettingsPath);
         yield* prepareAntigravityProfile({

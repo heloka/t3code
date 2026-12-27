@@ -291,12 +291,14 @@ function compactionTitle(status: PiCompactionStatus): string {
   }
 }
 
-type PiMessageTokenUsage = Pick<
-  OrchestrationV2ProviderTurnTokenUsage,
-  "inputTokens" | "cachedInputTokens" | "outputTokens"
-> & {
-  readonly reasoningOutputTokens?: number;
-};
+const PI_MESSAGE_USAGE_FIELDS = [
+  "inputTokens",
+  "cachedInputTokens",
+  "cacheCreationTokens",
+  "outputTokens",
+  "reasoningTokens",
+] as const;
+type PiMessageTokenUsage = Partial<Record<(typeof PI_MESSAGE_USAGE_FIELDS)[number], number>>;
 
 interface OpenPiSubagentTask {
   readonly agent: string;
@@ -324,16 +326,8 @@ interface ActivePiTurn {
   latestCompactionAfterTokens: number | null;
   lastLiveUsedTokens: number | null;
   lastMessageUsage: PiMessageTokenUsage | undefined;
-  /** Summed over the turn's assistant messages; `counted` of `messages` reported their tokens. */
-  readonly usage: {
-    messages: number;
-    counted: number;
-    input: number;
-    cacheRead: number;
-    cacheWrite: number;
-    output: number;
-    reasoning: number;
-  };
+  readonly turnTokenUsage: PiMessageTokenUsage;
+  hasIncompleteMessageUsage: boolean;
   readonly timing: PiTurnTiming;
   usedSubagents: boolean;
   settleProbeGeneration: number;
@@ -963,6 +957,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
       const piMessageTokenUsage = (usage: unknown): PiMessageTokenUsage => {
         const uncachedInputTokens = nonNegativeInteger(usage, "input");
         const cachedInputTokens = nonNegativeInteger(usage, "cacheRead");
+        const cacheCreationTokens = nonNegativeInteger(usage, "cacheWrite");
         const outputTokens = nonNegativeInteger(usage, "output");
         const reasoningTokens = nonNegativeInteger(usage, "reasoning");
         return {
@@ -970,57 +965,69 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             ? {}
             : {
                 inputTokens:
-                  uncachedInputTokens +
-                  (cachedInputTokens ?? 0) +
-                  (nonNegativeInteger(usage, "cacheWrite") ?? 0),
+                  uncachedInputTokens + (cachedInputTokens ?? 0) + (cacheCreationTokens ?? 0),
               }),
           ...(cachedInputTokens === undefined ? {} : { cachedInputTokens }),
+          ...(cacheCreationTokens === undefined ? {} : { cacheCreationTokens }),
           ...(outputTokens === undefined ? {} : { outputTokens }),
           ...(reasoningTokens === undefined || outputTokens === undefined
             ? {}
-            : { reasoningOutputTokens: Math.min(reasoningTokens, outputTokens) }),
+            : { reasoningTokens: Math.min(reasoningTokens, outputTokens) }),
         };
       };
 
-      const addMessageUsage = (turn: ActivePiTurn, usage: unknown) => {
-        const input = nonNegativeInteger(usage, "input");
-        const output = nonNegativeInteger(usage, "output");
-        turn.usage.messages += 1;
-        if (input === undefined || output === undefined) return;
-        turn.usage.counted += 1;
-        turn.usage.input += input;
-        turn.usage.cacheRead += nonNegativeInteger(usage, "cacheRead") ?? 0;
-        turn.usage.cacheWrite += nonNegativeInteger(usage, "cacheWrite") ?? 0;
-        turn.usage.output += output;
-        const reasoning = nonNegativeInteger(usage, "reasoning");
-        if (reasoning !== undefined) turn.usage.reasoning += Math.min(reasoning, output);
+      const piContextMessageUsage = (usage: PiMessageTokenUsage | undefined) => ({
+        ...(usage?.inputTokens === undefined ? {} : { inputTokens: usage.inputTokens }),
+        ...(usage?.cachedInputTokens === undefined
+          ? {}
+          : { cachedInputTokens: usage.cachedInputTokens }),
+        ...(usage?.outputTokens === undefined ? {} : { outputTokens: usage.outputTokens }),
+        ...(usage?.reasoningTokens === undefined
+          ? {}
+          : { reasoningOutputTokens: usage.reasoningTokens }),
+      });
+
+      const recordPiMessageUsage = (turn: ActivePiTurn, usage: unknown) => {
+        const messageUsage = piMessageTokenUsage(usage);
+        turn.hasIncompleteMessageUsage ||=
+          messageUsage.inputTokens === undefined || messageUsage.outputTokens === undefined;
+        if (!PI_MESSAGE_USAGE_FIELDS.some((key) => messageUsage[key] !== undefined)) return;
+        turn.lastMessageUsage = messageUsage;
+        for (const key of PI_MESSAGE_USAGE_FIELDS) {
+          const value = messageUsage[key];
+          if (value !== undefined) {
+            turn.turnTokenUsage[key] = (turn.turnTokenUsage[key] ?? 0) + value;
+          }
+        }
       };
 
-      const turnTokenUsage = (
+      const piTurnTokenUsage = (
         turn: ActivePiTurn,
         status: OrchestrationV2ProviderTurn["status"],
       ): TurnTokenUsage => {
-        const { usage } = turn;
-        if (usage.counted === 0) {
+        const usage = {
+          usageScope: "main_agent" as const,
+          hasSubagents: turn.usedSubagents,
+          ...turn.turnTokenUsage,
+        };
+        if (!PI_MESSAGE_USAGE_FIELDS.some((key) => usage[key] !== undefined)) {
+          return { ...usage, usageStatus: "unavailable" };
+        }
+        if (
+          status === "completed" &&
+          !turn.hasIncompleteMessageUsage &&
+          usage.inputTokens !== undefined &&
+          usage.outputTokens !== undefined
+        ) {
           return {
-            usageScope: "main_agent",
-            usageStatus: "unavailable",
-            hasSubagents: turn.usedSubagents,
+            ...usage,
+            usageStatus: "complete",
+            inputTokens: usage.inputTokens,
+            outputTokens: usage.outputTokens,
           };
         }
-        return {
-          usageScope: "main_agent",
-          usageStatus:
-            status === "completed" && usage.counted === usage.messages ? "complete" : "partial",
-          inputTokens: usage.input + usage.cacheRead + usage.cacheWrite,
-          cachedInputTokens: usage.cacheRead,
-          cacheCreationTokens: usage.cacheWrite,
-          outputTokens: usage.output,
-          ...(usage.reasoning > 0 ? { reasoningTokens: usage.reasoning } : {}),
-          hasSubagents: turn.usedSubagents,
-        };
+        return { ...usage, usageStatus: "partial" };
       };
-
       const rememberModelContextWindow = (model: unknown): number | null => {
         const provider = recordString(model, "provider");
         const id = recordString(model, "id");
@@ -1121,7 +1128,12 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
         if (usedTokens === undefined || maxTokens === undefined || maxTokens === 0)
           return undefined;
         // Stats `tokens` are whole-session totals; the breakdown comes from the turn's last message.
-        return { usedTokens, maxTokens, ...messageUsage, updatedAt: DateTime.formatIso(updatedAt) };
+        return {
+          usedTokens,
+          maxTokens,
+          ...piContextMessageUsage(messageUsage),
+          updatedAt: DateTime.formatIso(updatedAt),
+        };
       };
 
       const readTokenUsage = (turn: ActivePiTurn, updatedAt: DateTime.Utc) =>
@@ -1167,7 +1179,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               tokenUsage: {
                 usedTokens,
                 maxTokens: contextWindow,
-                ...turn.lastMessageUsage,
+                ...piContextMessageUsage(turn.lastMessageUsage),
                 updatedAt: DateTime.formatIso(updatedAt),
               },
             },
@@ -2285,7 +2297,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             status,
             completedAt,
             ...(tokenUsage === undefined ? {} : { tokenUsage }),
-            turnTokenUsage: turnTokenUsage(turn, status),
+            turnTokenUsage: piTurnTokenUsage(turn, status),
             ...turn.timing.turnTimingFields(),
             ...(turn.reportedModel === undefined ? {} : { model: turn.reportedModel }),
           },
@@ -2639,7 +2651,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
                 class: "provider_error",
               });
             }
-            addMessageUsage(turn, recordField(message, "usage"));
+            recordPiMessageUsage(turn, recordField(message, "usage"));
             // Some providers stream zero usage and report it only on the finished message, whose
             // totalTokens is the context Pi compares to its compaction point.
             if (yield* backgroundCompactionEnabled) {
@@ -4303,15 +4315,8 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               latestCompactionAfterTokens: null,
               lastLiveUsedTokens: null,
               lastMessageUsage: undefined,
-              usage: {
-                messages: 0,
-                counted: 0,
-                input: 0,
-                cacheRead: 0,
-                cacheWrite: 0,
-                output: 0,
-                reasoning: 0,
-              },
+              turnTokenUsage: {},
+              hasIncompleteMessageUsage: false,
               timing: new PiTurnTiming(startedAt),
               usedSubagents: false,
               settleProbeGeneration: 0,

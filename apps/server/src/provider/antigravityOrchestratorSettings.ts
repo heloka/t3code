@@ -48,7 +48,7 @@ const mergeOrchestratorSetting = (
   base: Record<string, unknown> | undefined,
   override?: AntigravityOrchestratorConfig,
 ): Record<string, unknown> | undefined => {
-  if (!override) return base;
+  if (!override || override.mode === "") return base;
   if (override.mode === "disabled") {
     return { enabled: false };
   }
