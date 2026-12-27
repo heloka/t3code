@@ -20,8 +20,8 @@ export interface GitDiscardFileDeps {
   readonly path: Path.Path;
 }
 
-const normalizeRepoRelativeDiscardPath = (rawPath: string): string | null => {
-  const normalized = rawPath.replaceAll("\\", "/");
+const normalizeRepoRelativeDiscardPath = (rawPath: string, separator: string): string | null => {
+  const normalized = separator === "\\" ? rawPath.replaceAll("\\", "/") : rawPath;
   if (
     normalized.length === 0 ||
     normalized.includes("\0") ||
@@ -32,8 +32,10 @@ const normalizeRepoRelativeDiscardPath = (rawPath: string): string | null => {
   }
   const segments = normalized.split("/");
   if (
-    segments.some((segment) => segment === "" || segment === "." || segment === "..") ||
-    segments[0] === ".git"
+    segments.some(
+      (segment) =>
+        segment === "" || segment === "." || segment === ".." || segment.toLowerCase() === ".git",
+    )
   ) {
     return null;
   }
@@ -47,10 +49,10 @@ export const makeGitDiscardFile = ({
 }: GitDiscardFileDeps): GitVcsDriver.GitVcsDriver["Service"]["discardFile"] =>
   Effect.fn("GitVcsDriver.discardFile")(function* (input: GitDiscardFileInput) {
     const operation = "GitVcsDriver.discardFile";
-    const normalizedPath = normalizeRepoRelativeDiscardPath(input.path);
+    const normalizedPath = normalizeRepoRelativeDiscardPath(input.path, path.sep);
     const normalizedPreviousPath =
       input.previousPath !== undefined && input.previousPath !== input.path
-        ? normalizeRepoRelativeDiscardPath(input.previousPath)
+        ? normalizeRepoRelativeDiscardPath(input.previousPath, path.sep)
         : undefined;
     if (
       normalizedPath === null ||
@@ -89,42 +91,84 @@ export const makeGitDiscardFile = ({
       });
     }
 
-    const hasHead = yield* executeGit(
+    const head = yield* executeGit(
       "GitVcsDriver.discardFile.hasHead",
       repoRoot,
       ["rev-parse", "--verify", "--quiet", "HEAD"],
       { timeoutMs: 5_000, allowNonZeroExit: true },
-    ).pipe(Effect.map((result) => result.exitCode === 0));
+    );
+    if (head.exitCode !== 0) {
+      if (head.exitCode !== 1 || head.stderr.length > 0) {
+        return yield* new GitCommandError({
+          operation,
+          command: "git rev-parse --verify HEAD",
+          cwd: repoRoot,
+          detail: "Unable to verify HEAD.",
+        });
+      }
+      // A missing commit is expected only when HEAD still points to an unborn branch.
+      yield* executeGit(
+        "GitVcsDriver.discardFile.symbolicHead",
+        repoRoot,
+        ["symbolic-ref", "HEAD"],
+        { timeoutMs: 5_000 },
+      );
+    }
 
     const isTrackedInHead = (filePath: string) =>
-      hasHead
+      head.exitCode === 0
         ? executeGit(
             "GitVcsDriver.discardFile.lsTree",
             repoRoot,
-            ["ls-tree", "-z", "HEAD", "--", filePath],
-            { timeoutMs: 5_000, allowNonZeroExit: true },
-          ).pipe(Effect.map((result) => result.exitCode === 0 && result.stdout.length > 0))
+            ["--literal-pathspecs", "ls-tree", "-z", "--name-only", "HEAD", "--", filePath],
+            { timeoutMs: 5_000 },
+          ).pipe(Effect.map((result) => result.stdout.split("\0").includes(filePath)))
         : Effect.succeed(false);
 
     const targetInHead = yield* isTrackedInHead(normalizedPath);
+    if (normalizedPreviousPath && (yield* isTrackedInHead(normalizedPreviousPath))) {
+      yield* executeGit(
+        "GitVcsDriver.discardFile.checkoutPrevious",
+        repoRoot,
+        ["--literal-pathspecs", "checkout", "HEAD", "--", normalizedPreviousPath],
+        { timeoutMs: 10_000, fallbackErrorDetail: "git checkout failed for renamed source" },
+      );
+    }
     if (targetInHead) {
       yield* executeGit(
         "GitVcsDriver.discardFile.checkout",
         repoRoot,
-        ["checkout", "HEAD", "--", normalizedPath],
+        ["--literal-pathspecs", "checkout", "HEAD", "--", normalizedPath],
         { timeoutMs: 10_000, fallbackErrorDetail: "git checkout failed" },
       );
     } else {
       yield* executeGit(
         "GitVcsDriver.discardFile.unstage",
         repoRoot,
-        ["rm", "--cached", "--ignore-unmatch", "-f", "--", normalizedPath],
-        { timeoutMs: 10_000, allowNonZeroExit: true },
+        ["--literal-pathspecs", "rm", "--cached", "--ignore-unmatch", "-f", "--", normalizedPath],
+        { timeoutMs: 10_000 },
+      );
+      const resolveParent = fileSystem.realPath(path.dirname(resolvedTarget)).pipe(
+        Effect.catchIf(
+          (cause) => cause.reason._tag === "NotFound",
+          () => Effect.succeed(null),
+        ),
       );
       const [realRoot, realParent] = yield* Effect.all([
-        fileSystem.realPath(repoRoot).pipe(Effect.orElseSucceed(() => repoRoot)),
-        fileSystem.realPath(path.dirname(resolvedTarget)).pipe(Effect.orElseSucceed(() => null)),
-      ]);
+        fileSystem.realPath(repoRoot),
+        resolveParent,
+      ]).pipe(
+        Effect.mapError(
+          (cause) =>
+            new GitCommandError({
+              operation,
+              command: "realpath",
+              cwd: repoRoot,
+              detail: "Unable to resolve the untracked file's parent directory.",
+              cause,
+            }),
+        ),
+      );
       if (realParent !== null) {
         const parentRel = path.relative(realRoot, realParent);
         const parentInsideRoot =
@@ -151,18 +195,6 @@ export const makeGitDiscardFile = ({
                 cause,
               }),
           ),
-        );
-      }
-    }
-
-    if (normalizedPreviousPath) {
-      const previousInHead = yield* isTrackedInHead(normalizedPreviousPath);
-      if (previousInHead) {
-        yield* executeGit(
-          "GitVcsDriver.discardFile.checkoutPrevious",
-          repoRoot,
-          ["checkout", "HEAD", "--", normalizedPreviousPath],
-          { timeoutMs: 10_000, fallbackErrorDetail: "git checkout failed for renamed source" },
         );
       }
     }

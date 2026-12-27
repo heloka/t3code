@@ -84,10 +84,51 @@ it.layer(layerTest)("gitDiscardFile", (it) => {
         assert.equal(yield* fs.readFileString(trackedPath), originalContent);
         assert.equal(yield* git(cwd, ["status", "--porcelain"]), "");
 
+        if (pathService.sep === "/") {
+          yield* fs.writeFileString(trackedPath, "keep my changes");
+          for (const name of [":README.md", "dir\\file"]) {
+            const literal = pathService.join(cwd, name);
+            yield* fs.writeFileString(literal, "discard");
+            yield* driver.discardFile({ cwd, path: name });
+            assert.isFalse(yield* fs.exists(literal));
+          }
+          assert.equal(yield* fs.readFileString(trackedPath), "keep my changes");
+        }
+
         const traversal = yield* Effect.exit(driver.discardFile({ cwd, path: "../outside.txt" }));
         assert.equal(traversal._tag, "Failure");
         const gitDir = yield* Effect.exit(driver.discardFile({ cwd, path: ".git/config" }));
         assert.equal(gitDir._tag, "Failure");
       }),
+  );
+
+  it.effect("discards new files before the first commit and keeps them on Git failures", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const cwd = yield* fs.makeTempDirectoryScoped();
+      const driver = yield* GitVcsDriver.GitVcsDriver;
+      yield* git(cwd, ["init", "-b", "main"]);
+      const file = path.join(cwd, "new.txt");
+      const input = { cwd, path: "new.txt" };
+      yield* fs.writeFileString(file, "untracked");
+      yield* driver.discardFile(input);
+      assert.isFalse(yield* fs.exists(file));
+      yield* fs.writeFileString(file, "staged");
+      yield* git(cwd, ["add", "new.txt"]);
+      const lock = path.join(cwd, ".git", "index.lock");
+      yield* fs.writeFileString(lock, "");
+      yield* Effect.flip(driver.discardFile(input));
+      assert.equal(yield* fs.readFileString(file), "staged");
+      yield* fs.remove(lock);
+      yield* driver.discardFile(input);
+      assert.isFalse(yield* fs.exists(file));
+      assert.equal(yield* git(cwd, ["ls-files"]), "");
+
+      yield* fs.writeFileString(file, "keep");
+      yield* fs.writeFileString(path.join(cwd, ".git", "HEAD"), "1".repeat(40) + "\n");
+      yield* Effect.flip(driver.discardFile(input));
+      assert.equal(yield* fs.readFileString(file), "keep");
+    }),
   );
 });
