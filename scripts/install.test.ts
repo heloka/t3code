@@ -102,9 +102,14 @@ async function installOver(input: {
   const binary = input.script === "install.sh" ? "t3" : "t3.exe";
   await NodeFSP.writeFile(NodePath.join(target, binary), "", { mode: 0o755 });
   const installer = NodePath.resolve(import.meta.dirname, input.script);
+  // Bash invoked as sh can restore an absent SHELL from the login account at startup.
+  const shellArgs =
+    input.env && Object.hasOwn(input.env, "SHELL") && input.env.SHELL === undefined
+      ? ["-c", 'unset SHELL; . "$0"', installer]
+      : [installer];
   const [command, args] =
     input.script === "install.sh"
-      ? ["sh", [installer]]
+      ? ["sh", shellArgs]
       : ["powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", installer]];
   const result = NodeChildProcess.spawnSync(command, args, {
     encoding: "utf8",

@@ -13,8 +13,10 @@ it("reveals the copy control on hover and copies the original command", async ()
   await expect.element(copy).toBeInTheDocument();
   const control = copy.element().parentElement!;
   expect(getComputedStyle(control).opacity).toBe("0");
-  await screen.getByText("first", { exact: true }).hover();
-  await expect.poll(() => getComputedStyle(control).opacity).toBe("1");
+  await expect.element(screen.getByText("first", { exact: true })).toBeVisible();
+  // Syntax highlighting replaces the command's text nodes while the pointer moves.
+  await screen.getByText("$", { exact: true }).hover();
+  await expect.element(control).toHaveStyle({ opacity: "1" });
   await copy.click();
   expect(writeText).toHaveBeenCalledExactlyOnceWith(command);
 });
