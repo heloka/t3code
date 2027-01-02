@@ -1,29 +1,11 @@
-import {
-  MAX_PROMPT_SNIPPETS,
-  MAX_PROMPT_SNIPPET_CONTENT_LENGTH,
-  MAX_PROMPT_SNIPPET_TITLE_LENGTH,
-} from "@t3tools/contracts/settings";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { msg, useGT, useMessages } from "gt-react";
-import {
-  ArrowLeftRightIcon,
-  BookmarkIcon,
-  BookmarkPlusIcon,
-  EyeIcon,
-  TextSearchIcon,
-} from "lucide-react";
+import { useGT, useMessages } from "gt-react";
+import { ArrowLeftRightIcon, EyeIcon, TextSearchIcon } from "lucide-react";
 
-import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
-import { type ComposerThreadTarget, useComposerDraftStore } from "~/composerDraftStore";
-import { randomUUID } from "~/lib/utils";
+import { useClientSettings } from "~/hooks/useSettings";
 import { buildThreadRouteParams, type ThreadRouteTarget } from "~/threadRoutes";
 import { openPromptHistory } from "./chat/CustomChatOverlays";
-import {
-  ADDON_ICON_CLASS,
-  ITEM_ICON_CLASS,
-  type CommandPaletteActionItem,
-  type CommandPaletteSubmenuItem,
-} from "./CommandPalette.logic";
+import { ITEM_ICON_CLASS, type CommandPaletteActionItem } from "./CommandPalette.logic";
 import {
   TOOL_CALL_VISIBILITY_LABELS,
   toggleToolCallVisibility,
@@ -34,8 +16,6 @@ import {
 } from "./sidebar/previousThreadNavigation";
 import { toastManager } from "./ui/toast";
 
-type CustomPaletteItem = CommandPaletteActionItem | CommandPaletteSubmenuItem;
-
 export function useCustomCommandPaletteActions({
   activeThreadKey,
   paletteRouteTarget,
@@ -43,8 +23,7 @@ export function useCustomCommandPaletteActions({
   readonly activeThreadKey: string | null;
   readonly paletteRouteTarget: ThreadRouteTarget | null;
 }): {
-  readonly topActions: readonly CustomPaletteItem[];
-  readonly snippetActions: readonly CustomPaletteItem[];
+  readonly topActions: readonly CommandPaletteActionItem[];
   readonly switchPreviousAction: CommandPaletteActionItem;
 } {
   const gt = useGT();
@@ -52,19 +31,9 @@ export function useCustomCommandPaletteActions({
   const navigate = useNavigate();
   const router = useRouter();
   const currentKey = useCurrentThreadRecencyKey(paletteRouteTarget);
-  const promptSnippets = useClientSettings((settings) => settings.promptSnippets);
   const toolCallVisibility = useClientSettings((settings) => settings.toolCallVisibility);
 
-  const promptLinkTarget: ComposerThreadTarget | null = paletteRouteTarget
-    ? paletteRouteTarget.kind === "server"
-      ? paletteRouteTarget.threadRef
-      : paletteRouteTarget.draftId
-    : null;
-  const activeDraftText = useComposerDraftStore((store) =>
-    promptLinkTarget ? (store.getComposerDraft(promptLinkTarget)?.prompt.trim() ?? "") : "",
-  );
-
-  const topActions: CustomPaletteItem[] = [
+  const topActions: CommandPaletteActionItem[] = [
     {
       kind: "action",
       value: "toggle-tool-call-visibility",
@@ -92,72 +61,6 @@ export function useCustomCommandPaletteActions({
     });
   }
 
-  const snippetActions: CustomPaletteItem[] = [];
-  if (promptLinkTarget !== null) {
-    if (promptSnippets.length > 0) {
-      snippetActions.push({
-        kind: "submenu",
-        value: "insert-prompt-snippet",
-        title: gt`Insert prompt snippet`,
-        searchTerms: ["snippet", "template", "quick prompt", "saved"],
-        icon: <BookmarkIcon className={ITEM_ICON_CLASS} />,
-        addonIcon: <BookmarkIcon className={ADDON_ICON_CLASS} />,
-        groups: [
-          {
-            value: "prompt-snippets",
-            label: gt`Prompt snippets`,
-            items: promptSnippets.map((snippet) => ({
-              kind: "action",
-              value: `prompt-snippet:${snippet.id}`,
-              title: snippet.title,
-              description: snippet.content.replace(/\s+/g, " ").trim(),
-              searchTerms: [snippet.title, snippet.content],
-              icon: <BookmarkIcon className={ITEM_ICON_CLASS} />,
-              run: async () => {
-                const store = useComposerDraftStore.getState();
-                const current = store.getComposerDraft(promptLinkTarget)?.prompt ?? "";
-                const next = current ? `${current}\n\n${snippet.content}` : snippet.content;
-                store.setPrompt(promptLinkTarget, next);
-              },
-            })),
-          },
-        ],
-      });
-    }
-    if (activeDraftText.length > 0 && promptSnippets.length < MAX_PROMPT_SNIPPETS) {
-      snippetActions.push({
-        kind: "action",
-        value: "save-draft-as-prompt-snippet",
-        title: gt`Save draft as prompt snippet`,
-        searchTerms: ["snippet", "template", "save prompt"],
-        icon: <BookmarkPlusIcon className={ITEM_ICON_CLASS} />,
-        run: async () => {
-          const content = activeDraftText.slice(0, MAX_PROMPT_SNIPPET_CONTENT_LENGTH);
-          const firstLine = content.split(/\r?\n/)[0]?.trim() ?? "";
-          const title = (firstLine || gt`Saved snippet`).slice(0, MAX_PROMPT_SNIPPET_TITLE_LENGTH);
-          const id = randomUUID();
-          await updateClientSettings({
-            promptSnippets: [...promptSnippets, { id, title, content }],
-          });
-          toastManager.add({
-            type: "success",
-            title: messages(msg`Saved prompt snippet "${{ title }}"`),
-          });
-        },
-      });
-    }
-  }
-  snippetActions.push({
-    kind: "action",
-    value: "manage-prompt-snippets",
-    title: gt`Manage prompt snippets`,
-    searchTerms: ["snippet", "template", "quick prompt", "settings"],
-    icon: <BookmarkIcon className={ITEM_ICON_CLASS} />,
-    run: async () => {
-      await navigate({ to: "/settings/chat", hash: "prompt-snippets" });
-    },
-  });
-
   const switchPreviousAction: CommandPaletteActionItem = {
     kind: "action",
     value: "action:thread-switch-previous",
@@ -179,5 +82,5 @@ export function useCustomCommandPaletteActions({
     },
   };
 
-  return { topActions, snippetActions, switchPreviousAction };
+  return { topActions, switchPreviousAction };
 }

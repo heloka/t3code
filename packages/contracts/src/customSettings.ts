@@ -1,31 +1,13 @@
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-import { ForwardCompatibleArray, TrimmedNonEmptyString, TrimmedString } from "./baseSchemas.ts";
+import { TrimmedString } from "./baseSchemas.ts";
 import type { ProviderSettingsFormAnnotation, ProviderSettingsFormOption } from "./settings.ts";
-
-export const MAX_PROMPT_SNIPPETS = 50;
-export const MAX_PROMPT_SNIPPET_TITLE_LENGTH = 80;
-export const MAX_PROMPT_SNIPPET_CONTENT_LENGTH = 8_000;
-
-export const PromptSnippet = Schema.Struct({
-  id: TrimmedNonEmptyString,
-  title: TrimmedNonEmptyString.check(Schema.isMaxLength(MAX_PROMPT_SNIPPET_TITLE_LENGTH)),
-  content: Schema.String.check(
-    Schema.isMinLength(1),
-    Schema.isMaxLength(MAX_PROMPT_SNIPPET_CONTENT_LENGTH),
-  ),
-});
-export type PromptSnippet = typeof PromptSnippet.Type;
-
-export const PromptSnippets = ForwardCompatibleArray(PromptSnippet).check(
-  Schema.isMaxLength(MAX_PROMPT_SNIPPETS),
-);
-export type PromptSnippets = typeof PromptSnippets.Type;
 
 export const CUSTOM_CLIENT_SETTINGS_FIELDS = {
   showComposerSessionStats: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
   sessionRecap: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
-  promptSnippets: PromptSnippets.pipe(Schema.withDecodingDefault(Effect.succeed([]))),
+  // Preserve saved entries when an older client shares these settings.
+  promptSnippets: Schema.optionalKey(Schema.Unknown),
 };
 
 const ANTIGRAVITY_ORCHESTRATOR_MODES = [

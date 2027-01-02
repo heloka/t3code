@@ -1,3 +1,4 @@
+import { isInlineComposerCommand } from "@t3tools/client-runtime/composer-editor/trigger-continuation";
 import { foldSearchText } from "@t3tools/shared/path";
 import {
   insertRankedSearchResult,
@@ -10,10 +11,9 @@ import { scoreProviderSkill } from "../../providerSkillSearch";
 
 type SlashSearchItem = Extract<
   ComposerCommandItem,
-  { type: "slash-command" | "provider-slash-command" | "skill" | "prompt-snippet" }
+  { type: "slash-command" | "provider-slash-command" | "skill" }
 >;
 
-/** Only skills, snippets, the model picker and /secret work inside a message. */
 export function slashCommandItemsForPromptPosition(
   items: ReadonlyArray<SlashSearchItem>,
   isAtPromptStart: boolean,
@@ -24,8 +24,7 @@ export function slashCommandItemsForPromptPosition(
   return items.filter(
     (item) =>
       item.type === "skill" ||
-      item.type === "prompt-snippet" ||
-      (item.type === "slash-command" && (item.command === "model" || item.command === "secret")),
+      (item.type === "slash-command" && isInlineComposerCommand(item.command)),
   );
 }
 
@@ -40,40 +39,6 @@ function scoreSlashCommandItem(item: SlashSearchItem, query: string): number | n
       return skillScore;
     }
     return "skill".startsWith(query) ? Number.MAX_SAFE_INTEGER : null;
-  }
-
-  if (item.type === "prompt-snippet") {
-    if (query === "snippet" || query === "snippets") {
-      return 0;
-    }
-    const titleValue = foldSearchText(item.snippet.title);
-    const contentValue = foldSearchText(item.snippet.content);
-    const snippetQuery = foldSearchText(query);
-    const scores = [
-      scoreQueryMatch({
-        value: titleValue,
-        query: snippetQuery,
-        exactBase:
-          item.snippet.title.normalize("NFC").toLowerCase() === query.normalize("NFC") ? 0 : 1,
-        prefixBase: 2,
-        boundaryBase: 4,
-        includesBase: 6,
-        fuzzyBase: 100,
-        boundaryMarkers: [" ", "-", "_", "/"],
-      }),
-      scoreQueryMatch({
-        value: contentValue,
-        query: snippetQuery,
-        exactBase: 20,
-        prefixBase: 22,
-        boundaryBase: 24,
-        includesBase: 26,
-      }),
-    ].filter((score): score is number => score !== null);
-    if (scores.length > 0) {
-      return Math.min(...scores);
-    }
-    return "snippet".startsWith(query) ? Number.MAX_SAFE_INTEGER : null;
   }
 
   const name = item.type === "slash-command" ? item.command : item.command.name;
@@ -141,9 +106,7 @@ export function searchSlashCommandItems(
             ? `0\u0000${item.command}`
             : item.type === "provider-slash-command"
               ? `1\u0000${item.command.name}\u0000${item.provider}`
-              : item.type === "prompt-snippet"
-                ? `2\u0000${item.snippet.title}\u0000${item.snippet.id}`
-                : `3\u0000${item.skill.name}\u0000${item.provider}`,
+              : `2\u0000${item.skill.name}\u0000${item.provider}`,
       },
       Number.POSITIVE_INFINITY,
     );

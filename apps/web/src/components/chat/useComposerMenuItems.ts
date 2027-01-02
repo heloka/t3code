@@ -38,7 +38,6 @@ import {
 } from "@t3tools/client-runtime/providerSkills";
 import { searchProviderSkills } from "../../providerSkillSearch";
 import { useProjects, useVisibleThreadShells } from "~/state/entities";
-import { useClientSettings } from "../../hooks/useSettings";
 import { useEnvironmentIdentities, useEnvironmentMachines } from "~/state/environments";
 import { offersLinkedEnvironmentsAtom } from "~/state/peerLinks";
 import {
@@ -68,6 +67,7 @@ const SIDE_COMMAND_DESCRIPTION = msg("Ask a side question in a new side chat");
 const BTW_COMMAND_DESCRIPTION = msg("Same as /side");
 const FORK_COMMAND_DESCRIPTION = msg("Fork from the last response");
 const CLEAR_COMMAND_DESCRIPTION = msg("Start a fresh session; earlier messages stay visible");
+const CAPTAIN_COMMAND_DESCRIPTION = msg("Make this thread a captain that runs other threads");
 const WRAPPED_COMMAND_DESCRIPTION = msg("Open your T3 Code Wrapped 2026");
 const EMPTY_PULL_REQUEST_LIST_TARGETS: ReadonlyArray<EnvironmentQueryTarget<PullRequestListInput>> =
   [];
@@ -85,6 +85,7 @@ export function useComposerMenuItems({
   sideChatAvailable,
   sideChatDisabledReason,
   freshSessionAvailable,
+  captainAvailable,
   forkAvailable,
   secretAvailable,
   compactSlashCommandAvailable,
@@ -108,6 +109,7 @@ export function useComposerMenuItems({
   readonly sideChatAvailable: boolean;
   readonly sideChatDisabledReason: string | null;
   readonly freshSessionAvailable: boolean;
+  readonly captainAvailable: boolean;
   readonly forkAvailable: boolean;
   readonly secretAvailable: boolean;
   readonly compactSlashCommandAvailable: boolean;
@@ -125,7 +127,6 @@ export function useComposerMenuItems({
 }) {
   const gt = useGT();
   const messages = useMessages();
-  const promptSnippets = useClientSettings((settings) => settings.promptSnippets);
   // Thread mentions rank by recency as of when the composer mounted.
   const [now] = useState(() => Date.now());
   const composerTriggerKind = composerTrigger?.kind ?? null;
@@ -350,6 +351,17 @@ export function useComposerMenuItems({
               },
             ] as const)
           : []),
+        ...(captainAvailable
+          ? ([
+              {
+                id: "slash:captain",
+                type: "slash-command",
+                command: "captain",
+                label: "/captain",
+                description: messages(CAPTAIN_COMMAND_DESCRIPTION),
+              },
+            ] as const)
+          : []),
       ] satisfies ReadonlyArray<Extract<ComposerCommandItem, { type: "slash-command" }>>;
       const slashMenuSkills = getProviderSkillsForSlashMenu(
         selectedProviderSkills,
@@ -380,13 +392,6 @@ export function useComposerMenuItems({
           skill.description ??
           (skill.scope ? gt`${{ scope: skill.scope }} skill` : ""),
       }));
-      const snippetItems = promptSnippets.map((snippet) => ({
-        id: `prompt-snippet:${snippet.id}`,
-        type: "prompt-snippet" as const,
-        snippet,
-        label: snippet.title,
-        description: snippet.content.replace(/\s+/g, " ").trim(),
-      }));
       // T3's `/clear` replaces the provider's, which would clear a session T3 still treats as live.
       const visibleProviderSlashCommandItems = providerSlashCommandItems.filter(
         (item) =>
@@ -395,12 +400,7 @@ export function useComposerMenuItems({
           (item.command.name !== "clear" || !freshSessionAvailable),
       );
       const slashCommandItems = slashCommandItemsForPromptPosition(
-        [
-          ...builtInSlashCommandItems,
-          ...visibleProviderSlashCommandItems,
-          ...snippetItems,
-          ...skillItems,
-        ],
+        [...builtInSlashCommandItems, ...visibleProviderSlashCommandItems, ...skillItems],
         slashCommandAtPromptStart,
       );
       return dedupeSlashMenuItems(searchSlashCommandItems(slashCommandItems, query));

@@ -324,19 +324,6 @@
     "sv": "Session overview",
     "zh": "会话概览"
   },
-  "2d732a3ba12c2ccb": {
-    "de": "Add snippet",
-    "en": "Add snippet",
-    "es": "Add snippet",
-    "fr": "Add snippet",
-    "ja": "Add snippet",
-    "ko": "Add snippet",
-    "pl": "Add snippet",
-    "pt-BR": "Add snippet",
-    "ru": "Add snippet",
-    "sv": "Add snippet",
-    "zh": "添加片段"
-  },
   "2df21326f78bc929": {
     "de": "Verbleibend",
     "en": "Remaining",
@@ -363,19 +350,6 @@
     "sv": "Unattributed context",
     "zh": "未归因上下文"
   },
-  "32d08190374df5f8": {
-    "de": "Update snippet",
-    "en": "Update snippet",
-    "es": "Update snippet",
-    "fr": "Update snippet",
-    "ja": "Update snippet",
-    "ko": "Update snippet",
-    "pl": "Update snippet",
-    "pt-BR": "Update snippet",
-    "ru": "Update snippet",
-    "sv": "Update snippet",
-    "zh": "更新片段"
-  },
   "33f738f582669878": {
     "de": ["Hit ", ["cacheHit"]],
     "en": ["Hit ", ["cacheHit"]],
@@ -388,19 +362,6 @@
     "ru": ["Hit ", ["cacheHit"]],
     "sv": ["Hit ", ["cacheHit"]],
     "zh": ["命中 ", ["cacheHit"]]
-  },
-  "3ac8ed47fe50bd34": {
-    "de": "Title",
-    "en": "Title",
-    "es": "Title",
-    "fr": "Title",
-    "ja": "Title",
-    "ko": "Title",
-    "pl": "Title",
-    "pt-BR": "Title",
-    "ru": "Title",
-    "sv": "Title",
-    "zh": "标题"
   },
   "3b52826ca1da5994": {
     "de": "Discard file changes",
@@ -479,19 +440,6 @@
     "ru": "Open usage limits",
     "sv": "Open usage limits",
     "zh": "打开用量限制"
-  },
-  "46728438540991f7": {
-    "de": "reusable templates quick prompts saved snippets slash",
-    "en": "reusable templates quick prompts saved snippets slash",
-    "es": "reusable templates quick prompts saved snippets slash",
-    "fr": "reusable templates quick prompts saved snippets slash",
-    "ja": "reusable templates quick prompts saved snippets slash",
-    "ko": "reusable templates quick prompts saved snippets slash",
-    "pl": "reusable templates quick prompts saved snippets slash",
-    "pt-BR": "reusable templates quick prompts saved snippets slash",
-    "ru": "reusable templates quick prompts saved snippets slash",
-    "sv": "reusable templates quick prompts saved snippets slash",
-    "zh": "常用 提示词 模板 快捷 片段 slash"
   },
   "4856fd822bbb801d": {
     "de": "First activity (estimate)",
@@ -623,19 +571,6 @@
     "sv": "Ingen slutförd tur har tillräckliga tids- och tokendata för att beräkna hastigheten.",
     "zh": "已完成的轮次都缺少计算速度所需的计时或令牌数据。"
   },
-  "5d97f5db0fe485ae": {
-    "de": "No saved prompt snippets yet.",
-    "en": "No saved prompt snippets yet.",
-    "es": "No saved prompt snippets yet.",
-    "fr": "No saved prompt snippets yet.",
-    "ja": "No saved prompt snippets yet.",
-    "ko": "No saved prompt snippets yet.",
-    "pl": "No saved prompt snippets yet.",
-    "pt-BR": "No saved prompt snippets yet.",
-    "ru": "No saved prompt snippets yet.",
-    "sv": "No saved prompt snippets yet.",
-    "zh": "还没有保存的提示词片段。"
-  },
   "6045a8b215d57931": {
     "de": [["reason"], " · ", ["environment"]],
     "en": [["reason"], " · ", ["environment"]],
@@ -753,19 +688,6 @@
     "sv": "Preview annotations",
     "zh": "预览标注"
   },
-  "7552a42e6b3301e5": {
-    "de": "Save snippet",
-    "en": "Save snippet",
-    "es": "Save snippet",
-    "fr": "Save snippet",
-    "ja": "Save snippet",
-    "ko": "Save snippet",
-    "pl": "Save snippet",
-    "pt-BR": "Save snippet",
-    "ru": "Save snippet",
-    "sv": "Save snippet",
-    "zh": "保存片段"
-  },
   "76b9848c94b3f72c": {
     "de": [["milliseconds"], " ms"],
     "en": [["milliseconds"], " ms"],
@@ -877,19 +799,6 @@
     "sv": [["hint"], " Beräkningen omfattar ", ["sampled"], " av ", ["total"], " turer."],
     "zh": [["hint"], " 共 ", ["total"], " 轮，其中 ", ["sampled"], " 轮计入统计。"]
   },
-  "7e59d971bd8c9b1f": {
-    "de": "Save draft as prompt snippet",
-    "en": "Save draft as prompt snippet",
-    "es": "Save draft as prompt snippet",
-    "fr": "Save draft as prompt snippet",
-    "ja": "Save draft as prompt snippet",
-    "ko": "Save draft as prompt snippet",
-    "pl": "Save draft as prompt snippet",
-    "pt-BR": "Save draft as prompt snippet",
-    "ru": "Save draft as prompt snippet",
-    "sv": "Save draft as prompt snippet",
-    "zh": "将草稿保存为提示词片段"
-  },
   "7f71f19da4585180": {
     "de": "turns steps tokens cache generation speed",
     "en": "turns steps tokens cache generation speed",
@@ -967,19 +876,6 @@
     "ru": "Использовано",
     "sv": "Använt",
     "zh": "已用"
-  },
-  "8d504ec318a8926a": {
-    "de": "e.g. Analyze root cause first",
-    "en": "e.g. Analyze root cause first",
-    "es": "e.g. Analyze root cause first",
-    "fr": "e.g. Analyze root cause first",
-    "ja": "e.g. Analyze root cause first",
-    "ko": "e.g. Analyze root cause first",
-    "pl": "e.g. Analyze root cause first",
-    "pt-BR": "e.g. Analyze root cause first",
-    "ru": "e.g. Analyze root cause first",
-    "sv": "e.g. Analyze root cause first",
-    "zh": "例如：先分析根因再给方案"
   },
   "8d98c01e61793b96": {
     "de": "N/A",
@@ -1097,19 +993,6 @@
     "ru": "Environment",
     "sv": "Environment",
     "zh": "环境"
-  },
-  "9c95c9c65d2ac455": {
-    "de": "Snippet",
-    "en": "Snippet",
-    "es": "Snippet",
-    "fr": "Snippet",
-    "ja": "Snippet",
-    "ko": "Snippet",
-    "pl": "Snippet",
-    "pt-BR": "Snippet",
-    "ru": "Snippet",
-    "sv": "Snippet",
-    "zh": "片段"
   },
   "9d0221b93ce87375": {
     "de": ["Wartet seit ", ["duration"]],
@@ -1293,19 +1176,6 @@
     "sv": [["seconds"], " s"],
     "zh": [["seconds"], " 秒"]
   },
-  "b2aee98efb14a01a": {
-    "de": "Save reusable prompts and insert them from the composer's / menu or command palette.",
-    "en": "Save reusable prompts and insert them from the composer's / menu or command palette.",
-    "es": "Save reusable prompts and insert them from the composer's / menu or command palette.",
-    "fr": "Save reusable prompts and insert them from the composer's / menu or command palette.",
-    "ja": "Save reusable prompts and insert them from the composer's / menu or command palette.",
-    "ko": "Save reusable prompts and insert them from the composer's / menu or command palette.",
-    "pl": "Save reusable prompts and insert them from the composer's / menu or command palette.",
-    "pt-BR": "Save reusable prompts and insert them from the composer's / menu or command palette.",
-    "ru": "Save reusable prompts and insert them from the composer's / menu or command palette.",
-    "sv": "Save reusable prompts and insert them from the composer's / menu or command palette.",
-    "zh": "保存常用提示词，在输入框输入 / 或命令面板中快速插入。"
-  },
   "b3da7fa03cd7a7fb": {
     "de": "References & attachments",
     "en": "References & attachments",
@@ -1318,19 +1188,6 @@
     "ru": "References & attachments",
     "sv": "References & attachments",
     "zh": "引用与附件"
-  },
-  "b57268ae70c0813b": {
-    "de": "Insert prompt snippet",
-    "en": "Insert prompt snippet",
-    "es": "Insert prompt snippet",
-    "fr": "Insert prompt snippet",
-    "ja": "Insert prompt snippet",
-    "ko": "Insert prompt snippet",
-    "pl": "Insert prompt snippet",
-    "pt-BR": "Insert prompt snippet",
-    "ru": "Insert prompt snippet",
-    "sv": "Insert prompt snippet",
-    "zh": "插入提示词片段"
   },
   "b738673aeace1bf9": {
     "de": "Thread references",
@@ -1357,19 +1214,6 @@
     "ru": "Субагент ждёт ответа",
     "sv": "Underagenten väntar på svar",
     "zh": "子代理待回答"
-  },
-  "bbf6c05769f9f9a0": {
-    "de": "Write the prompt text to insert into the composer...",
-    "en": "Write the prompt text to insert into the composer...",
-    "es": "Write the prompt text to insert into the composer...",
-    "fr": "Write the prompt text to insert into the composer...",
-    "ja": "Write the prompt text to insert into the composer...",
-    "ko": "Write the prompt text to insert into the composer...",
-    "pl": "Write the prompt text to insert into the composer...",
-    "pt-BR": "Write the prompt text to insert into the composer...",
-    "ru": "Write the prompt text to insert into the composer...",
-    "sv": "Write the prompt text to insert into the composer...",
-    "zh": "输入要插入到输入框的提示词内容..."
   },
   "be53c2507eaf923e": {
     "de": "Keine passenden Prompts",
@@ -1514,19 +1358,6 @@
     "sv": "Turns and steps",
     "zh": "轮次与步骤"
   },
-  "c90cb10d4593c80e": {
-    "de": "Prompt snippets",
-    "en": "Prompt snippets",
-    "es": "Prompt snippets",
-    "fr": "Prompt snippets",
-    "ja": "Prompt snippets",
-    "ko": "Prompt snippets",
-    "pl": "Prompt snippets",
-    "pt-BR": "Prompt snippets",
-    "ru": "Prompt snippets",
-    "sv": "Prompt snippets",
-    "zh": "提示词片段"
-  },
   "caf5bc211e3247cd": {
     "de": "Custom",
     "en": "Custom",
@@ -1539,19 +1370,6 @@
     "ru": "Custom",
     "sv": "Custom",
     "zh": "自定义"
-  },
-  "cbf20496aaefbbe7": {
-    "de": ["Saved prompt snippet \"", ["title"], "\""],
-    "en": ["Saved prompt snippet \"", ["title"], "\""],
-    "es": ["Saved prompt snippet \"", ["title"], "\""],
-    "fr": ["Saved prompt snippet \"", ["title"], "\""],
-    "ja": ["Saved prompt snippet \"", ["title"], "\""],
-    "ko": ["Saved prompt snippet \"", ["title"], "\""],
-    "pl": ["Saved prompt snippet \"", ["title"], "\""],
-    "pt-BR": ["Saved prompt snippet \"", ["title"], "\""],
-    "ru": ["Saved prompt snippet \"", ["title"], "\""],
-    "sv": ["Saved prompt snippet \"", ["title"], "\""],
-    "zh": ["已保存提示词片段「", ["title"], "」"]
   },
   "ce06666d9510bde4": {
     "de": "Conversation only",
@@ -1578,19 +1396,6 @@
     "ru": "Оценка по хронологии ходов. Время ожидания ответа может снижать эту скорость.",
     "sv": "Uppskattning utifrån turernas tidslinjer. Väntan på svar kan sänka hastigheten.",
     "zh": "根据各轮时间线估算，等待响应的时间可能会拉低速率。"
-  },
-  "d14553b60f0ed059": {
-    "de": "Saved snippet",
-    "en": "Saved snippet",
-    "es": "Saved snippet",
-    "fr": "Saved snippet",
-    "ja": "Saved snippet",
-    "ko": "Saved snippet",
-    "pl": "Saved snippet",
-    "pt-BR": "Saved snippet",
-    "ru": "Saved snippet",
-    "sv": "Saved snippet",
-    "zh": "已保存片段"
   },
   "d378987077bac1c3": {
     "de": "Prompt-Verlauf durchsuchen",
@@ -1791,19 +1596,6 @@
       ["path"],
       " 中所有未提交的更改？已暂存和未暂存的修改将被还原，未跟踪的文件将被删除。"
     ]
-  },
-  "e1828bdd9f38b0b8": {
-    "de": "Prompt text",
-    "en": "Prompt text",
-    "es": "Prompt text",
-    "fr": "Prompt text",
-    "ja": "Prompt text",
-    "ko": "Prompt text",
-    "pl": "Prompt text",
-    "pt-BR": "Prompt text",
-    "ru": "Prompt text",
-    "sv": "Prompt text",
-    "zh": "提示词内容"
   },
   "e1cac7d66b715d7d": {
     "de": "Output tokens",
@@ -2490,19 +2282,6 @@
     "ru": "Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.",
     "sv": "Average time from turn start to the first streamed content or tool signal seen by T3. Includes provider and transport latency.",
     "zh": "从本轮开始到 T3 收到首个流式内容或工具信号的平均耗时，包含服务商与传输延迟。"
-  },
-  "fdd091d7d4dc5948": {
-    "de": "Manage prompt snippets",
-    "en": "Manage prompt snippets",
-    "es": "Manage prompt snippets",
-    "fr": "Manage prompt snippets",
-    "ja": "Manage prompt snippets",
-    "ko": "Manage prompt snippets",
-    "pl": "Manage prompt snippets",
-    "pt-BR": "Manage prompt snippets",
-    "ru": "Manage prompt snippets",
-    "sv": "Manage prompt snippets",
-    "zh": "管理提示词片段"
   },
   "fe1c1f28d52ecb5c": {
     "de": "Your messages",

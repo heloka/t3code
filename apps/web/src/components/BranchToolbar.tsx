@@ -453,7 +453,7 @@ const RunContextSelector = memo(function RunContextSelector({
         data-composer-footer-device={device ? true : undefined}
         data-composer-context-control
         data-composer-shortcut={[
-          showMachineMenu && showEnvironmentPicker ? "composer.host" : "",
+          showMachineMenu ? "composer.host" : "",
           showWorkspaceMenu && !envModeLocked ? "composer.workspace" : "",
         ].join(" ")}
       >
